@@ -1,0 +1,78 @@
+# Publishes the version in manifest.json. Started by hand: Actions > Release > Run workflow.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: version
+        name: Check the version and its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          node -e "
+            const [version] = process.argv.slice(1);
+            if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Not a version: ' + version);
+            if (require('./package.json').version !== version) throw new Error('package.json has another version');
+            if (!require('./versions.json')[version]) throw new Error('Not in versions.json: ' + version);
+          " "$version"
+          test -s "docs/releases/$version.md" || { echo "::error::Write docs/releases/$version.md first"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$version"; then
+            echo "::error::$version is already published"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          if-no-files-found: error
+          path: |
+            main.js
+            manifest.json
+            styles.css
+
+  # Apart from the build, so that no dependency runs with permission to write.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/main.js
+            dist/manifest.json
+            dist/styles.css
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: >-
+          gh release create "$VERSION" dist/main.js dist/manifest.json dist/styles.css
+          --target "$GITHUB_SHA" --title "$VERSION" --notes-file "docs/releases/$VERSION.md"

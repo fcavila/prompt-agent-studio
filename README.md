@@ -181,6 +181,8 @@ If the license ends, your notes stay readable, the lock only warns, and the data
 
 `npm ci`, then `npm test`, `npm run lint` and `npm run build`. `npm run dev` rebuilds on every change. Use a test vault.
 
+To publish: `npm version x.y.z --no-git-tag-version`, write `docs/releases/x.y.z.md`, merge into `main`, and run **Actions → Release**. It tests, builds, attests where the files came from, and publishes them.
+
 ## License
 
 [MIT](LICENSE), except for the folders `src/governance` and `supabase`, which have their own [commercial license](src/governance/LICENSE). Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.

@@ -222,6 +222,8 @@ Se a licença vencer, suas notas continuam legíveis, a trava só avisa e as reg
 
 `npm test`, `npm run lint` e `npm run build` rodam também na CI. `npm run dev` recompila a cada alteração. Use um cofre de teste.
 
+Para publicar: `npm version x.y.z --no-git-tag-version`, escreva `docs/releases/x.y.z.md`, faça o merge na `main` e rode **Actions → Release**. Ele testa, compila, atesta a origem dos arquivos e publica.
+
 ## Licença
 
 [MIT](LICENSE), exceto as pastas `src/governance` e `supabase`, que têm uma [licença comercial](src/governance/LICENSE) própria. Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
