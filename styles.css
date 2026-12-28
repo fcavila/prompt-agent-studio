@@ -502,6 +502,18 @@
 	color: var(--text-success);
 }
 
+.studio-panel button.studio-badge.is-incomplete {
+	color: var(--text-warning);
+}
+
+.studio-panel button.studio-badge.is-retired {
+	text-decoration: line-through;
+}
+
+.studio-risk {
+	font-weight: var(--font-semibold);
+}
+
 .studio-panel button.studio-badge.is-untested {
 	color: var(--text-warning);
 }

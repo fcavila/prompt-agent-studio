@@ -53,7 +53,7 @@ function answerWith(label: string): string[] {
 const sentBodies = () => requestUrl.mock.calls.map(([request]) => String(request.body));
 
 function open(app: App, over: Partial<RunPlan> = {}) {
-	const plan = { settings: makeSettings(), sources: [], destinations: [OPENAI], texts: [], ...over };
+	const plan = { settings: makeSettings(), purpose: 'use' as const, sources: [], destinations: [OPENAI], texts: [], ...over };
 	return openRun({ app: asApp(app), ...plan });
 }
 

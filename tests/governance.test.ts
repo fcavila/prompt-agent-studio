@@ -8,6 +8,7 @@ import { simulatedSeller } from '../src/governance/simulatedSeller';
 import { readGovernanceSettings } from '../src/governance/settings';
 import { setLanguage } from '../src/i18n';
 import PromptAgentStudioPlugin from '../src/main';
+import { VaultStorage } from '../src/storage/vaultStorage';
 import { App, ElementStub, Notice, Setting, requestUrl } from './__mocks__/obsidian';
 import { asApp } from './helpers/vault';
 
@@ -175,7 +176,10 @@ describe('settings section and form', () => {
 		const app = new App();
 		let settings = readGovernanceSettings(undefined);
 		const governance = new Governance(
-			{ app: asApp(app), getSettings: () => settings, saveSettings: (next) => ((settings = next), Promise.resolve()) },
+			{
+				app: asApp(app), getVaultStorage: () => new VaultStorage(asApp(app)), syncNote: () => Promise.resolve(), refreshPanel: () => undefined,
+				getSettings: () => settings, saveSettings: (next) => ((settings = next), Promise.resolve()),
+			},
 			seller
 		);
 		const forms: GovernanceModal[] = [];

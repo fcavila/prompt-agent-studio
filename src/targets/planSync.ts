@@ -2,23 +2,24 @@
 
 import { Platform } from 'obsidian';
 import type { App, TFile } from 'obsidian';
+import { retirementOf } from '../gate';
 import { errorText, t } from '../i18n';
 import { findSecret } from '../quality/secrets';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { propertyName } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import * as externalFiles from '../sync/claudeCodeSync';
-import { planInstructions } from './planInstructions';
+import { planBlockRemoval, planInstructions } from './planInstructions';
 import { compareWithDisk, locateTargetFile } from './locate';
 import type { FileState, LocateProblem } from './locate';
 import { noteKind, toNoteSource } from './noteSource';
 import type { NoteSourceProblem, NoteSourceResult } from './noteSource';
 import { findOwner } from './owner';
-import { destinationsOf, getTarget } from './registry';
-import { marksOf } from './targetState';
+import { destinationsOf, getTarget, targetsFor } from './registry';
+import { folderOf, marksOf } from './targetState';
 import type { NoteKind, TargetId } from './types';
 
-export type BlockReason = LocateProblem | NoteSourceProblem | 'no-description' | 'too-long' | 'taken' | 'broken';
+export type BlockReason = LocateProblem | NoteSourceProblem | 'no-description' | 'too-long' | 'taken' | 'broken' | 'retired';
 
 export interface PlanItem {
 	file: TFile;
@@ -29,6 +30,10 @@ export interface PlanItem {
 	path: string;
 	/** `blocked`: cannot be written until the user fixes what `problem` says. `remove`: the file of the note's previous name. */
 	state: FileState | 'blocked' | 'remove';
+	/** With `remove`: the note itself was retired. */
+	retired?: true;
+	/** Off until the user turns it on. */
+	undecided?: true;
 	problem?: { reason: BlockReason; message: string };
 	/** What the user compares: the whole file, or only the note's own block. */
 	current: string;
@@ -48,7 +53,7 @@ export interface PlanItem {
 export type NotePlan =
 	| { items: PlanItem[]; problem?: undefined }
 	/** The note as a whole cannot be synced. */
-	| { items: []; problem: { reason: 'not-syncable' | 'no-destination' | 'desktop-only'; message: string } };
+	| { items: []; problem: { reason: 'not-syncable' | 'no-destination' | 'desktop-only' | 'retired'; message: string } };
 
 export function blocked(
 	base: Pick<PlanItem, 'file' | 'targetId' | 'label' | 'path'>,
@@ -67,9 +72,21 @@ export async function planNote(app: App, settings: PluginSettings, file: TFile):
 	if (!kind && !isInstructions) return { items: [], problem: { reason: 'not-syncable', message: t('sync.notSyncable') } };
 	if (!Platform.isDesktopApp) return { items: [], problem: { reason: 'desktop-only', message: t('sync.desktopOnly') } };
 
+	const retirement = retirementOf(frontmatter);
+	if (retirement === 'block') {
+		const items = kind ? planRetirement(settings, file, kind) : planBlockRemoval(settings, file);
+		return items.length > 0 ? { items } : { items: [], problem: { reason: 'retired', message: t('sync.retired', { note: file.basename }) } };
+	}
+
 	const items = kind
 		? planTargets(app, settings, file, kind, frontmatter, body)
 		: planInstructions(app, settings, file, body.replace(/\r\n/g, '\n').trim());
+	if (retirement) {
+		for (const item of items) {
+			item.undecided = true;
+			item.notes.push(t('sync.retiredWarning'));
+		}
+	}
 	if (items.length > 0) return { items };
 	const message = kind ? noDestinationMessage(frontmatter) : t('instructions.noFiles');
 	return { items: [], problem: { reason: 'no-destination', message } };
@@ -193,6 +210,36 @@ function planRemoval(
 			current: before, next: '', notes: [], before, after: null, markHash: '', folder,
 		},
 	};
+}
+
+/**
+ * The files a retired note still has, whatever its destinations are now. The
+ * mark is kept: it finds the file again if the removal is undone. A file
+ * outside the current folder is left alone, as in `planRemoval`.
+ */
+function planRetirement(settings: PluginSettings, file: TFile, kind: NoteKind): PlanItem[] {
+	return targetsFor(kind).flatMap((target): PlanItem[] => {
+		const { id: targetId, label } = target;
+		const mark = marksOf(settings, targetId)[file.path];
+		if (!mark) return [];
+		const path = mark.targetPath;
+		const base = { file, targetId, label, path };
+		try {
+			const folder = externalFiles.checkSyncFolder(folderOf(settings, targetId));
+			if (!folder.ok) return [];
+			const relative = externalFiles.relativeTo(folder.folder, path);
+			if (relative === null || target.baseNameOf(relative) === null || isUsedByAnother(settings, targetId, file.path, path)) return [];
+			const before = externalFiles.readTargetFile(path).content;
+			if (before === undefined) return [];
+			if (externalFiles.hashContent(before) !== mark.hash) return [blocked(base, 'retired', t('sync.retiredEdited', { path }))];
+			return [{
+				...base, state: 'remove', retired: true,
+				current: before, next: '', notes: [], before, after: null, markHash: '', folder: folder.folder,
+			}];
+		} catch (error) {
+			return [blocked(base, 'write-failed', t('sync.readFailed', { path, error: errorText(error) }))];
+		}
+	});
 }
 
 export function isUsedByAnother(settings: PluginSettings, targetId: TargetId, notePath: string, path: string): boolean {

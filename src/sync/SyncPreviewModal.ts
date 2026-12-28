@@ -7,11 +7,11 @@ import { t } from '../i18n';
 import type { PlanItem } from '../targets/planSync';
 import { renderDiff } from '../views/renderDiff';
 
-const GROUPS = ['disk-changed', 'remove', 'missing', 'vault-changed', 'blocked'] as const;
+const GROUPS = ['disk-changed', 'retired', 'remove', 'missing', 'vault-changed', 'blocked'] as const;
 
 /** Off until the user decides: what could lose an outside edit, leak a key or delete a file. */
 export function needsDecision(item: PlanItem): boolean {
-	return item.state === 'disk-changed' || item.state === 'remove' || item.secret !== undefined;
+	return item.state === 'disk-changed' || item.state === 'remove' || item.secret !== undefined || item.undecided === true;
 }
 
 export class SyncPreviewModal extends Modal {
@@ -37,7 +37,7 @@ export class SyncPreviewModal extends Modal {
 		contentEl.createEl('h2', { text: t('preview.heading') });
 		contentEl.createEl('p', { text: t(this.again ? 'preview.again' : 'preview.explain') });
 		for (const group of GROUPS) {
-			const items = this.items.filter((item) => item.state === group);
+			const items = this.items.filter((item) => (item.retired ? 'retired' : item.state) === group);
 			if (items.length === 0) continue;
 			new Setting(contentEl)
 				.setName(`${t(`preview.${group}`)} (${items.length})`)

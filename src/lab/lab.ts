@@ -223,6 +223,7 @@ export class Lab {
 		const permit = await openRun({
 			app,
 			settings,
+			purpose: 'test',
 			sources: [evalFile, target, ...linked.sources],
 			destinations: [...destinations.values()],
 			texts: plannedTexts(plan),
@@ -418,7 +419,7 @@ export class Lab {
 		const choice = saved ?? (await pickModel());
 		if (!choice) return undefined;
 		const destination = destinationFor(app, settings, choice);
-		const permit = await openRun({ app, settings, sources, destinations: [destination], texts: [prompt] });
+		const permit = await openRun({ app, settings, purpose: 'test', sources, destinations: [destination], texts: [prompt] });
 		if (!permit) return undefined;
 		const waiting = new Notice(t('assistant.waiting', { model: `${this.nameOf(choice.provider)} / ${choice.model}` }), 0);
 		const outcome = await permit.send(destination, prompt, system).finally(() => waiting.hide());

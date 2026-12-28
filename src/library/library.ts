@@ -32,6 +32,16 @@ export interface LibraryItem {
 	issues: QualityIssue[];
 	/** Absent when the note has no test. */
 	test?: TestState;
+	/** Added by the governance module when it is on. */
+	record?: RecordSummary;
+}
+
+export interface RecordSummary {
+	label: string;
+	hint: string;
+	/** Something in the record is still missing. */
+	isIncomplete: boolean;
+	isRetired: boolean;
 }
 
 export function noteTypeOf(app: App, file: TFile): NoteType | undefined {

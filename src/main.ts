@@ -63,6 +63,7 @@ import { movePrivateFolder } from './privacy/privateNotes';
 import { updateNoteReferences } from './versions/snapshots';
 import { SetupModal } from './setup/SetupModal';
 import { ItemFormModal } from './commands/ItemFormModal';
+import { setGate } from './gate';
 import { Governance, readGovernanceSettings } from './governance';
 import { exportPromptAsFile, exportPromptAsSkill } from './commands/exportPrompt';
 import { loadLibrary, noteTypeOf } from './library/library';
@@ -147,6 +148,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	private lab!: Lab;
 	readonly governance = new Governance({
 		app: this.app,
+		getVaultStorage: () => this.vaultStorage,
+		syncNote: (file) => this.syncNotes([file]),
+		refreshPanel: () => this.refreshPanel(),
 		getSettings: () => this.settings.governance ?? readGovernanceSettings(undefined),
 		saveSettings: async (governance) => {
 			this.settings.governance = governance;
@@ -212,14 +216,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 		this.registerLibraryCommands();
 
-		this.registerCommand('configure-governance', 'gov.configure', {
-			// Not in the list of commands without a license.
-			checkCallback: (checking) => {
-				if (!this.governance.isLicensed) return false;
-				if (!checking) this.governance.openForm();
-				return true;
-			},
-		});
+		setGate(this.governance);
+		this.registerGovernanceCommands();
 
 		this.registerCommand('run-on-selection', 'cmd.runOnSelection', {
 			editorCallback: (editor, view) => this.pickPromptFor(readSelection(editor, view)),
@@ -781,6 +779,24 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		await this.runActivePrompt();
 	}
 
+	/** Not in the list of commands without a license, and most of them not while governance is off. */
+	private registerGovernanceCommands(): void {
+		const add = (id: string, name: MessageKey, isAvailable: () => boolean, run: () => void) =>
+			this.registerCommand(id, name, {
+				checkCallback: (checking) => {
+					if (!isAvailable()) return false;
+					if (!checking) run();
+					return true;
+				},
+			});
+		const { governance } = this;
+		add('configure-governance', 'gov.configure', () => governance.isLicensed, () => governance.openForm());
+		add('governance-record', 'cmd.record', () => governance.isActive, () => {
+			void this.withActiveFile('rec.wrongType', (file) => governance.openRecord(file));
+		});
+		add('governance-inventory', 'cmd.inventory', () => governance.isActive, () => void governance.openInventory());
+	}
+
 	/** Commands and panel for skills, instructions, destinations, import, quality and export. */
 	private registerLibraryCommands(): void {
 		const add = (id: string, name: MessageKey, callback: () => void) =>
@@ -831,7 +847,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			STUDIO_VIEW_TYPE,
 			(leaf) =>
 				new StudioView(leaf, {
-					load: () => loadLibrary(this.app, this.settings),
+					load: async () => this.governance.describeItems(await loadLibrary(this.app, this.settings)),
 					open: (file) => void this.openNote(file),
 					sync: (file) => this.syncNotes([file]),
 					syncAll: () => this.syncAll(),
@@ -840,6 +856,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 					showChange: (status) => new ChangeModal(this.app, status).open(),
 					showIssues: (item) => new IssuesModal(this.app, item.file.basename, item.issues).open(),
 					importFiles: () => this.openImport(),
+					editRecord: (file) => {
+						this.governance.openRecord(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
+					},
 					create: (type) => this.createNote(type),
 					openSetup: () => this.openSetup(),
 					run: (file) => void this.runFromPanel(file),

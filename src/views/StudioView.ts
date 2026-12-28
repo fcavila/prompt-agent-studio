@@ -29,6 +29,7 @@ export interface StudioViewActions {
 	showChange(status: DestinationStatus): void;
 	showIssues(item: LibraryItem): void;
 	importFiles(): void;
+	editRecord(file: TFile): void;
 	/** Results of a test, or of every test of a note. */
 	compareRuns(file: TFile): void;
 }
@@ -44,7 +45,17 @@ const CREATABLE: ReadonlyArray<[CreatableType, MessageKey]> = [
 	['instructions', 'cmd.createInstructions'],
 ];
 
-type Show = NoteType | 'all' | 'attention';
+type Show = NoteType | 'all' | 'attention' | 'record';
+
+/** The filters that are not a type of note. */
+const FILTERS: Record<Exclude<Show, NoteType>, (item: LibraryItem) => boolean> = {
+	all: () => true,
+	attention: needsAttention,
+	record: ({ record }) => record?.isIncomplete === true,
+};
+
+const isShown = (item: LibraryItem, show: Show): boolean =>
+	show in FILTERS ? FILTERS[show as keyof typeof FILTERS](item) : item.type === show;
 
 /** Something is wrong or out of date, as opposed to a mere suggestion. */
 function needsAttention({ issues, test, destinations }: LibraryItem): boolean {
@@ -160,9 +171,10 @@ export class StudioView extends ItemView {
 			...NOTE_TYPES.map((type): [Show, string, number] => [
 				type,
 				t(`panel.${type}`),
-				items.filter((item) => item.type === type).length,
+				items.filter((item) => isShown(item, type)).length,
 			]),
-			['attention', t('panel.attention'), items.filter(needsAttention).length],
+			['attention', t('panel.attention'), items.filter((item) => isShown(item, 'attention')).length],
+			['record', t('panel.record'), items.filter((item) => isShown(item, 'record')).length],
 		];
 		// The last note of a kind may be gone.
 		if (!choices.some(([show, , count]) => show === this.show && count > 0)) this.show = 'all';
@@ -210,8 +222,7 @@ export class StudioView extends ItemView {
 
 		const visible = this.items.filter(
 			(item) =>
-				(show === 'all' || (show === 'attention' ? needsAttention(item) : item.type === show)) &&
-				item.file.basename.toLowerCase().includes(this.filter)
+				isShown(item, show) && item.file.basename.toLowerCase().includes(this.filter)
 		);
 		if (visible.length === 0) {
 			listEl.createEl('p', { cls: 'studio-panel-empty', text: t('panel.noMatch') });
@@ -269,7 +280,10 @@ export class StudioView extends ItemView {
 			this.iconButton(head, 'table', t('cmd.compareRuns'), () => this.actions.compareRuns(item.file));
 		}
 		if (item.type === 'prompt' || item.type === 'eval') {
-			if (item.test) this.renderTest(row.createDiv({ cls: 'studio-panel-badges' }), item, item.test);
+			if (!item.test && !item.record) return;
+			const badges = row.createDiv({ cls: 'studio-panel-badges' });
+			this.renderRecord(badges, item);
+			if (item.test) this.renderTest(badges, item, item.test);
 			return;
 		}
 
@@ -278,8 +292,20 @@ export class StudioView extends ItemView {
 			this.iconButton(head, 'upload', t('cmd.sync'), () => void this.actions.sync(item.file));
 		}
 		const badges = row.createDiv({ cls: 'studio-panel-badges' });
+		this.renderRecord(badges, item);
 		if (item.test) this.renderTest(badges, item, item.test);
 		for (const status of item.destinations) this.renderBadge(badges, status);
+	}
+
+	private renderRecord(parent: HTMLElement, { file, record }: LibraryItem): void {
+		if (!record) return;
+		const state = record.isRetired ? 'is-retired' : record.isIncomplete ? 'is-incomplete' : 'is-recorded';
+		const badge = parent.createEl('button', {
+			cls: ['studio-badge', state],
+			text: record.label,
+			attr: { 'aria-label': record.hint },
+		});
+		badge.addEventListener('click', () => this.actions.editRecord(file));
 	}
 
 	private renderTest(parent: HTMLElement, item: LibraryItem, state: TestState): void {

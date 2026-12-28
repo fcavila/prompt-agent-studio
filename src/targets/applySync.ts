@@ -71,7 +71,9 @@ export async function runSync(deps: SyncDeps, files: TFile[]): Promise<SyncResul
 
 	const [first] = result.written;
 	if (first) {
-		say(result.written.length === 1 ? t('sync.done', { path: first.path }) : t('sync.doneMany', { count: result.written.length }));
+		const isRemoval = result.written.every((item) => item.retired);
+		if (result.written.length > 1) say(t(isRemoval ? 'sync.removedMany' : 'sync.doneMany', { count: result.written.length }));
+		else say(t(isRemoval ? 'sync.removed' : 'sync.done', { path: first.path }));
 	}
 	if (result.failed.length > 0) say(result.failed.join('\n'), 0);
 	return result;
@@ -83,7 +85,7 @@ async function apply(deps: SyncDeps, chosen: PlanItem[], result: SyncResult): Pr
 	// Removals last: only once the note's new file is there.
 	for (const item of [...chosen].sort((a, b) => Number(a.state === 'remove') - Number(b.state === 'remove'))) {
 		try {
-			const fresh = item.state === 'remove' ? checkRemoval(deps.settings, item, result) : await planAgain(deps, item);
+			const fresh = item.state === 'remove' && !item.retired ? checkRemoval(deps.settings, item, result) : await planAgain(deps, item);
 			if (!fresh) continue;
 			if (fresh.state === 'synced') {
 				recordMark(deps.settings, fresh);
@@ -143,7 +145,7 @@ function checkRemoval(settings: PluginSettings, item: PlanItem, { synced }: Sync
 
 function tellAboutOldFiles(offered: PlanItem[], chosen: PlanItem[], result: SyncResult): void {
 	for (const item of offered) {
-		if (item.state !== 'remove' || result.written.includes(item)) continue;
+		if (item.state !== 'remove' || item.retired || result.written.includes(item)) continue;
 		const newFile = chosen.some((other) => isSameTarget(other, item) && other !== item);
 		if (newFile) say(t('sync.oldKept', { path: item.path }));
 	}

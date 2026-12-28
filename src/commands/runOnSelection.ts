@@ -82,7 +82,7 @@ export async function runOnSelection(deps: RunOnSelectionDeps): Promise<void> {
 	const destination = destinationFor(app, settings, choice);
 	const prompt = substituteVariables(promptBody, values);
 	const sources = [file, selection.file, ...(values.sources ?? [])];
-	const permit = await openRun({ app, settings, sources, destinations: [destination], texts: [prompt] });
+	const permit = await openRun({ app, settings, purpose: 'use', sources, destinations: [destination], texts: [prompt] });
 	if (!permit) return;
 
 	const running = new Notice(t('run.running'), 0);

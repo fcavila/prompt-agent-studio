@@ -221,7 +221,7 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 	let permit: Permit | undefined;
 	try {
 		const texts = [systemPrompt, trimmedInput];
-		permit = await openRun({ app, settings, sources: [file], destinations: [destination], texts });
+		permit = await openRun({ app, settings, purpose: 'test', sources: [file], destinations: [destination], texts });
 	} catch (error) {
 		if (!(error instanceof BlockedError)) throw error;
 		return refuse('blocked', error.message);

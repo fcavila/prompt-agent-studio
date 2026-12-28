@@ -8,7 +8,9 @@
  * then applies those decisions to every single call.
  */
 
+import { Notice } from 'obsidian';
 import type { App, TFile } from 'obsidian';
+import { retirementOf } from '../gate';
 import { t } from '../i18n';
 import type { ProviderProfile } from '../providers/profiles';
 import { executeRun } from '../runs/executeRun';
@@ -17,6 +19,7 @@ import { costOf, priceLookup, roughTokens } from '../runs/pricing';
 import type { PriceOf } from '../runs/pricing';
 import { addSpending, hasLimit, limitReached, whilePending } from '../runs/spending';
 import type { PluginSettings } from '../settings/settingsSchema';
+import { readNote } from '../storage/readNote';
 import { askChoice } from '../views/ChoiceModal';
 import { isPrivateNote, staysOnThisComputer } from './privateNotes';
 import { Codes, findSensitive, preview } from './sensitive';
@@ -42,6 +45,8 @@ export interface Destination {
 export interface RunPlan {
 	app: App;
 	settings: PluginSettings;
+	/** `use`: the note doing its job, which governance may forbid; it is the first of `sources`. `test`: checking or improving it. */
+	purpose: 'use' | 'test';
 	/** Every note whose text is in the messages. */
 	sources: TFile[];
 	destinations: Destination[];
@@ -55,9 +60,15 @@ export class BlockedError extends Error {}
 const PENDING_ANSWER_TOKENS = 1000;
 
 /** Resolves `undefined` when the user cancels. Throws `BlockedError` when the text may not be sent. */
-export async function openRun({ app, settings: current, sources, destinations, texts }: RunPlan): Promise<Permit | undefined> {
+export async function openRun({ app, settings: current, purpose, sources, destinations, texts }: RunPlan): Promise<Permit | undefined> {
 	// Frozen: a change in the settings during a long test does not change what was agreed.
 	const settings = { ...current };
+	const [item] = sources;
+	if (purpose === 'use' && item) {
+		const retirement = retirementOf(readNote(await app.vault.read(item)).frontmatter);
+		if (retirement === 'block') throw new BlockedError(t('gate.retired', { note: item.basename }));
+		if (retirement) new Notice(t('gate.retiredWarning', { note: item.basename }));
+	}
 	const isPrivate = (await Promise.all(sources.map((file) => isPrivateNote(app, settings, file)))).includes(true);
 	const outside = destinations.filter(({ profile, model }) => !staysOnThisComputer(profile, model));
 	if (isPrivate && outside[0]) throw new BlockedError(privateProblem(outside[0]));

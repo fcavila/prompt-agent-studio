@@ -30,6 +30,13 @@ const PROPERTIES = {
 	runOutputTokens: { en: 'run_output_tokens', pt: 'run_tokens_saida' },
 	runFingerprint: { en: 'run_fingerprint', pt: 'run_impressao_digital' },
 	runCost: { en: 'run_cost_usd', pt: 'run_custo_usd' },
+	govOwner: { en: 'gov_owner', pt: 'gov_responsavel' },
+	govPurpose: { en: 'gov_purpose', pt: 'gov_finalidade' },
+	govData: { en: 'gov_data', pt: 'gov_dados' },
+	govRisk: { en: 'gov_risk', pt: 'gov_risco' },
+	govRiskAnswers: { en: 'gov_risk_answers', pt: 'gov_risco_respostas' },
+	govRiskReason: { en: 'gov_risk_reason', pt: 'gov_risco_motivo' },
+	govStatus: { en: 'gov_status', pt: 'gov_situacao' },
 } as const;
 
 export type PropertyKey = keyof typeof PROPERTIES;

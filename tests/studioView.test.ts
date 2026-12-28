@@ -41,6 +41,7 @@ async function open(load: () => Promise<LibraryItem[]>) {
 		run: (file) => calls.push(`run ${file?.basename ?? 'open note'}`),
 		test: (file) => calls.push(`test ${file?.basename ?? 'open note'}`),
 		compareRuns: (file) => calls.push(`compare ${file.basename}`),
+		editRecord: (file) => calls.push(`record ${file.basename}`),
 	};
 	const app = new App();
 	const view = new StudioView({ app } as unknown as WorkspaceLeaf, actions);
@@ -82,6 +83,20 @@ describe('StudioView', () => {
 			'run open note', 'test open note', 'sync all',
 			'create prompt', 'create agent', 'create skill', 'create instructions', 'setup',
 		]);
+	});
+
+	it('shows the governance record, and filters the incomplete ones', async () => {
+		const record = (label: string, isIncomplete: boolean) => ({ label, hint: '', isIncomplete, isRetired: false });
+		const items = [
+			item('p', 'prompt', { record: record('Low risk · Draft', false) }),
+			item('s', 'skill', { record: record('Incomplete record', true) }),
+		];
+		const { press, texts, calls } = await open(() => Promise.resolve(items));
+		expect(texts()).toEqual(['Prompts (1)', 'p', 'Low risk · Draft', 'Skills (1)', 's', 'Incomplete record']);
+		press('Low risk · Draft');
+		expect(calls).toEqual(['record p']);
+		press('Incomplete record 1');
+		expect(texts()).toEqual(['Skills (1)', 's', 'Incomplete record']);
 	});
 
 	it('an empty vault offers the first steps', async () => {
