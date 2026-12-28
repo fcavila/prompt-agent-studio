@@ -151,6 +151,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		getVaultStorage: () => this.vaultStorage,
 		syncNote: (file) => this.syncNotes([file]),
 		refreshPanel: () => this.refreshPanel(),
+		getPluginSettings: () => this.settings,
+		pickModel: () => this.pickModel(),
 		getSettings: () => this.settings.governance ?? readGovernanceSettings(undefined),
 		saveSettings: async (governance) => {
 			this.settings.governance = governance;
@@ -794,6 +796,10 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		add('governance-record', 'cmd.record', () => governance.isActive, () => {
 			void this.withActiveFile('rec.wrongType', (file) => governance.openRecord(file));
 		});
+		add('governance-approve', 'cmd.approve', () => governance.isActive, () => {
+			void this.withActiveFile('rec.wrongType', (file) => governance.openApproval(file));
+		});
+		add('governance-check-history', 'cmd.checkHistory', () => governance.isActive, () => void governance.checkHistory());
 		add('governance-inventory', 'cmd.inventory', () => governance.isActive, () => void governance.openInventory());
 	}
 
@@ -858,6 +864,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 					importFiles: () => this.openImport(),
 					editRecord: (file) => {
 						this.governance.openRecord(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
+					},
+					approve: (file) => {
+						this.governance.openApproval(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
 					},
 					create: (type) => this.createNote(type),
 					openSetup: () => this.openSetup(),

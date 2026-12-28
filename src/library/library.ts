@@ -39,9 +39,10 @@ export interface LibraryItem {
 export interface RecordSummary {
 	label: string;
 	hint: string;
-	/** Something in the record is still missing. */
-	isIncomplete: boolean;
-	isRetired: boolean;
+	/** `outdated`: it was approved, and changed or expired since. */
+	state: 'incomplete' | 'recorded' | 'approved' | 'outdated' | 'retired';
+	/** The approval ended or is about to. */
+	isExpiring: boolean;
 }
 
 export function noteTypeOf(app: App, file: TFile): NoteType | undefined {

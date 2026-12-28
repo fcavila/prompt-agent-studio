@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { DATA_TYPES, RISKS, TRAITS, riskOf } from './record';
 import type { RecordDraft, Risk, Status, Trait } from './record';
 
-/** Approving is not a choice in a list. */
+/** Approving is not a choice in a list; an approved item can only stay approved. */
 const STATUSES = ['draft', 'review', 'retired'] as const satisfies readonly Status[];
 
 export class RecordModal extends Modal {
@@ -66,6 +66,7 @@ export class RecordModal extends Modal {
 			.setName(t('rec.status'))
 			.setDesc(t('rec.statusDesc'))
 			.addDropdown((dropdown) => {
+				if (draft.status === 'approved') dropdown.addOption('approved', t('rec.status.approved'));
 				for (const id of STATUSES) dropdown.addOption(id, t(`rec.status.${id}`));
 				dropdown.setValue(draft.status).onChange((value) => {
 					draft.status = value as Status;

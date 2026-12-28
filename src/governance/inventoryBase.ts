@@ -13,6 +13,7 @@ const COLUMNS: ReadonlyArray<[PropertyKey, { en: string; pt: string }]> = [
 	['govData', { en: 'Data', pt: 'Dados' }],
 	['govRisk', { en: 'Risk', pt: 'Risco' }],
 	['govStatus', { en: 'Status', pt: 'Situação' }],
+	['govValidUntil', { en: 'Approved until', pt: 'Aprovado até' }],
 ];
 
 export function generateInventoryBase(): string {

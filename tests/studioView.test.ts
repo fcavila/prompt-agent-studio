@@ -42,6 +42,7 @@ async function open(load: () => Promise<LibraryItem[]>) {
 		test: (file) => calls.push(`test ${file?.basename ?? 'open note'}`),
 		compareRuns: (file) => calls.push(`compare ${file.basename}`),
 		editRecord: (file) => calls.push(`record ${file.basename}`),
+		approve: (file) => calls.push(`approve ${file.basename}`),
 	};
 	const app = new App();
 	const view = new StudioView({ app } as unknown as WorkspaceLeaf, actions);
@@ -86,10 +87,10 @@ describe('StudioView', () => {
 	});
 
 	it('shows the governance record, and filters the incomplete ones', async () => {
-		const record = (label: string, isIncomplete: boolean) => ({ label, hint: '', isIncomplete, isRetired: false });
+		const record = (label: string, state: 'recorded' | 'incomplete' | 'outdated', isExpiring = false) => ({ label, hint: '', state, isExpiring });
 		const items = [
-			item('p', 'prompt', { record: record('Low risk · Draft', false) }),
-			item('s', 'skill', { record: record('Incomplete record', true) }),
+			item('p', 'prompt', { record: record('Low risk · Draft', 'recorded') }),
+			item('s', 'skill', { record: record('Incomplete record', 'incomplete') }),
 		];
 		const { press, texts, calls } = await open(() => Promise.resolve(items));
 		expect(texts()).toEqual(['Prompts (1)', 'p', 'Low risk · Draft', 'Skills (1)', 's', 'Incomplete record']);
@@ -97,6 +98,20 @@ describe('StudioView', () => {
 		expect(calls).toEqual(['record p']);
 		press('Incomplete record 1');
 		expect(texts()).toEqual(['Skills (1)', 's', 'Incomplete record']);
+	});
+
+	it('approves from the row, and filters what expired or is about to', async () => {
+		const record = (state: 'approved' | 'outdated' | 'incomplete', isExpiring: boolean) => ({ label: state, hint: '', state, isExpiring });
+		const items = [
+			item('p', 'prompt', { record: record('approved', false) }),
+			item('q', 'prompt', { record: record('incomplete', false) }),
+			item('s', 'skill', { record: record('outdated', true) }),
+		];
+		const { press, click, texts, calls } = await open(() => Promise.resolve(items));
+		press('Expired or expiring 1');
+		expect(texts()).toEqual(['Skills (1)', 's', 'outdated']);
+		click((el) => el.attrs['data-icon'] === 'badge-check' && el.tag === 'button');
+		expect(calls).toEqual(['approve s']);
 	});
 
 	it('an empty vault offers the first steps', async () => {

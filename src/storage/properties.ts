@@ -37,6 +37,18 @@ const PROPERTIES = {
 	govRiskAnswers: { en: 'gov_risk_answers', pt: 'gov_risco_respostas' },
 	govRiskReason: { en: 'gov_risk_reason', pt: 'gov_risco_motivo' },
 	govStatus: { en: 'gov_status', pt: 'gov_situacao' },
+	govValidUntil: { en: 'gov_valid_until', pt: 'gov_valido_ate' },
+	govDecision: { en: 'gov_decision', pt: 'gov_decisao' },
+	govNote: { en: 'gov_note', pt: 'gov_nota' },
+	govAt: { en: 'gov_decided_at', pt: 'gov_decidido_em' },
+	govBy: { en: 'gov_decided_by', pt: 'gov_decidido_por' },
+	govReason: { en: 'gov_reason', pt: 'gov_motivo' },
+	govNewValue: { en: 'gov_new_value', pt: 'gov_novo_valor' },
+	govFingerprint: { en: 'gov_fingerprint', pt: 'gov_impressao_digital' },
+	govVersion: { en: 'gov_version', pt: 'gov_versao' },
+	govTest: { en: 'gov_test', pt: 'gov_teste' },
+	govPrevious: { en: 'gov_previous', pt: 'gov_anteriores' },
+	govSeal: { en: 'gov_seal', pt: 'gov_selo' },
 } as const;
 
 export type PropertyKey = keyof typeof PROPERTIES;

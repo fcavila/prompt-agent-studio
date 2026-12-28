@@ -3,6 +3,8 @@
 import { Modal, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { t } from '../i18n';
+import { RISKS } from './record';
+import { MAX_VALIDITY_DAYS, isValidity } from './settings';
 import type { GovernanceSettings } from './settings';
 
 export interface GovernanceForm {
@@ -42,6 +44,16 @@ export class GovernanceModal extends Modal {
 				})
 			);
 
+		new Setting(contentEl).setName(t('gov.validity')).setDesc(t('gov.validityDesc')).setHeading();
+		for (const risk of RISKS) {
+			new Setting(contentEl).setName(t(`rec.risk.${risk}`)).addText((text) => {
+				text.inputEl.type = 'number';
+				text.setValue(String(settings.validityDays[risk])).onChange((value) => {
+					settings.validityDays[risk] = Number(value);
+				});
+			});
+		}
+
 		const problem = contentEl.createEl('p', { cls: 'studio-form-problem' });
 		new Setting(contentEl)
 			.addButton((btn) => btn.setButtonText(t('ui.cancel')).onClick(() => this.close()))
@@ -53,6 +65,10 @@ export class GovernanceModal extends Modal {
 						const approver = this.form.approver.trim();
 						if (settings.enabled && !approver) {
 							problem.setText(t('gov.approverMissing'));
+							return;
+						}
+						if (!RISKS.every((risk) => isValidity(settings.validityDays[risk]))) {
+							problem.setText(t('gov.validityWrong', { max: MAX_VALIDITY_DAYS }));
 							return;
 						}
 						this.close();

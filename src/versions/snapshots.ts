@@ -189,7 +189,7 @@ export async function versionLabel(app: App, file: TFile): Promise<string> {
 }
 
 /** Properties that hold the path of another note, so a rename has to update them. */
-const PATH_PROPERTIES = [...propertyNames('versionOf'), ...propertyNames('evalTarget'), ...propertyNames('runTarget'), ...propertyNames('runTest')];
+const PATH_PROPERTIES = [...propertyNames('versionOf'), ...propertyNames('evalTarget'), ...propertyNames('runTarget'), ...propertyNames('runTest'), ...propertyNames('govNote')];
 
 export async function updateNoteReferences(deps: VersionDeps, oldPath: string, newPath: string): Promise<void> {
 	await movePathReferences(deps, (path) => (path === oldPath ? newPath : undefined));

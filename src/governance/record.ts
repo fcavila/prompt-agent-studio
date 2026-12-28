@@ -55,7 +55,7 @@ function idOf<Group extends keyof typeof WORDS>(group: Group, value: unknown): k
 	return idsOf(group).find((id) => [words[id as string]?.en, words[id as string]?.pt].some((word) => word && plain(word) === plain(value)));
 }
 
-function wordOf<Group extends keyof typeof WORDS>(group: Group, id: keyof (typeof WORDS)[Group]): string {
+export function wordOf<Group extends keyof typeof WORDS>(group: Group, id: keyof (typeof WORDS)[Group]): string {
 	return (WORDS[group][id] as { en: string; pt: string })[noteLanguage()];
 }
 
@@ -84,6 +84,7 @@ export interface RecordDraft extends RiskAnswers {
 	/** Chosen instead of the calculated risk. Only counts with a reason. */
 	chosenRisk?: Risk;
 	riskReason: string;
+	/** As written. `approved` still has to be confirmed by the history: see `standingOf`. */
 	status: Status;
 }
 
@@ -121,8 +122,7 @@ export function readRecord(frontmatter: Record<string, unknown>, detected: reado
 		// Changed without a reason, or outdated by the tools the note has now: the calculated one counts.
 		risk: written && (chosenRisk ?? calculatedRisk),
 		riskReason: chosenRisk ? riskReason : '',
-		// Written by hand it proves nothing: only an approval approves.
-		status: status === 'approved' ? 'review' : status,
+		status,
 		isComplete: Boolean(owner && purpose && data.length > 0 && written),
 	};
 }
@@ -144,4 +144,5 @@ export function writeRecord(frontmatter: Record<string, unknown>, draft: RecordD
 		if (key === 'govRiskReason' && !value) for (const name of propertyNames(key)) delete frontmatter[name];
 		else writeProperty(frontmatter, key, value);
 	}
+	if (status !== 'approved') for (const name of propertyNames('govValidUntil')) delete frontmatter[name];
 }

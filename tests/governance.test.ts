@@ -10,7 +10,7 @@ import { setLanguage } from '../src/i18n';
 import PromptAgentStudioPlugin from '../src/main';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { App, ElementStub, Notice, Setting, requestUrl } from './__mocks__/obsidian';
-import { asApp } from './helpers/vault';
+import { makeSettings, asApp } from './helpers/vault';
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = new Date('2026-12-28T12:00:00Z').getTime();
@@ -178,6 +178,7 @@ describe('settings section and form', () => {
 		const governance = new Governance(
 			{
 				app: asApp(app), getVaultStorage: () => new VaultStorage(asApp(app)), syncNote: () => Promise.resolve(), refreshPanel: () => undefined,
+				getPluginSettings: () => makeSettings(), pickModel: () => Promise.resolve(undefined),
 				getSettings: () => settings, saveSettings: (next) => ((settings = next), Promise.resolve()),
 			},
 			seller
@@ -229,7 +230,7 @@ describe('settings section and form', () => {
 		name?.onChangeHandler?.(' Ana ');
 		await button(form, 'Save')?.onClickHandler?.();
 		await flush();
-		expect(settings()).toEqual({ enabled: true });
+		expect(settings()).toEqual({ enabled: true, validityDays: { low: 365, medium: 180, high: 90 } });
 		expect(app.loadLocalStorage('prompt-agent-studio-approver')).toBe('Ana');
 
 		await button(el, 'Configure governance')?.onClickHandler?.();
@@ -260,7 +261,7 @@ describe('in the plugin', () => {
 		const { palette } = plugin as unknown as { palette: Map<string, { checkCallback?: (checking: boolean) => boolean }> };
 		expect(palette.get('configure-governance')?.checkCallback?.(true)).toBe(false);
 		await plugin.saveSettings();
-		expect((await plugin.loadData() as { governance: unknown }).governance).toEqual({ enabled: false });
+		expect((await plugin.loadData() as { governance: unknown }).governance).toEqual({ enabled: false, validityDays: { low: 365, medium: 180, high: 90 } });
 		expect(requestUrl).not.toHaveBeenCalled();
 	});
 

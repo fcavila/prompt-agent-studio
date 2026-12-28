@@ -4,7 +4,7 @@ import * as path from 'path';
 import type { TFile as ObsidianTFile } from 'obsidian';
 import { buildComparableSnapshot } from '../src/agents/changelogDiff';
 import { setGate } from '../src/gate';
-import { Governance } from '../src/governance';
+import { Governance, readGovernanceSettings } from '../src/governance';
 import type { GovernanceSettings } from '../src/governance';
 import { detectTraits } from '../src/governance/detect';
 import { generateInventoryBase } from '../src/governance/inventoryBase';
@@ -69,7 +69,7 @@ describe('record', () => {
 
 	it('what was typed by hand is understood, but approves nothing and lowers no risk without a reason', () => {
 		const typed = { gov_dados: 'Publico, PESSOAL, outro', gov_risco: 'Baixo', gov_situacao: 'aprovado' };
-		expect(readRecord(typed)).toMatchObject({ data: ['public', 'personal'], risk: 'medium', status: 'review', isComplete: false });
+		expect(readRecord(typed)).toMatchObject({ data: ['public', 'personal'], risk: 'medium', isComplete: false });
 		expect(readRecord({ ...typed, gov_risco_motivo: 'dados fictícios' }).risk).toBe('low');
 		expect(readRecord({ gov_risco: 7, gov_dados: { a: 1 }, gov_situacao: null })).toMatchObject({ risk: undefined, status: 'draft' });
 	});
@@ -121,7 +121,7 @@ const rows = (el: unknown) => (el as ElementStub).children.filter((child): child
 const named = (el: unknown, name: string) => rows(el).find(({ nameText }) => nameText === name)?.components[0];
 
 async function start(app: App, on = true, key = 'TEST-FOREVER') {
-	let current: GovernanceSettings = { enabled: on };
+	let current: GovernanceSettings = { ...readGovernanceSettings({}), enabled: on };
 	const synced: string[] = [];
 	const governance = new Governance(
 		{
@@ -129,6 +129,8 @@ async function start(app: App, on = true, key = 'TEST-FOREVER') {
 			getVaultStorage: () => new VaultStorage(asApp(app)),
 			syncNote: (file) => (synced.push(file.basename), Promise.resolve()),
 			refreshPanel: () => undefined,
+			getPluginSettings: () => makeSettings(),
+			pickModel: () => Promise.resolve(undefined),
 			getSettings: () => current,
 			saveSettings: (next) => ((current = next), Promise.resolve()),
 		},
@@ -209,9 +211,9 @@ describe('form', () => {
 		const items = await loadLibrary(asApp(app), makeSettings());
 		const { governance } = await start(app);
 		const described = await governance.describeItems(items);
-		expect(described.map(({ file, record }) => [file.basename, record?.label, record?.isIncomplete])).toEqual([
-			['feita', 'Low risk · Draft', false], ['teste', undefined, undefined],
-			['vazia', 'Incomplete record', true], ['velha', 'Risk not set · Retired', false],
+		expect(described.map(({ file, record }) => [file.basename, record?.label, record?.state])).toEqual([
+			['feita', 'Low risk · Draft', 'recorded'], ['teste', undefined, undefined],
+			['vazia', 'Incomplete record', 'incomplete'], ['velha', 'Risk not set · Retired', 'retired'],
 		]);
 		expect(await (await start(app, false)).governance.describeItems(items)).toEqual(items);
 	});

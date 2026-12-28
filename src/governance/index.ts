@@ -10,14 +10,25 @@ import type { Gate, Retirement } from '../gate';
 import { errorText, t } from '../i18n';
 import type { LibraryItem, RecordSummary } from '../library/library';
 import { rootFolder } from '../storage/paths';
-import { readNote } from '../storage/readNote';
 import type { VaultStorage } from '../storage/vaultStorage';
-import { detectTraits } from './detect';
+import { TestIndex } from '../evals/testState';
+import { readModelChoice, writeModelChoice } from '../runs/modelChoice';
+import type { OpenModelModal } from '../runs/modelChoice';
+import type { PluginSettings } from '../settings/settingsSchema';
+import { writeProperty } from '../storage/properties';
+import { describeState, listSnapshots, saveSnapshot } from '../versions/snapshots';
+import { isExpiring, readContent, readSubject, standingOf } from './approval';
+import type { Standing, Subject } from './approval';
+import { ApprovalModal } from './ApprovalModal';
+import { daysFromNow } from './dates';
+import { DecisionLog } from './decisions';
+import type { Decision } from './decisions';
 import { GovernanceModal } from './GovernanceModal';
+import { HistoryCheckModal } from './HistoryCheckModal';
 import { License } from './licenseKey';
 import { generateInventoryBase, inventoryFileName, inventoryPath } from './inventoryBase';
-import { readRecord, writeRecord } from './record';
-import type { RecordDraft } from './record';
+import { RISKS, readRecord, riskOf, wordOf, writeRecord } from './record';
+import type { GovernanceRecord, RecordDraft, Risk } from './record';
 import { RecordModal } from './RecordModal';
 import type { LicenseSeller } from './seller';
 import { approverName, readGovernanceSettings, saveApproverName } from './settings';
@@ -38,6 +49,8 @@ const defaultSeller: LicenseSeller | undefined = SIMULATED_LICENSE ? simulatedSe
 const GOVERNED = ['prompt', 'agent', 'skill', 'instructions'];
 const isGoverned = (type: unknown): boolean => typeof type === 'string' && GOVERNED.includes(type);
 
+const showFailure = (error: unknown): void => void new Notice(t('action.failed', { error: errorText(error) }), 0);
+
 export interface GovernanceDeps {
 	app: App;
 	/** Getter: created after this class. */
@@ -45,6 +58,8 @@ export interface GovernanceDeps {
 	/** Offers to remove the files of a note that was just retired. */
 	syncNote: (file: TFile) => Promise<void>;
 	refreshPanel: () => void;
+	getPluginSettings: () => PluginSettings;
+	pickModel: OpenModelModal;
 	/** Getter, not value: the settings object is replaced when it is loaded. */
 	getSettings: () => GovernanceSettings;
 	saveSettings: (settings: GovernanceSettings) => Promise<void>;
@@ -52,11 +67,13 @@ export interface GovernanceDeps {
 
 export class Governance implements Gate {
 	private license?: License;
+	private log: DecisionLog;
 
 	constructor(
 		private deps: GovernanceDeps,
 		readonly seller: LicenseSeller | undefined = defaultSeller
 	) {
+		this.log = new DecisionLog(deps.app, deps.getVaultStorage);
 		if (seller) this.license = new License(deps.app, seller);
 	}
 
@@ -84,59 +101,184 @@ export class Governance implements Gate {
 	/** Adds each item's record to what the panel shows. */
 	async describeItems(items: LibraryItem[]): Promise<LibraryItem[]> {
 		if (!this.isActive) return items;
+		const decisions = await this.log.standing();
 		return Promise.all(
-			items.map(async (item) => (isGoverned(item.type) ? { ...item, record: await this.summaryOf(item.file) } : item))
+			items.map(async (item) =>
+				isGoverned(item.type) ? { ...item, record: await this.summaryOf(item.file, decisions.get(item.file.path)) } : item
+			)
 		);
 	}
 
-	private async summaryOf(file: TFile): Promise<RecordSummary | undefined> {
+	private async summaryOf(file: TFile, last: Decision | undefined): Promise<RecordSummary | undefined> {
 		try {
-			const { frontmatter, body } = readNote(await this.deps.app.vault.cachedRead(file));
-			const { risk, status, isComplete } = readRecord(frontmatter, detectTraits(frontmatter, body));
-			const isRetired = status === 'retired';
-			const isIncomplete = !isRetired && !isComplete;
-			const parts = [t(risk ? `rec.risk.${risk}` : 'rec.riskUnknown'), t(`rec.status.${status}`)];
-			const label = isIncomplete ? t('panel.record') : parts.join(' · ');
-			return { label, hint: t('cmd.record'), isIncomplete, isRetired };
+			const { record } = await readSubject(this.deps.app, file);
+			const standing = await standingOf(this.deps.app, file, record, last);
+			const state =
+				standing === 'retired' ? 'retired'
+				: !record.isComplete ? 'incomplete'
+				: standing === 'changed' || standing === 'expired' ? 'outdated'
+				: standing === 'approved' ? 'approved'
+				: 'recorded';
+			const { risk } = record;
+			const parts = [t(risk ? `rec.risk.${risk}` : 'rec.riskUnknown'), t(`rec.standing.${standing}`, { date: last?.validUntil ?? '' })];
+			const label = state === 'incomplete' ? t('panel.record') : parts.join(' · ');
+			return { label, hint: t('cmd.record'), state, isExpiring: isExpiring(standing, last) };
 		} catch {
 			// The panel already says that the note cannot be read.
 			return undefined;
 		}
 	}
 
-	async openRecord(file: TFile): Promise<void> {
+	/** What the module knows about a note, or undefined, after telling why, when there is nothing to know. */
+	private async subjectOf(file: TFile): Promise<(Subject & { standing: Standing; last?: Decision }) | undefined> {
 		if (!this.isActive) {
 			new Notice(t('gov.configureLocked'));
-			return;
+			return undefined;
 		}
 		const { app } = this.deps;
-		const { frontmatter, body } = readNote(await app.vault.read(file));
-		if (!isGoverned(frontmatter.type)) {
+		const subject = await readSubject(app, file);
+		if (!isGoverned(subject.frontmatter.type)) {
 			new Notice(t('rec.wrongType'));
-			return;
+			return undefined;
 		}
-		const detected = detectTraits(frontmatter, body);
-		const record = readRecord(frontmatter, detected);
-		const draft = { ...record, owner: record.owner || approverName(app) };
+		const last = (await this.log.standing()).get(file.path);
+		return { ...subject, last, standing: await standingOf(app, file, subject.record, last) };
+	}
+
+	async openRecord(file: TFile): Promise<void> {
+		const subject = await this.subjectOf(file);
+		if (!subject) return;
+		const { app } = this.deps;
+		const { record, detected, standing } = subject;
+		// "Approved" that the history does not confirm is not an approval to keep.
+		const before = { ...record, status: standing === 'review' ? standing : record.status };
+		const draft = { ...before, owner: record.owner || approverName(app) };
 		new RecordModal(app, file.basename, draft, detected, (next) => {
-			this.saveRecord(file, next, record.status !== 'retired' && next.status === 'retired').catch((error) =>
-				new Notice(t('action.failed', { error: errorText(error) }))
-			);
+			this.saveRecord(file, before, next).catch(showFailure);
 		}).open();
 	}
 
-	private async saveRecord(file: TFile, draft: RecordDraft, isRetiring: boolean): Promise<void> {
-		const { getVaultStorage, syncNote, refreshPanel } = this.deps;
+	private async saveRecord(file: TFile, before: GovernanceRecord, next: RecordDraft): Promise<void> {
+		const { app, getVaultStorage, syncNote, refreshPanel } = this.deps;
 		let type: unknown;
 		await getVaultStorage().updateFrontMatter(file, (frontmatter) => {
 			type = frontmatter.type;
-			writeRecord(frontmatter, draft);
+			writeRecord(frontmatter, next);
 		});
 		new Notice(t('rec.saved', { note: file.basename }));
+
+		const by = approverName(app);
+		const risk = next.data.length > 0 ? (next.chosenRisk ?? riskOf(next)) : undefined;
+		// The first classification is only a decision when it goes against the calculated one.
+		if (risk && risk !== before.risk && (before.risk || next.chosenRisk)) {
+			const from = t(before.risk ? `rec.risk.${before.risk}` : 'rec.riskUnknown');
+			await this.log.add({
+				kind: 'risk', note: file, by, reason: next.riskReason, newValue: wordOf('risk', risk),
+				text: t('decision.risk', { note: file.basename, from, to: t(`rec.risk.${risk}`) }),
+			});
+		}
+		if (next.status !== before.status) {
+			const [from, to] = [t(`rec.status.${before.status}`), t(`rec.status.${next.status}`)];
+			await this.log.add({
+				kind: 'status', note: file, by, newValue: wordOf('status', next.status),
+				text: t('decision.status', { note: file.basename, from, to }),
+			});
+		}
 		await this.shipInventory();
 		// A prompt has no files outside, and there are none to reach on a phone.
+		const isRetiring = next.status === 'retired' && before.status !== 'retired';
 		if (isRetiring && type !== 'prompt' && Platform.isDesktopApp) await syncNote(file);
 		else refreshPanel();
+	}
+
+	/** Shows what is about to be approved, and what is missing for it. */
+	async openApproval(file: TFile): Promise<void> {
+		const subject = await this.subjectOf(file);
+		if (!subject) return;
+		const { app, getPluginSettings, getVaultStorage, pickModel } = this.deps;
+		const { record, frontmatter, last } = subject;
+		const { risk } = record;
+		if (record.status === 'retired') {
+			new Notice(t('approve.retired'));
+			return;
+		}
+		if (!record.isComplete || !risk) {
+			new Notice(t('approve.incomplete'));
+			await this.openRecord(file);
+			return;
+		}
+		if (frontmatter.type === 'prompt' && !readModelChoice(frontmatter, getPluginSettings())) {
+			// The first run would write the model in the note, and that would end the approval.
+			new Notice(t('approve.pickModel'));
+			const choice = await pickModel();
+			if (!choice) return;
+			await getVaultStorage().updateFrontMatter(file, (fm) => writeModelChoice(fm, choice));
+		}
+
+		const content = await readContent(app, file, record);
+		const problem = content.text ? content.problems.join('\n') : t('version.empty');
+		if (problem) {
+			new Notice(`Prompt and Agent Studio: ${problem}`, 0);
+			return;
+		}
+		const test = await new TestIndex(app, getPluginSettings()).stateOf(file);
+		const testText = t(test ? `test.${test}` : 'approve.noTest');
+		const isException = risk === 'high' && test !== 'passed';
+		const validUntil = daysFromNow(this.deps.getSettings().validityDays[risk]);
+		const wasApproved = last !== undefined && last.kind !== 'status';
+		const version = wasApproved ? (await listSnapshots(app, file.path)).find(({ number }) => number === last.version) : undefined;
+		const facts = [
+			t(`rec.risk.${risk}`) + (record.chosenRisk ? ` (${record.riskReason})` : ''),
+			`${t('rec.owner')}: ${record.owner}`,
+			`${t('rec.purpose')}: ${record.purpose}`,
+			`${t('rec.data')}: ${record.data.map((id) => t(`rec.data.${id}`)).join(', ')}`,
+			testText,
+			...(content.linked.length > 0 ? [t('approve.linked', { notes: content.linked.join(', ') })] : []),
+			t('approve.until', { date: validUntil }),
+		];
+		const warnings = isException ? [t('approve.needsTest')] : risk === 'medium' && test !== 'passed' ? [t('approve.noTestWarning')] : [];
+		const request = {
+			noteName: file.basename, facts, warnings, isException, by: approverName(app),
+			before: version && describeState(version), after: content.text,
+		};
+		new ApprovalModal(app, request, (by, reason) => {
+			const decision = { by, reason, risk, validUntil, isException, testText, fingerprint: content.fingerprint };
+			this.approve(file, decision).catch(showFailure);
+		}).open();
+	}
+
+	private async approve(
+		file: TFile,
+		seen: { by: string; reason: string; risk: Risk; validUntil: string; isException: boolean; testText: string; fingerprint: string }
+	): Promise<void> {
+		const { app, getVaultStorage, refreshPanel } = this.deps;
+		const vaultStorage = getVaultStorage();
+		const isSame = async () => (await readContent(app, file, (await readSubject(app, file)).record)).fingerprint === seen.fingerprint;
+		if (!this.isActive || !(await isSame())) {
+			new Notice(t('approve.changedMeanwhile'), 0);
+			return;
+		}
+		const { number } = await saveSnapshot({ app, vaultStorage }, file, t('approve.versionReason'));
+		const { by, reason, risk, validUntil, testText, fingerprint, isException } = seen;
+		const params = { note: file.basename, version: number, risk: t(`rec.risk.${risk}`), date: validUntil, test: testText };
+		await this.log.add({
+			kind: isException ? 'exception' : 'approval', note: file, by, reason, risk: wordOf('risk', risk), validUntil,
+			fingerprint, version: number, test: testText, text: t(isException ? 'decision.exception' : 'decision.approval', params),
+		});
+		await vaultStorage.updateFrontMatter(file, (frontmatter) => {
+			writeProperty(frontmatter, 'govStatus', wordOf('status', 'approved'));
+			writeProperty(frontmatter, 'govValidUntil', validUntil);
+		});
+		new Notice(t('approve.done', { note: file.basename, date: validUntil }));
+		refreshPanel();
+	}
+
+	async checkHistory(): Promise<void> {
+		try {
+			new HistoryCheckModal(this.deps.app, await this.log.check()).open();
+		} catch (error) {
+			showFailure(error);
+		}
 	}
 
 	/** Once per vault, and never over an existing file. */
@@ -161,7 +303,7 @@ export class Governance implements Gate {
 			const file = app.vault.getAbstractFileByPath(inventoryPath());
 			if (file instanceof TFile) await app.workspace.getLeaf(false).openFile(file);
 		} catch (error) {
-			new Notice(t('action.failed', { error: errorText(error) }));
+			showFailure(error);
 		}
 	}
 
@@ -185,11 +327,13 @@ export class Governance implements Gate {
 			return;
 		}
 		const { app, getSettings, saveSettings } = this.deps;
-		const form = { settings: { ...getSettings() }, approver: approverName(app) };
+		const before = getSettings();
+		const form = { settings: { ...before, validityDays: { ...before.validityDays } }, approver: approverName(app) };
 		new GovernanceModal(app, form, ({ settings, approver }) => {
 			saveApproverName(app, approver);
 			saveSettings(settings)
-				.then(() => {
+				.then(async () => {
+					await this.recordRules(before, settings, approver);
 					new Notice(t(settings.enabled ? 'gov.savedOn' : 'gov.savedOff'));
 					onSaved();
 					this.deps.refreshPanel();
@@ -199,5 +343,16 @@ export class Governance implements Gate {
 					new Notice(t('gov.saveFailed'));
 				});
 		}).open();
+	}
+
+	private async recordRules(before: GovernanceSettings, after: GovernanceSettings, by: string): Promise<void> {
+		const describe = ({ enabled, validityDays }: GovernanceSettings) => [
+			t(enabled ? 'gov.configureOn' : 'gov.configureOff'),
+			...RISKS.map((risk) => t('decision.validity', { risk: t(`rec.risk.${risk}`), days: validityDays[risk] })),
+		];
+		const old = describe(before);
+		const changed = describe(after).filter((line, index) => line !== old[index]);
+		if (changed.length === 0) return;
+		await this.log.add({ kind: 'rules', by, newValue: changed.join(' '), text: `${t('decision.rules')}\n\n${changed.map((line) => `- ${line}`).join('\n')}` });
 	}
 }

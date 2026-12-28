@@ -21,6 +21,7 @@ const NAMES = {
 		runs: 'Runs',
 		changelogs: 'Versionamento',
 		exports: 'Exportados',
+		decisions: 'Decisoes',
 		runsBase: 'execucoes.base',
 	},
 	en: {
@@ -28,6 +29,7 @@ const NAMES = {
 		runs: 'Runs',
 		changelogs: 'Changelogs',
 		exports: 'Exports',
+		decisions: 'Decisions',
 		runsBase: 'runs.base',
 	},
 } as const;
@@ -55,6 +57,8 @@ export const runsFolder = () => `${root}/${NAMES[language].runs}`;
 export const changelogsFolder = () => `${root}/${NAMES[language].changelogs}`;
 /** Clean copies made by "Export prompt as file". Outside the Studio folder: they are not Studio notes. */
 export const exportsFolder = () => `${root}/${NAMES[language].exports}`;
+/** One note for each governance decision. */
+export const decisionsFolder = () => `${root}/${NAMES[language].decisions}`;
 export const libraryBasePath = () => `${root}/prompt-agent-studio.base`;
 export const runsBasePath = () => `${root}/${NAMES[language].runsBase}`;
 

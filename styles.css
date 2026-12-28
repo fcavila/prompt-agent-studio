@@ -502,6 +502,18 @@
 	color: var(--text-success);
 }
 
+.studio-panel button.studio-badge.is-approved {
+	color: var(--text-success);
+}
+
+.studio-approval-text {
+	margin: 0;
+	padding: var(--size-4-2);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.studio-panel button.studio-badge.is-outdated,
 .studio-panel button.studio-badge.is-incomplete {
 	color: var(--text-warning);
 }
