@@ -42,6 +42,7 @@ export default class StudioSettingTab extends PluginSettingTab {
 		this.renderCosts(containerEl);
 		this.renderTargetFolders(containerEl);
 		this.renderRunLog(containerEl);
+		this.plugin.governance.renderSettings(containerEl, () => this.display());
 		this.renderAdvanced(containerEl);
 	}
 

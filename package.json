@@ -1,19 +1,20 @@
 {
 	"name": "prompt-agent-studio",
-	"version": "2.2.4",
+	"version": "2.2.5",
 	"description": "Write, version, test and compare AI prompts, agents and skills as notes, and sync them with your AI tools.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "eslint . && tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"build:test": "node esbuild.config.mjs production --simulated-license",
 		"lint": "eslint .",
 		"test": "jest",
 		"test:quick": "jest tests/slugify.test.ts tests/frontmatterSchema.test.ts",
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
 	},
 	"keywords": [],
-	"license": "MIT",
+	"license": "SEE LICENSE IN README.md",
 	"dependencies": {
 		"fuse.js": "^7.5.0"
 	},

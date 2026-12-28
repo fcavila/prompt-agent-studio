@@ -151,4 +151,4 @@ Enter the folder of each tool in the settings. When the tool's usual folder alre
 
 ## License
 
-[MIT](LICENSE). Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.
+[MIT](LICENSE), except for the folder `src/governance`, which has its own [commercial license](src/governance/LICENSE). That module is in development and is not in the published plugin yet. Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.

@@ -63,6 +63,7 @@ import { movePrivateFolder } from './privacy/privateNotes';
 import { updateNoteReferences } from './versions/snapshots';
 import { SetupModal } from './setup/SetupModal';
 import { ItemFormModal } from './commands/ItemFormModal';
+import { Governance, readGovernanceSettings } from './governance';
 import { exportPromptAsFile, exportPromptAsSkill } from './commands/exportPrompt';
 import { loadLibrary, noteTypeOf } from './library/library';
 import { checkNote } from './quality/checkNote';
@@ -83,7 +84,10 @@ import type { ChangelogRecorder } from './changelog/changelogListener';
 import { PLAYGROUND_FENCE_LANGUAGE } from './playground/playgroundFence';
 import { PlaygroundWidget } from './playground/PlaygroundWidget';
 
-type CommandAction = Pick<Command, 'callback' | 'editorCallback'>;
+/** Only asks the store once a day; this is how often it looks at the clock. */
+const LICENSE_CHECK_MS = 60 * 60 * 1000;
+
+type CommandAction = Pick<Command, 'callback' | 'checkCallback' | 'editorCallback'>;
 
 /** Minimal modal collecting a note title — the simplest input UI acceptable this phase. */
 class PromptTitleModal extends Modal {
@@ -141,6 +145,14 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	private changelogRecorder!: ChangelogRecorder;
 	modelCatalog!: ModelCatalog;
 	private lab!: Lab;
+	readonly governance = new Governance({
+		app: this.app,
+		getSettings: () => this.settings.governance ?? readGovernanceSettings(undefined),
+		saveSettings: async (governance) => {
+			this.settings.governance = governance;
+			await this.saveSettings();
+		},
+	});
 	/** The last note opened that is not a prompt: what `{{note}}` means while the prompt itself is open. */
 	private lastNote: TFile | null = null;
 	settings!: PluginSettings;
@@ -199,6 +211,15 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		});
 
 		this.registerLibraryCommands();
+
+		this.registerCommand('configure-governance', 'gov.configure', {
+			// Not in the list of commands without a license.
+			checkCallback: (checking) => {
+				if (!this.governance.isLicensed) return false;
+				if (!checking) this.governance.openForm();
+				return true;
+			},
+		});
 
 		this.registerCommand('run-on-selection', 'cmd.runOnSelection', {
 			editorCallback: (editor, view) => this.pickPromptFor(readSelection(editor, view)),
@@ -350,6 +371,11 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				console.error('Prompt and Agent Studio: index bootstrap failed', error)
 			);
 
+			if (this.governance.seller) {
+				void this.governance.refresh();
+				this.registerInterval(window.setInterval(() => void this.governance.refresh(), LICENSE_CHECK_MS));
+			}
+
 			// 04-08 gap closure (G-04-1 root cause): moved here, as the LAST
 			// statement of this callback, from being the last statement of
 			// onload()'s own direct body. The two bootstrap jobs in this
@@ -497,6 +523,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			monthlyLimitUsd: loaded?.monthlyLimitUsd,
 			metricsOnly: loaded?.metricsOnly,
 			recordRuns: loaded?.recordRuns,
+			governance: loaded?.governance && readGovernanceSettings(loaded.governance),
 			setupDone: loaded?.setupDone ?? !(await this.isNewVault(loaded)),
 			runsBaseShipped: loaded?.runsBaseShipped,
 			// 1.0 had no flag; a finished migration means it already ran, and shipped the Base, in this vault.

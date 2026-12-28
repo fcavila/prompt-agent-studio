@@ -27,6 +27,7 @@ function makeSettingTab(): {
 		settings: structuredClone(DEFAULT_SETTINGS),
 		saveCalls: 0,
 		applyNoteFormat: () => undefined,
+		governance: { renderSettings: () => undefined },
 		async saveSettings(): Promise<void> {
 			this.saveCalls++;
 		},

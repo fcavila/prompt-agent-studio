@@ -8,6 +8,7 @@
  * `data.json`.
  */
 
+import type { GovernanceSettings } from '../governance';
 import type { LanguageChoice } from '../i18n';
 import type { ProviderId, ProviderProfile } from '../providers/profiles';
 import { LEGACY_ROOT_FOLDER } from '../storage/paths';
@@ -117,6 +118,8 @@ export interface PluginSettings {
 	runsBaseShipped?: boolean;
 	/** Set once the example Base was offered, so deleting it is final. */
 	exampleBaseShipped?: boolean;
+	/** The paid module's own choices. The license is never here. */
+	governance?: GovernanceSettings;
 	/** See `ChangelogTarget`. Defaults to `'note'` so an existing install keeps its behavior until the user opts in. */
 	changelogTarget: ChangelogTarget;
 	/** Vault-relative folder for `'external'` changelogs. Unlike `claudeCodeSyncFolder`, an empty value is never stored — it falls back to `changelogsFolder()`, since this folder lives inside the vault and the plugin may create it. */

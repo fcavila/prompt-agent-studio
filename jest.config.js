@@ -2,6 +2,7 @@
 export default {
 	preset: 'ts-jest',
 	testEnvironment: 'node',
+	globals: { SIMULATED_LICENSE: false },
 	roots: ['<rootDir>/tests'],
 	testMatch: ['<rootDir>/tests/**/*.test.ts'],
 	moduleNameMapper: {

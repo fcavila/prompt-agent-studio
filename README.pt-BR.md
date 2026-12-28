@@ -192,4 +192,4 @@ Notas, pasta do Claude Code e atalho de sincronização da 1.2 continuam funcion
 
 ## Licença
 
-[MIT](LICENSE). Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
+[MIT](LICENSE), exceto a pasta `src/governance`, que tem uma [licença comercial](src/governance/LICENSE) própria. Esse módulo está em desenvolvimento e ainda não faz parte do plugin publicado. Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
