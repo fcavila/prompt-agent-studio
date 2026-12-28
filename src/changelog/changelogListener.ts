@@ -102,6 +102,7 @@ import {
 } from '../agents/externalChangelog';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { errorText, t } from '../i18n';
+import { readProperty } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 
 /** D-10 (Claude's discretion, locked in 06-05-PLAN.md `<decisions_locked_here>`). */
@@ -181,12 +182,12 @@ export function createChangelogRecorder(deps: ChangelogRecorderDeps): ChangelogR
 		return normalizePath(settingsNow().changelogFolder.trim());
 	}
 
-	/** The other existing note an external changelog already belongs to, by its `alvo` link. */
+	/** The other existing note an external changelog already belongs to, by its link. */
 	async function externalChangelogOwner(target: string, filePath: string): Promise<string | undefined> {
 		const file = app.vault.getAbstractFileByPath(target);
 		if (!(file instanceof TFile)) return undefined;
-		const { alvo } = readNote(await app.vault.read(file)).frontmatter;
-		const linked = typeof alvo === 'string' ? /^\[\[([^|\]#]+)/.exec(alvo)?.[1]?.trim() : undefined;
+		const link = readProperty(readNote(await app.vault.read(file)).frontmatter, 'changelogOf');
+		const linked = typeof link === 'string' ? /^\[\[([^|\]#]+)/.exec(link)?.[1]?.trim() : undefined;
 		// A link without a folder does not say which of two notes it means.
 		if (!linked?.includes('/')) return undefined;
 		const notePath = `${linked.replace(/\.md$/, '')}.md`;

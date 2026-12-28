@@ -69,7 +69,7 @@ import { errorText, t } from '../i18n';
 import { isReferenceOnly } from '../storage/frontmatterSchema';
 import type { VaultStorage } from '../storage/vaultStorage';
 import {
-	AGENT_SECTION_HEADINGS,
+	sectionHeading,
 	appendPlaygroundSection,
 	appendReferenceNoticeSection,
 	bodyHasAnyAgentAnchor,
@@ -173,7 +173,7 @@ export async function adoptAgentNote(deps: AdoptAgentNoteDeps): Promise<AdoptAge
 			return { ok: false, reason: 'write-failed' };
 		}
 
-		const appendedNames = appended.map((id) => AGENT_SECTION_HEADINGS[id].replace(/^##\s*/, ''));
+		const appendedNames = appended.map((id) => sectionHeading(id).replace(/^##\s*/, ''));
 		new Notice(t('adopt.appended', { sections: appendedNames.join(t('adopt.and')) }));
 		return { ok: true, mode: 'optional-sections', appended };
 	}
@@ -183,7 +183,7 @@ export async function adoptAgentNote(deps: AdoptAgentNoteDeps): Promise<AdoptAge
 		return { ok: false, reason: 'partial-anchors' };
 	}
 
-	const heading = AGENT_SECTION_HEADINGS['system-prompt'];
+	const heading = sectionHeading('system-prompt');
 	const trimmedExisting = existingBody.trim();
 	const systemPromptContent =
 		trimmedExisting === '' ? `${heading}\n` : `${heading}\n\n${trimmedExisting}\n`;
@@ -199,6 +199,7 @@ export async function adoptAgentNote(deps: AdoptAgentNoteDeps): Promise<AdoptAge
 		return { ok: false, reason: 'write-failed' };
 	}
 
-	new Notice(t('adopt.full'));
+	const sections = (['system-prompt', 'exemplos', 'changelog', 'playground'] as const).map((id) => sectionHeading(id).slice(3));
+	new Notice(t('adopt.full', { sections: sections.join(', ') }));
 	return { ok: true, mode: 'full', appended: [] };
 }

@@ -58,6 +58,7 @@ export const codexTarget: Target = {
 	label: 'Codex',
 	kind: 'agent',
 	folderExample: 'C:/Users/you/.codex/agents',
+	homeFolder: '.codex/agents',
 	needsDescription: true,
 	fields: FIELDS,
 	fileFor: (baseName) => flatFile(strictName(baseName), '.toml'),

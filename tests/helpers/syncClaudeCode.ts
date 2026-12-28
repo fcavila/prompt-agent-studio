@@ -1,5 +1,5 @@
-import { syncNoteToTarget } from '../../src/targets/syncTarget';
-import type { SyncTargetDeps, SyncTargetResult } from '../../src/targets/syncTarget';
+import { syncNoteToTarget } from './sync';
+import type { SyncTargetDeps, SyncTargetResult } from './sync';
 
 type Confirmations = 'confirmOverwrite' | 'confirmRemoveOld' | 'confirmSecret';
 

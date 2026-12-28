@@ -1,4 +1,5 @@
 import type { App as ObsidianApp, TFile as ObsidianTFile } from 'obsidian';
+import type { ClearedMessage } from '../../src/privacy/outgoing';
 import type { PluginSettings } from '../../src/settings/settingsSchema';
 import { App, stringifyYaml } from '../__mocks__/obsidian';
 
@@ -15,6 +16,8 @@ export const makeSettings = (over: Partial<PluginSettings> = {}): PluginSettings
 	categoryMigrationComplete: true,
 	claudeCodeSyncFolder: '',
 	claudeCodeSyncMarks: {},
+	rootFolder: 'Agentes de IA',
+	noteLanguage: 'pt',
 	...over,
 });
 
@@ -29,3 +32,7 @@ export async function addNote(
 	app.metadataCache.setFileCache(file.path, { frontmatter });
 	return file as unknown as ObsidianTFile;
 }
+
+/** For tests of the transport alone. The plugin itself can only get one from `openRun`. */
+export const cleared = (prompt: string, systemPrompt?: string): ClearedMessage =>
+	({ prompt, systemPrompt }) as unknown as ClearedMessage;

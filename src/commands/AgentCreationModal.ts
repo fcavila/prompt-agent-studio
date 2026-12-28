@@ -28,13 +28,13 @@ import type { AgentPlatform } from '../storage/frontmatterSchema';
 export class AgentCreationModal extends Modal {
 	private title = '';
 	private platform: AgentPlatform = 'claude-code';
-	private descricao = '';
+	private description = '';
 	/** Guards against a double-click firing two concurrent onSubmit calls. */
 	private submitting = false;
 
 	constructor(
 		app: App,
-		private onSubmit: (title: string, platform: AgentPlatform, descricao: string) => Promise<boolean>
+		private onSubmit: (title: string, platform: AgentPlatform, description: string) => Promise<boolean>
 	) {
 		super(app);
 	}
@@ -61,7 +61,7 @@ export class AgentCreationModal extends Modal {
 
 		new Setting(contentEl).setName(t('create.description')).addText((text) =>
 			text.onChange((value) => {
-				this.descricao = value;
+				this.description = value;
 			})
 		);
 
@@ -77,7 +77,7 @@ export class AgentCreationModal extends Modal {
 		if (this.submitting) return;
 		this.submitting = true;
 		try {
-			const ok = await this.onSubmit(this.title, this.platform, this.descricao);
+			const ok = await this.onSubmit(this.title, this.platform, this.description);
 			if (ok) {
 				this.close();
 			}

@@ -13,7 +13,9 @@ import type { App, TFile } from 'obsidian';
 import { t } from '../i18n';
 import type { OpenFillModal } from '../prompts/variables';
 import { detectVariables, substituteVariables } from '../prompts/variables';
-import { answerText, executeRun } from '../runs/executeRun';
+import { BlockedError, openRun } from '../privacy/outgoing';
+import type { Permit } from '../privacy/outgoing';
+import { answerText } from '../runs/executeRun';
 import type { RunOutcome } from '../runs/executeRun';
 import { readModelChoice, writeModelChoice } from '../runs/modelChoice';
 import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
@@ -21,9 +23,10 @@ import { appendRun, insertPlaceholder, newRunId, replacePlaceholder } from '../r
 import type { RunLabel } from '../runs/responseSection';
 import { extractPromptBody, isResponseHeadingAmbiguous } from '../search/noteParsing';
 import { addressProblem, getProviderAccess } from '../settings/providerKeys';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
+import { providerName } from '../providers/profiles';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { readNote } from '../storage/readNote';
+import { writeProperty } from '../storage/properties';
 import type { VaultStorage } from '../storage/vaultStorage';
 
 /** File paths with a run in flight, so one note never has two at once. */
@@ -45,6 +48,7 @@ export interface FinishedRun {
 	outcome: RunOutcome;
 	text: string;
 	seconds: number;
+	permit: Permit;
 }
 
 export async function runPrompt(deps: RunPromptDeps): Promise<void> {
@@ -85,16 +89,16 @@ async function runOnce(deps: RunPromptDeps): Promise<void> {
 	const values = await openFillModal(names, promptBody, 'Continue');
 	if (values === undefined) return;
 
-	const saved = readModelChoice(readNote(raw).frontmatter);
+	const saved = readModelChoice(readNote(raw).frontmatter, settings);
 	const choice = saved ?? (await openModal());
 	if (!choice) return;
 
 	await vaultStorage.updateFrontMatter(file, (fm) => {
-		fm.variaveis = names;
+		writeProperty(fm, 'variables', names);
 		if (!saved) writeModelChoice(fm, choice);
 	});
 
-	const provider = PROVIDER_LABELS[choice.provider];
+	const provider = providerName(settings.providers, choice.provider);
 	const label: RunLabel = {
 		runId: newRunId(),
 		provider,
@@ -111,24 +115,32 @@ async function runOnce(deps: RunPromptDeps): Promise<void> {
 		return;
 	}
 
+	const prompt = substituteVariables(promptBody, values);
+	const destination = { ...access, model: choice.model };
+	let permit: Permit | undefined;
+	try {
+		const sources = [file, ...(values.sources ?? [])];
+		permit = await openRun({ app, settings, sources, destinations: [destination], texts: [prompt] });
+	} catch (error) {
+		if (!(error instanceof BlockedError)) throw error;
+		new Notice(`Prompt and Agent Studio: ${error.message}`, 0);
+		return;
+	}
+	if (!permit) return;
+
 	new Notice(t('run.running'));
 	await vaultStorage.editContent(file, (data) => insertPlaceholder(data, label));
 
 	const startedAt = Date.now();
-	const outcome = await executeRun({
-		...choice,
-		apiKey: access.apiKey,
-		prompt: substituteVariables(promptBody, values),
-		settings,
-	});
+	const outcome = await permit.send(destination, prompt);
 	let text: string;
 	if (outcome.ok) {
-		text = answerText(outcome, choice.provider);
+		text = answerText(outcome, access.profile);
 	} else {
 		new Notice(t('run.failedNotice', { provider, error: outcome.error }));
 		text = t('run.failedInline', { error: outcome.error });
 	}
 	const seconds = (Date.now() - startedAt) / 1000;
 	await vaultStorage.editContent(file, (data) => replacePlaceholder(data, label, text));
-	await deps.onFinished?.({ choice, outcome, text, seconds });
+	await deps.onFinished?.({ choice, outcome, text, seconds, permit });
 }

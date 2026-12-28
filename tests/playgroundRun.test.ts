@@ -838,7 +838,7 @@ describe('playgroundRun', () => {
 
 			expect(result).toMatchObject({ ok: false, reason: 'no-playground-section' });
 			expect(requestUrl).not.toHaveBeenCalled();
-			expect(Notice.instances.some((n) => n.message.includes('Adopt Agent Note Structure'))).toBe(true);
+			expect(Notice.instances.some((n) => n.message.includes('Adopt agent note structure'))).toBe(true);
 			const after = await app.vault.read(file);
 			expect(after).toBe(before);
 		});

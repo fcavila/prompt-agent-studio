@@ -1,30 +1,29 @@
-import { Notice, Platform, PluginSettingTab, Setting } from 'obsidian';
-import type { App, ExtraButtonComponent, TextComponent } from 'obsidian';
+import { FileSystemAdapter, Notice, Platform, PluginSettingTab, SecretComponent, Setting } from 'obsidian';
+import type { App } from 'obsidian';
 import { errorText, t } from '../i18n';
+import type { LanguageChoice } from '../i18n';
 import type PromptAgentStudioPlugin from '../main';
-import { isSameServer, isUsableBaseUrl } from '../providers/compatible';
-import { parsePrices } from '../runs/pricing';
-import { checkSyncFolder } from '../sync/claudeCodeSync';
+import { listProfiles } from '../providers/profiles';
+import type { ProviderProfile } from '../providers/profiles';
+import { parsePrices, readPriceList, updatePriceList } from '../runs/pricing';
+import { money, spent } from '../runs/spending';
+import { changelogsFolder, cleanRootFolder, runsFolder } from '../storage/paths';
+import { checkSyncFolder, isVisibleIn } from '../sync/claudeCodeSync';
 import { TARGETS } from '../targets/registry';
-import { folderOf, setFolder } from '../targets/targetState';
-import { peekProviderKey, removeProviderKey, setProviderKey } from './providerKeys';
-import {
-	DEFAULT_CHANGELOG_FOLDER,
-	DEFAULT_MAX_OUTPUT_TOKENS,
-	DEFAULT_TIMEOUT_MINUTES,
-	PROVIDER_IDS,
-	PROVIDER_LABELS,
-	type ProviderId,
-} from './settingsSchema';
+import { folderOf, setFolder, suggestFolder } from '../targets/targetState';
+import { ChoiceModal } from '../views/ChoiceModal';
+import { changeRootFolder } from './changeRoot';
+import { ProviderFormModal } from './ProviderFormModal';
+import type { ProviderForm } from './ProviderFormModal';
+import { approveServer, bind, isApproved, peekProviderKey, secretNameOf } from './providerKeys';
+import { addProfile, testProfile } from './providerSetup';
+import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_TIMEOUT_MINUTES, SENSITIVE_DATA_MODES } from './settingsSchema';
 
 const FOLDER_PROBLEM_KEYS = {
 	'not-configured': 'folderNone',
 	missing: 'folderMissing',
 	'not-a-directory': 'folderNotDir',
 } as const;
-
-const MASKED_PLACEHOLDER_CHAR = '•';
-const MASKED_PLACEHOLDER = MASKED_PLACEHOLDER_CHAR.repeat(8);
 
 export default class StudioSettingTab extends PluginSettingTab {
 	constructor(
@@ -38,15 +37,168 @@ export default class StudioSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		const banner = containerEl.createDiv({ cls: 'studio-key-notice' });
-		banner.createEl('strong', { text: t('set.keysHeading') });
-		banner.createEl('p', { text: t('set.keysBody') });
+		this.renderGeneral(containerEl);
+		this.renderProviders(containerEl);
+		this.renderCosts(containerEl);
+		this.renderTargetFolders(containerEl);
+		this.renderRunLog(containerEl);
+		this.renderAdvanced(containerEl);
+	}
 
-		for (const id of PROVIDER_IDS) {
-			this.renderProviderRow(containerEl, id);
+	private renderGeneral(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl)
+			.setName(t('set.setup'))
+			.setDesc(t('set.setupDesc'))
+			.addButton((btn) => btn.setButtonText(t('set.setupOpen')).onClick(() => this.plugin.openSetup()));
+		new Setting(containerEl)
+			.setName(t('set.language'))
+			.setDesc(t('set.languageDesc'))
+			.addDropdown((dropdown) => {
+				dropdown.addOption('auto', t('set.languageAuto'));
+				dropdown.addOption('en', 'English');
+				dropdown.addOption('pt', 'Português (Brasil)');
+				dropdown.setValue(settings.language ?? 'auto');
+				dropdown.onChange(async (value) => {
+					this.plugin.changeLanguage(value as LanguageChoice);
+					await this.plugin.saveSettings();
+					this.display();
+				});
+			});
+		new Setting(containerEl)
+			.setName(t('set.root'))
+			.setDesc(t('set.rootDesc'))
+			.addText((text) => {
+				text.setValue(settings.rootFolder);
+				text.inputEl.addEventListener('blur', () => {
+					const typed = text.getValue();
+					const folder = cleanRootFolder(typed);
+					if (folder === settings.rootFolder) {
+						text.setValue(folder);
+						return;
+					}
+					// The new name is only shown once it is in use.
+					text.setValue(settings.rootFolder);
+					if (typed.trim() && folder) changeRootFolder(this.plugin, folder, () => this.display());
+					else if (typed.trim()) new Notice(t('folder.invalid'));
+				});
+			});
+	}
+
+	private renderProviders(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.providers')).setDesc(t('set.providersDesc')).setHeading();
+		for (const profile of listProfiles(settings.providers)) this.renderProvider(containerEl, profile);
+		new Setting(containerEl).addButton((btn) =>
+			btn.setButtonText(t('provider.add')).onClick(() => {
+				new ProviderFormModal(this.app, undefined, (form) => void this.addProvider(form)).open();
+			})
+		);
+	}
+
+	private renderProvider(containerEl: HTMLElement, profile: ProviderProfile): void {
+		const { settings } = this.plugin;
+		const { id, name, baseUrl } = profile;
+		const row = new Setting(containerEl).setName(name);
+		row.settingEl.addClass('studio-provider');
+		if (baseUrl) row.setDesc(baseUrl);
+
+		if (!isApproved(settings, profile)) {
+			row.setDesc(t('provider.notApproved', { address: baseUrl ?? '' }));
+			row.addButton((btn) =>
+				btn.setButtonText(t('provider.approve')).onClick(async () => {
+					approveServer(settings, profile);
+					await this.plugin.saveSettings();
+					this.display();
+				})
+			);
+		} else {
+			// Obsidian's own picker: chooses a secret of the keychain or creates one. Only its name comes here.
+			row.addComponent((el) =>
+				new SecretComponent(this.app, el).setValue(secretNameOf(this.app, settings, id)).onChange(async (secret) => {
+					bind(settings, id, { secret: secret ?? '' });
+					await this.plugin.saveSettings();
+				})
+			);
+			const status = containerEl.createDiv({ cls: 'studio-provider-status' });
+			row.addButton((btn) =>
+				btn.setButtonText(t('provider.test')).onClick(async () => {
+					btn.setDisabled(true);
+					status.removeClass('is-error');
+					status.setText(t('provider.testing'));
+					const result = await testProfile(this.app, settings, this.plugin.modelCatalog, profile);
+					status.setText(result.text);
+					status.toggleClass('is-error', !result.ok);
+					btn.setDisabled(false);
+				})
+			);
+			// A key saved by 1.0 on another computer: present, but unreadable here.
+			if (settings.providerKeys[id] !== undefined && peekProviderKey(this.app, settings, id) === null) {
+				row.setDesc(t('set.legacyKey', { provider: name }));
+				row.addExtraButton((btn) =>
+					btn
+						.setIcon('trash')
+						.setTooltip(t('set.removeKey'))
+						.onClick(async () => {
+							delete settings.providerKeys[id];
+							await this.plugin.saveSettings();
+							this.display();
+						})
+				);
+			}
 		}
-		this.renderCustomProvider(containerEl);
+		if (!baseUrl) return;
+		row.addExtraButton((btn) =>
+			btn
+				.setIcon('pencil')
+				.setTooltip(t('provider.edit'))
+				.onClick(() => new ProviderFormModal(this.app, profile, (form) => void this.editProvider(profile, form)).open())
+		);
+		row.addExtraButton((btn) =>
+			btn
+				.setIcon('trash')
+				.setTooltip(t('provider.remove'))
+				.onClick(() => {
+					const question = { heading: t('provider.remove'), body: t('provider.removeBody', { provider: name }) };
+					new ChoiceModal(this.app, question, [
+						{ label: t('provider.remove'), run: () => void this.removeProvider(id) },
+					]).open();
+				})
+		);
+	}
 
+	private async addProvider(form: ProviderForm): Promise<void> {
+		addProfile(this.plugin.settings, form);
+		await this.plugin.saveSettings();
+		this.display();
+	}
+
+	private async editProvider(profile: ProviderProfile, { name, baseUrl }: ProviderForm): Promise<void> {
+		const { settings } = this.plugin;
+		const edited = { ...profile, name, baseUrl };
+		settings.providers = (settings.providers ?? []).map((other) => (other.id === profile.id ? edited : other));
+		if (!isApproved(settings, edited)) {
+			// The key was chosen for the other server.
+			if (secretNameOf(this.app, settings, profile.id)) new Notice(t('provider.keyReset'), 0);
+			bind(settings, profile.id, { secret: '' });
+			approveServer(settings, edited);
+		}
+		await this.plugin.saveSettings();
+		this.display();
+	}
+
+	private async removeProvider(id: string): Promise<void> {
+		const { settings } = this.plugin;
+		settings.providers = (settings.providers ?? []).filter((profile) => profile.id !== id);
+		const { [id]: _removed, ...bindings } = settings.providerBindings ?? {};
+		settings.providerBindings = bindings;
+		await this.plugin.saveSettings();
+		this.display();
+	}
+
+	private renderAdvanced(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.advanced')).setHeading();
 		this.renderNumberSetting(containerEl, 'requestTimeoutMinutes', {
 			name: t('set.timeout'),
 			desc: t('set.timeoutDesc', { default: DEFAULT_TIMEOUT_MINUTES }),
@@ -59,10 +211,20 @@ export default class StudioSettingTab extends PluginSettingTab {
 			placeholder: DEFAULT_MAX_OUTPUT_TOKENS,
 			max: 1_000_000,
 		});
-
-		this.renderRunLog(containerEl);
-		this.renderTargetFolders(containerEl);
 		this.renderChangelogSettings(containerEl);
+		new Setting(containerEl)
+			.setName(t('set.noteLanguage'))
+			.setDesc(t('set.noteLanguageDesc'))
+			.addDropdown((dropdown) => {
+				dropdown.addOption('en', 'English (description, destinations)');
+				dropdown.addOption('pt', 'Português (descricao, destinos)');
+				dropdown.setValue(settings.noteLanguage);
+				dropdown.onChange(async (value) => {
+					settings.noteLanguage = value === 'pt' ? 'pt' : 'en';
+					this.plugin.applyNoteFormat(settings);
+					await this.plugin.saveSettings();
+				});
+			});
 	}
 
 	/**
@@ -100,10 +262,10 @@ export default class StudioSettingTab extends PluginSettingTab {
 			.setName(t('set.changelogFolder'))
 			.setDesc(t('set.changelogFolderDesc'))
 			.addText((text) => {
-				text.setPlaceholder(DEFAULT_CHANGELOG_FOLDER);
+				text.setPlaceholder(changelogsFolder());
 				text.setValue(this.plugin.settings.changelogFolder);
 				text.inputEl.addEventListener('blur', () => {
-					const value = text.getValue().trim() || DEFAULT_CHANGELOG_FOLDER;
+					const value = text.getValue().trim() || changelogsFolder();
 					text.setValue(value);
 					this.plugin.settings.changelogFolder = value;
 					void this.plugin.saveSettings();
@@ -114,44 +276,90 @@ export default class StudioSettingTab extends PluginSettingTab {
 		renderStatus(this.plugin.settings.changelogFolder);
 	}
 
-	/** Address of the OpenAI-compatible server. Its key is optional, hence the separate row. */
-	private renderCustomProvider(containerEl: HTMLElement): void {
-		const { settings } = this.plugin;
-		new Setting(containerEl)
-			.setName(t('set.customUrl'))
-			.setDesc(t('set.customUrlDesc'))
-			.addText((text) => {
-				text.setPlaceholder('http://localhost:11434/v1');
-				text.setValue(settings.customBaseUrl ?? '');
-				text.inputEl.addEventListener('blur', () => {
-					const typed = text.getValue().trim();
-					if (typed && !isUsableBaseUrl(typed)) {
-						new Notice(t('set.customUrlInvalid'));
-						text.setValue(settings.customBaseUrl ?? '');
-						return;
-					}
-					const previous = settings.customBaseUrl;
-					settings.customBaseUrl = typed;
-					void this.plugin.saveSettings();
-					// The key was given for the other server.
-					if (previous && typed && !isSameServer(previous, typed) && peekProviderKey(this.app, settings, 'custom')) {
-						removeProviderKey(this.app, 'custom');
-						new Notice(t('set.customKeyRemoved'), 0);
-						this.display();
-					}
-				});
-			});
-	}
-
 	private renderRunLog(containerEl: HTMLElement): void {
 		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.testsHeading')).setHeading();
 		new Setting(containerEl)
 			.setName(t('set.recordRuns'))
-			.setDesc(t('set.recordRunsDesc'))
+			.setDesc(t('set.recordRunsDesc', { folder: runsFolder() }))
 			.addToggle((toggle) =>
 				toggle.setValue(settings.recordRuns === true).onChange(async (on) => {
 					settings.recordRuns = on;
 					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName(t('set.metricsOnly'))
+			.setDesc(t('set.metricsOnlyDesc'))
+			.addToggle((toggle) =>
+				toggle.setValue(settings.metricsOnly === true).onChange(async (on) => {
+					settings.metricsOnly = on;
+					await this.plugin.saveSettings();
+				})
+			);
+	}
+
+	private renderCosts(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.costsHeading')).setHeading();
+		new Setting(containerEl)
+			.setName(t('set.sensitive'))
+			.setDesc(t('set.sensitiveDesc'))
+			.addDropdown((dropdown) => {
+				for (const mode of SENSITIVE_DATA_MODES) dropdown.addOption(mode, t(`set.sensitive.${mode}`));
+				dropdown.setValue(settings.sensitiveData ?? 'ask').onChange(async (value) => {
+					settings.sensitiveData = SENSITIVE_DATA_MODES.find((mode) => mode === value);
+					await this.plugin.saveSettings();
+				});
+			});
+		new Setting(containerEl)
+			.setName(t('set.privateFolders'))
+			.setDesc(t('set.privateFoldersDesc'))
+			.addTextArea((text) =>
+				text.setValue(settings.privateFolders ?? '').onChange(async (value) => {
+					settings.privateFolders = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName(t('set.privateTags'))
+			.setDesc(t('set.privateTagsDesc'))
+			.addText((text) =>
+				text.setValue(settings.privateTags ?? '').onChange(async (value) => {
+					settings.privateTags = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		const { today, month } = spent(this.app);
+		this.renderLimit(containerEl, 'dailyLimitUsd', t('set.dailyLimit'), t('set.dailyLimitDesc', { spent: money(today) }));
+		this.renderLimit(
+			containerEl,
+			'monthlyLimitUsd',
+			t('set.monthlyLimit'),
+			t('set.monthlyLimitDesc', { spent: money(month) })
+		);
+
+		const list = readPriceList(this.app);
+		new Setting(containerEl)
+			.setName(t('set.priceList'))
+			.setDesc(
+				list
+					? t('set.priceListDate', {
+							count: Object.keys(list.prices).length,
+							date: new Date(list.updatedAt).toLocaleDateString(),
+						})
+					: t('set.priceListNone')
+			)
+			.addButton((btn) =>
+				btn.setButtonText(t('set.priceUpdate')).onClick(async () => {
+					btn.setDisabled(true);
+					try {
+						new Notice(t('set.priceUpdated', { count: await updatePriceList(this.app) }));
+						this.display();
+					} catch (error) {
+						new Notice(t('set.priceFailed', { error: errorText(error) }));
+						btn.setDisabled(false);
+					}
 				})
 			);
 		new Setting(containerEl)
@@ -165,6 +373,30 @@ export default class StudioSettingTab extends PluginSettingTab {
 					void this.plugin.saveSettings();
 					const { invalid } = parsePrices(settings.modelPrices);
 					if (invalid.length > 0) new Notice(t('set.pricesInvalid', { lines: invalid.join('\n') }));
+				});
+			});
+	}
+
+	private renderLimit(
+		containerEl: HTMLElement,
+		key: 'dailyLimitUsd' | 'monthlyLimitUsd',
+		name: string,
+		desc: string
+	): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl)
+			.setName(name)
+			.setDesc(desc)
+			.addText((text) => {
+				text.inputEl.inputMode = 'decimal';
+				text.setValue(settings[key]?.toString() ?? '');
+				text.inputEl.addEventListener('blur', () => {
+					const typed = text.getValue().trim().replace(',', '.');
+					if (typed === '') delete settings[key];
+					else if (/^\d+(\.\d+)?$/.test(typed) && Number(typed) > 0) settings[key] = Number(typed);
+					else new Notice(t('set.limitInvalid'));
+					text.setValue(settings[key]?.toString() ?? '');
+					void this.plugin.saveSettings();
 				});
 			});
 	}
@@ -209,10 +441,23 @@ export default class StudioSettingTab extends PluginSettingTab {
 		const { settings } = this.plugin;
 		new Setting(containerEl).setName(t('set.foldersHeading')).setDesc(t('set.foldersDesc')).setHeading();
 		for (const { id, label, folderExample } of TARGETS) {
-			new Setting(containerEl)
+			const row = new Setting(containerEl)
 				.setName(label)
-				.setDesc(t('set.folderDesc', { example: folderExample }))
-				.addText((text) => {
+				.setDesc(t('set.folderDesc', { example: folderExample }));
+			const suggested = suggestFolder(settings, id);
+			if (suggested) {
+				row.addButton((btn) =>
+					btn
+						.setButtonText(t('set.useFolder'))
+						.setTooltip(suggested)
+						.onClick(async () => {
+							setFolder(settings, id, suggested);
+							await this.plugin.saveSettings();
+							this.display();
+						})
+				);
+			}
+			row.addText((text) => {
 					text.setPlaceholder(folderExample);
 					text.setValue(folderOf(settings, id));
 					text.inputEl.addEventListener('blur', () => {
@@ -221,107 +466,18 @@ export default class StudioSettingTab extends PluginSettingTab {
 						void this.plugin.saveSettings();
 						renderStatus(value);
 					});
-				});
+			});
 			const statusEl = containerEl.createDiv({ cls: 'studio-sync-folder-status' });
 			const renderStatus = (folder: string): void => {
 				const check = checkSyncFolder(folder);
 				const key = check.ok ? 'folderFound' : FOLDER_PROBLEM_KEYS[check.reason];
-				statusEl.setText(t(`set.${key}`, { folder: check.folder }));
-				statusEl.toggleClass('is-error', !check.ok && check.reason !== 'not-configured');
+				const { adapter } = this.app.vault;
+				const inVault = check.ok && adapter instanceof FileSystemAdapter && isVisibleIn(adapter.getBasePath(), check.folder);
+				const status = t(`set.${key}`, { folder: check.folder });
+				statusEl.setText(inVault ? `${status}. ${t('set.folderInVault')}` : status);
+				statusEl.toggleClass('is-error', inVault || (!check.ok && check.reason !== 'not-configured'));
 			};
 			renderStatus(folderOf(settings, id));
-		}
-	}
-
-	/** Masked input, reveal toggle and remove button. Reveal always resets on the next `display()`. */
-	private renderProviderRow(containerEl: HTMLElement, id: ProviderId): void {
-		const label = PROVIDER_LABELS[id];
-		const { settings } = this.plugin;
-		const currentKey = () => peekProviderKey(this.app, settings, id);
-		// A key saved by 1.0 on another computer: present, but unreadable here.
-		const hasStoredKey = () => currentKey() !== null || settings.providerKeys[id] !== undefined;
-		let revealed = false;
-		let textComponent: TextComponent | undefined;
-		let removeBtn: ExtraButtonComponent | undefined;
-
-		const setting = new Setting(containerEl).setName(t('set.apiKey', { provider: label }));
-		if (currentKey() === null && settings.providerKeys[id] !== undefined) {
-			setting.setDesc(t('set.legacyKey', { provider: label }));
-		}
-
-		setting.addText((text) => {
-			textComponent = text;
-			text.inputEl.type = 'password';
-			text.inputEl.autocomplete = 'off';
-			text.setPlaceholder(t('set.notConfigured'));
-			if (currentKey() !== null) text.setValue(MASKED_PLACEHOLDER);
-			// The mask is a literal string, so editing it in place would save a
-			// corrupted key. Clearing on focus leaves "type a new key" as the
-			// only natural interaction; blur puts the mask back.
-			text.inputEl.addEventListener('focus', () => {
-				if (text.getValue() === MASKED_PLACEHOLDER) text.setValue('');
-			});
-			text.inputEl.addEventListener('blur', () => {
-				if (text.getValue() === '' && currentKey() !== null) text.setValue(MASKED_PLACEHOLDER);
-			});
-			text.onChange(async (value) => {
-				await this.saveProviderKey(id, value);
-				removeBtn?.setDisabled(!hasStoredKey());
-			});
-		});
-
-		setting.addExtraButton((btn) => {
-			btn.setIcon('eye').setTooltip(t('set.showKey'));
-			btn.onClick(() => {
-				revealed = !revealed;
-				const key = currentKey();
-				textComponent?.setValue(revealed ? (key ?? '') : key === null ? '' : MASKED_PLACEHOLDER);
-				if (textComponent) textComponent.inputEl.type = revealed ? 'text' : 'password';
-				btn.setIcon(revealed ? 'eye-off' : 'eye');
-			});
-		});
-
-		setting.addExtraButton((btn) => {
-			removeBtn = btn;
-			btn.setIcon('trash').setTooltip(t('set.removeKey'));
-			btn.setDisabled(!hasStoredKey());
-			btn.onClick(async () => {
-				if (!hasStoredKey()) return;
-				await this.clearProviderKey(id);
-				new Notice(t('set.keyRemoved', { provider: label }));
-				this.display();
-			});
-		});
-	}
-
-	private async clearProviderKey(id: ProviderId): Promise<void> {
-		removeProviderKey(this.app, id);
-		await this.dropLegacyKey(id);
-	}
-
-	private async dropLegacyKey(id: ProviderId): Promise<void> {
-		if (this.plugin.settings.providerKeys[id] === undefined) return;
-		delete this.plugin.settings.providerKeys[id];
-		await this.plugin.saveSettings();
-	}
-
-	/** Never puts the key itself in a Notice or log. */
-	private async saveProviderKey(id: ProviderId, value: string): Promise<void> {
-		const provider = PROVIDER_LABELS[id];
-		const trimmed = value.trim();
-		try {
-			if (!trimmed) {
-				await this.clearProviderKey(id);
-				return;
-			}
-			if (trimmed.includes(MASKED_PLACEHOLDER_CHAR)) {
-				new Notice(t('set.keyMasked', { provider }));
-				return;
-			}
-			setProviderKey(this.app, id, trimmed);
-			await this.dropLegacyKey(id);
-		} catch (error) {
-			new Notice(t('set.keySaveFailed', { provider, error: errorText(error) }));
 		}
 	}
 }

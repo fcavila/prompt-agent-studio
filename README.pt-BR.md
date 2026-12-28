@@ -1,21 +1,37 @@
+<img src="docs/icon.svg" alt="" width="96">
+
 # Prompt and Agent Studio
 
 [English](README.md)
 
-Plugin do Obsidian para criar, organizar, testar e reutilizar prompts, agentes e skills de IA. Tudo fica em notas Markdown no seu cofre, e o plugin grava os arquivos que cada ferramenta lê.
+**Saiba qual prompt funciona, e em qual modelo, antes de depender dele.** Escreva prompts, agentes e skills como notas, salve versões, teste em vários modelos de IA lado a lado e use nas ferramentas que você já tem.
 
-Requer Obsidian 1.11.4 ou mais recente. Só para computador. A interface segue o idioma do Obsidian (português ou inglês).
+- **Compare:** rode os mesmos casos em duas versões ou em vários modelos e veja respostas, critérios, custo e tempo em uma tabela.
+- **Melhore sem perder nada:** as versões que você salva ficam guardadas, e as sugestões da IA aparecem como mudanças que você aceita ou recusa.
+- **Use onde você trabalha:** no texto selecionado em qualquer nota, ou no Claude Code, Codex, GitHub Copilot, Gemini CLI, Cursor, OpenCode, Goose e Cline.
+- **Use qualquer IA:** OpenAI, Anthropic, Google, OpenRouter, Mistral, DeepSeek, Groq, xAI, ou modelos no seu computador com Ollama e LM Studio.
+- **Mantenha o controle:** as chaves ficam no Chaveiro do Obsidian, dados sensíveis podem ser trocados antes do envio, notas privadas só vão para modelos no seu próprio computador e você pode limitar os gastos.
+
+Só para computador. Requer Obsidian 1.11.4 ou mais recente. A interface está em português ou inglês.
+
+## Primeiros passos
+
+1. O guia inicial abre na primeira vez: escolha o idioma, a pasta, um provedor de IA, as ferramentas encontradas no computador e se quer notas de exemplo.
+2. Clique no ícone de livros, à esquerda, para abrir o **painel Studio**.
+3. Abra um prompt de exemplo e clique em **Rodar**. Depois clique em **Testar** e escolha dois modelos para comparar.
+
+Você pode pular o guia e abri-lo depois com o comando **Abrir guia inicial**.
 
 ## Instalação
 
 1. Baixe `main.js`, `manifest.json` e `styles.css` da [release mais recente](https://github.com/fcavila/prompt-agent-studio/releases/latest), ou gere o `main.js` com `npm ci` e `npm run build`.
 2. Coloque os três arquivos em `<seu cofre>/.obsidian/plugins/prompt-agent-studio/`.
 3. No Obsidian, ative o plugin em **Configurações → Plugins da comunidade**.
-4. Em **Configurações → Prompt and Agent Studio**, informe a chave de cada provedor que for usar.
+4. Siga o guia inicial, ou escolha suas chaves em **Configurações → Prompt and Agent Studio**.
 
 ## Uso
 
-As notas ficam em `Agentes de IA/Studio`. Todos os comandos estão na paleta (Ctrl/Cmd+P).
+As notas ficam em `AI Studio/Studio`, e você pode escolher outra pasta principal nas configurações. Quem já usava o plugin continua com a pasta `Agentes de IA`. Todos os comandos estão na paleta (Ctrl/Cmd+P).
 
 | Comando | O que faz |
 |---|---|
@@ -32,13 +48,18 @@ As notas ficam em `Agentes de IA/Studio`. Todos os comandos estão na paleta (Ct
 | Sincronizar nota com os destinos | Grava os arquivos |
 | Importar agentes e skills do disco | Transforma em notas os arquivos que já existem nas pastas configuradas |
 | Verificar qualidade da nota | Aponta descrição vaga, nome inválido, texto longo demais e possível chave de acesso |
-| Exportar prompt como arquivo | Copia só o texto do prompt para `Agentes de IA/Exportados` |
+| Exportar prompt como arquivo | Copia só o texto do prompt para `AI Studio/Exportados` |
 | Exportar prompt como skill | Cria uma nota de skill a partir do prompt |
-| Abrir painel Studio | Lista tudo ao lado do editor, com o estado de cada destino |
+| Abrir painel Studio | Criar, rodar, testar e sincronizar em um só lugar, com filtros, notas recentes e o estado de cada teste e destino |
+| Abrir guia inicial | Idioma, pasta, provedor de IA, ferramentas e notas de exemplo, passo a passo |
 | Salvar versão | Guarda uma cópia do texto e do modelo da nota aberta |
 | Ver versões | Compara duas versões e restaura uma antiga |
 | Criar teste para esta nota | Cria uma nota `type: eval` com o primeiro caso para preencher |
-| Rodar teste | Compara versões e modelos com os casos da nota de teste aberta |
+| Rodar teste | Compara versões e modelos, a partir da nota de teste ou da nota testada |
+| Sugerir casos de teste com IA | Pede ao modelo da nota de 3 a 5 casos, que você revisa antes de salvar |
+| Comparar resultados de testes | Põe as respostas registradas lado a lado: uma coluna por versão e modelo, uma linha por caso |
+| Melhorar com IA | Pede ao modelo da nota um texto melhor e mostra as mudanças antes de trocar |
+| Rodar prompt na seleção | Roda um prompt no texto selecionado em qualquer nota. Também está no menu do botão direito |
 
 O changelog de um agente pode ficar na própria nota ou em uma nota separada por agente (`<pasta>/<nome>-changelog.md`). Escolha em **Destino do changelog**, nas configurações.
 
@@ -53,12 +74,13 @@ O plugin separa o prompt das respostas pela linha `<!-- pas:response -->`. Tudo 
 | `{{idioma\|português\|inglês}}` | Lista de opções. Com padrão: `{{idioma=inglês\|português\|inglês}}` |
 | `{{note}}` | Texto da nota aberta, ou da última que você abriu antes do prompt |
 | `{{selection}}` | Texto selecionado nessa nota. Ela precisa estar aberta em alguma aba |
+| `{{[[Nota]]}}` | Texto dessa nota, sem as Properties. Links dentro dela não são seguidos. Se a nota não existir, o prompt não roda |
 
 Tudo aparece no formulário antes do envio e pode ser alterado. O `|` e o `=` agora têm esse significado: um nome de variável antigo que use um deles precisa ser trocado.
 
 ## Versões
 
-Cada versão é uma nota em `Agentes de IA/Snapshots`, com o texto que vai ao modelo, a descrição, o modelo e as Properties próprias de cada ferramenta. De um agente, guarda só o System Prompt. Restaurar salva antes a nota atual, e não altera respostas, exemplos, changelog, tags nem destinos.
+Cada versão é uma nota em `AI Studio/Snapshots`, com o texto que vai ao modelo, a descrição, o modelo e as Properties próprias de cada ferramenta. De um agente, guarda só o System Prompt. Restaurar salva antes a nota atual, e não altera respostas, exemplos, changelog, tags nem destinos.
 
 ## Testes
 
@@ -83,16 +105,28 @@ Cada versão é uma nota em `Agentes de IA/Snapshots`, com o texto que vai ao mo
 - `regex` que demora mais de 2 segundos fica sem decisão.
 - `juiz` faz uma chamada a mais por resposta e recebe o prompt e a resposta. Se ele não responder com clareza, o critério fica sem decisão e não entra na nota.
 - Antes de rodar, a janela mostra quantas chamadas serão feitas. Nada é enviado antes de você confirmar.
-- Cada combinação de versão e modelo vira uma nota em `Agentes de IA/Runs`, com as respostas completas. A Base `Agentes de IA/execucoes.base` mostra todas em uma tabela.
-- O custo só aparece se você informar os preços em **Preços dos modelos**, nas configurações.
+- As respostas aparecem lado a lado ao fim do teste, e depois em **Comparar resultados de testes**. Com repetições, cada critério mostra quantas vezes passou.
+- O painel e a prévia da sincronização mostram se o texto atual foi aprovado, falhou ou não foi testado. O resultado deixa de valer quando o texto, os casos ou uma nota ligada mudam. Isso nunca impede de sincronizar.
+- Cada combinação de versão e modelo vira uma nota em `AI Studio/Runs`, com as respostas completas. A Base `AI Studio/execucoes.base` mostra todas em uma tabela.
+- O custo aparece depois que você clica em **Atualizar preços**, ou digita os seus, nas configurações.
+- A janela estima o custo antes de rodar. O teste para se um limite de gastos for atingido e guarda o que já recebeu.
 
-## Modelos locais e OpenRouter
+## Provedores de IA
 
-Em **Endereço do servidor compatível com OpenAI**, informe por exemplo `http://localhost:11434/v1` (Ollama) ou `https://openrouter.ai/api/v1`. A chave é opcional e só é enviada por `https://` ou para este mesmo computador. Trocar de servidor apaga a chave. Ao escolher o modelo, use o provedor "OpenAI-compatible". O tamanho máximo da resposta não se aplica a ele: vale o limite do servidor.
+OpenAI, Anthropic e Google estão sempre na lista. **Adicionar provedor** preenche o endereço de OpenRouter, Mistral, DeepSeek, Groq, xAI, Ollama e LM Studio, e aceita qualquer outro servidor compatível com o formato Chat Completions da OpenAI. Nesses, a chave é opcional e só é enviada por `https://` ou para este mesmo computador. O tamanho máximo da resposta não se aplica a eles: vale o limite do servidor.
+
+Se o endereço de um provedor mudar, ou chegar de outro dispositivo, nada é enviado a ele até você aprovar.
+
+## Privacidade e gastos
+
+- **Dados sensíveis:** antes de enviar, o plugin procura chaves de acesso, senhas, e-mails, CPF e CNPJ. Você pode trocá-los por códigos como `[EMAIL_1]`; os valores reais voltam na resposta, e a tabela de troca nunca é gravada. Isso ajuda, mas não encontra tudo.
+- **Notas privadas:** notas com a propriedade `private: true`, ou nas pastas e com as tags que você escolher, só são enviadas a modelos neste mesmo computador. As versões, os testes e os resultados delas seguem a mesma regra. Texto que você copia e cola à mão não é reconhecido.
+- **Limites:** um limite diário e um mensal impedem novas chamadas. O valor é uma estimativa deste cofre neste dispositivo, e a última chamada pode passar um pouco. O que vale é a conta do provedor.
+- **Registrar só números** deixa prompts, respostas, variáveis e critérios fora das notas de execução e de teste.
 
 ## Destinos
 
-Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas pastas.
+Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas pastas. Quando a pasta usual da ferramenta já existe neste computador, um botão preenche o caminho. A pasta `.agents/skills` é compartilhada por várias ferramentas, entre elas Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode e Goose.
 
 | Destino | Arquivo gravado | Properties próprias |
 |---|---|---|
@@ -101,29 +135,37 @@ Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas
 | GitHub Copilot | `<nome>.agent.md` | `copilot_tools`, `copilot_model`, `copilot_target`, `copilot_disable_model_invocation`, `copilot_user_invocable` |
 | Gemini CLI | `<nome>.md` | `gemini_tools`, `gemini_model`, `gemini_temperature`, `gemini_max_turns`, `gemini_timeout_mins` |
 | Cursor | `<nome>.md` | `cursor_model`, `cursor_readonly`, `cursor_background` |
-| Skills (Claude Code e `.agents`) | `<nome>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; só no Claude Code: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
+| OpenCode | `<nome>.md` | `opencode_mode`, `opencode_model`, `opencode_steps`, `opencode_hidden`, `opencode_color` |
+| Goose | `<nome>.md` | `goose_model` |
+| Skills (Claude Code, `.agents` e Cline) | `<nome>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; só no Claude Code: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
 
-- A Property `descricao` vira a descrição em todos os destinos. Uma Property própria vazia fica fora do arquivo, e vale o padrão da ferramenta. Modelos e ferramentas nunca são convertidos de uma plataforma para outra.
-- A Property `destinos` guarda a escolha. Sem ela, um agente vai para a ferramenta indicada em `platform`.
+- A Property `descricao` (ou `description`) vira a descrição em todos os destinos. Uma Property própria vazia fica fora do arquivo, e vale o padrão da ferramenta. Modelos e ferramentas nunca são convertidos de uma plataforma para outra.
+- A Property `destinos` (ou `destinations`) guarda a escolha. Sem ela, um agente vai para a ferramenta indicada em `platform`.
 - Campos e comentários TOML que o plugin não gerencia são mantidos quando ele regrava um arquivo. Comentários no cabeçalho YAML se perdem.
-- Se o arquivo mudou fora do plugin, você vê a diferença antes de sobrescrever. Se ele mudar de novo com a janela aberta, ela reaparece com o conteúdo novo.
+- **Antes de gravar**, uma lista mostra cada arquivo novo, alterado ou bloqueado, com as diferenças. Só o que ficar ligado é gravado. Arquivos que mudaram fora do plugin e textos que parecem ter uma chave vêm desligados. Se algo mudar com a lista aberta, ela reaparece com o conteúdo novo.
+- **Sincronizar tudo** faz o mesmo com todas as notas de agente, skill e instruções.
+- **Desfazer sincronização** traz de volta o conteúdo anterior. As últimas 10 mudanças de cada arquivo ficam no armazenamento local do Obsidian, neste dispositivo e fora do cofre.
 - Duas notas com o mesmo nome não gravam no mesmo arquivo: o plugin bloqueia a segunda e diz qual é a primeira.
-- Depois de renomear uma nota, o plugin pergunta se pode apagar o arquivo antigo, e só se ele não foi alterado.
+- Depois de renomear uma nota, a lista oferece apagar o arquivo antigo, e só se ele não foi alterado.
 - Instruções ocupam um trecho marcado do arquivo. O resto do arquivo não é tocado.
-- Ao importar, itens que executam comandos ou dispensam permissões vêm desmarcados. Leia o arquivo antes de marcar.
+- Ao importar, itens que executam comandos, dispensam permissões, trazem programas ou têm caracteres invisíveis vêm desmarcados. É uma ajuda, não uma garantia: leia o que vier de outras pessoas.
 
 ## Rede, contas e arquivos externos
 
-- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou o servidor cujo endereço você informar. Não há telemetria.
-- **Contas:** os três provedores exigem uma conta e uma chave de API suas, e cobram pelo uso conforme as regras deles. Organizar notas, versões e destinos não exige conta.
-- **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills.
+- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou um provedor que você adicionar, no endereço que aparece nas configurações. Quando você clica em **Atualizar preços**, ele também baixa a lista pública de preços do projeto LiteLLM (`raw.githubusercontent.com`), sem enviar nada sobre você ou o cofre. Não há telemetria.
+- **Contas:** provedores de IA exigem uma conta e uma chave de API suas, e podem cobrar pelo uso conforme as regras deles. Modelos que rodam no seu computador não exigem nada disso. Organizar notas, versões e destinos não exige conta.
+- **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills. As configurações também verificam se a pasta usual de cada ferramenta existe na sua pasta de usuário, e importar uma skill lê os outros arquivos da pasta dela, para avisar sobre programas e texto escondido.
 
 ## Chaves e dados
 
-- **Chaves de API** ficam no armazenamento de segredos do Obsidian, em cada dispositivo, fora dos arquivos do cofre.
+- **Chaves de API** ficam no Chaveiro do Obsidian, em cada dispositivo, fora dos arquivos do cofre. O plugin guarda só o nome da chave que você escolher.
 - **Pastas dos destinos** e estado da sincronização também valem só para o dispositivo.
-- **Últimos valores das variáveis** e endereço do servidor compatível também ficam só no dispositivo.
+- **Últimos valores das variáveis** também ficam só no dispositivo. A lista de provedores sincroniza com o cofre; a chave escolhida e a aprovação do endereço, não.
 - O texto do prompt é enviado ao provedor escolhido na nota. Se houver chave, a lista de modelos é consultada no provedor uma vez por dia, ao abrir o seletor.
+
+## Atualização para a 2.2
+
+Nada a fazer. Chaves, pasta e notas continuam como estão, e o servidor compatível que você usava aparece na lista de provedores.
 
 ## Atualização para a 2.1.2
 

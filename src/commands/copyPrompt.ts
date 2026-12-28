@@ -16,6 +16,7 @@
 
 import { Notice } from 'obsidian';
 import type { App, TFile } from 'obsidian';
+import { writeProperty } from '../storage/properties';
 import type { VaultStorage } from '../storage/vaultStorage';
 import type { OpenFillModal } from '../prompts/variables';
 import { detectVariables, substituteVariables } from '../prompts/variables';
@@ -66,7 +67,7 @@ export async function copyPrompt(deps: CopyPromptDeps): Promise<void> {
 
 	try {
 		// Read ONCE; never re-read below — avoids a time-of-check/time-of-use
-		// window between building the form and writing `variaveis` (D-04).
+		// window between building the form and writing the variables Property (D-04).
 		const raw = await app.vault.cachedRead(file);
 		const promptBody = extractPromptBody(raw);
 		if (isResponseHeadingAmbiguous(raw)) new Notice(t('run.headingKept'));
@@ -83,7 +84,7 @@ export async function copyPrompt(deps: CopyPromptDeps): Promise<void> {
 		const filled = substituteVariables(promptBody, values);
 
 		await vaultStorage.updateFrontMatter(file, (fm) => {
-			fm.variaveis = names;
+			writeProperty(fm, 'variables', names);
 		});
 
 		try {

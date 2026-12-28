@@ -1,11 +1,18 @@
 /** Where each target's folder and sync marks live. Claude Code keeps the two fields it had before other targets existed. */
 
 import type { ClaudeCodeSyncMark, PluginSettings } from '../settings/settingsSchema';
-import { TARGET_IDS } from './registry';
+import { existingHomeFolder } from '../sync/claudeCodeSync';
+import { TARGET_IDS, getTarget } from './registry';
 import type { TargetId } from './types';
 
 export function folderOf(settings: PluginSettings, id: TargetId): string {
 	return (id === 'claude-code' ? settings.claudeCodeSyncFolder : settings.targetFolders?.[id]) ?? '';
+}
+
+/** The folder the tool uses by default, when it exists here and none was chosen yet. */
+export function suggestFolder(settings: PluginSettings, id: TargetId): string | undefined {
+	const { homeFolder } = getTarget(id);
+	return folderOf(settings, id) || !homeFolder ? undefined : existingHomeFolder(homeFolder);
 }
 
 export function setFolder(settings: PluginSettings, id: TargetId, folder: string): void {

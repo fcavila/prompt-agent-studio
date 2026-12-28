@@ -13,11 +13,13 @@ import { Notice } from 'obsidian';
 import type { App, TFile } from 'obsidian';
 import type { VaultStorage } from '../storage/vaultStorage';
 import type { PluginSettings } from '../settings/settingsSchema';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
+import { providerName } from '../providers/profiles';
 import { addressProblem, getProviderAccess } from '../settings/providerKeys';
-import { parseAgentSections, replaceSectionContent } from '../agents/agentAnchors';
+import { parseAgentSections, replaceSectionContent, systemPromptText } from '../agents/agentAnchors';
 import { errorText, t } from '../i18n';
-import { answerText, executeRun } from '../runs/executeRun';
+import { BlockedError, openRun } from '../privacy/outgoing';
+import type { Permit } from '../privacy/outgoing';
+import { answerText } from '../runs/executeRun';
 import { readModelChoice, writeModelChoice } from '../runs/modelChoice';
 import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
 import { readNote } from '../storage/readNote';
@@ -105,6 +107,8 @@ export type PlaygroundRunResult =
 				| 'no-provider'
 				| 'cancelled'
 				| 'no-key'
+				| 'blocked'
+				| 'limit'
 				| 'request-failed'
 				| 'timeout'
 				| 'http-error'
@@ -171,8 +175,7 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 	if (!parsed.ok) {
 		return refuse('anchors-broken', t('agent.anchorsBroken', { marker: parsed.marker, problem: parsed.problem }));
 	}
-	const systemPromptRegion = parsed.sections.find((section) => section.id === 'system-prompt');
-	const systemPrompt = (systemPromptRegion?.content ?? '').split('\n').slice(1).join('\n').trim();
+	const systemPrompt = systemPromptText(parsed.sections);
 	if (!systemPrompt) return refuse('no-system-prompt', t('play.noSystemPrompt'));
 
 	try {
@@ -199,7 +202,7 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 		return refuse('write-failed', t('play.saveFailed', { error: errorText(error) }));
 	}
 
-	let choice: ProviderModelChoice | undefined = readModelChoice(frontmatter);
+	let choice: ProviderModelChoice | undefined = readModelChoice(frontmatter, settings);
 	if (!choice) {
 		try {
 			const picked = await openModal();
@@ -211,15 +214,24 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 		}
 	}
 
-	const provider = PROVIDER_LABELS[choice.provider];
+	const provider = providerName(settings.providers, choice.provider);
 	const access = getProviderAccess(app, settings, choice.provider);
 	if (!access.ok) return refuse('no-key', addressProblem(access.missing) ?? t('play.noKey', { provider }));
-	const { apiKey } = access;
+	const destination = { ...access, model: choice.model };
+	let permit: Permit | undefined;
+	try {
+		const texts = [systemPrompt, trimmedInput];
+		permit = await openRun({ app, settings, sources: [file], destinations: [destination], texts });
+	} catch (error) {
+		if (!(error instanceof BlockedError)) throw error;
+		return refuse('blocked', error.message);
+	}
+	if (!permit) return { ok: false, reason: 'cancelled', message: t('play.cancelled') };
 
-	const outcome = await executeRun({ ...choice, apiKey, prompt: trimmedInput, systemPrompt, settings });
+	const outcome = await permit.send(destination, trimmedInput, systemPrompt);
 	if (!outcome.ok) {
 		const { reason, error } = outcome;
 		return refuse(reason, t('play.failed', { error }), t('play.failedNotice', { provider, error }));
 	}
-	return { ok: true, text: answerText(outcome, choice.provider) };
+	return { ok: true, text: answerText(outcome, access.profile) };
 }

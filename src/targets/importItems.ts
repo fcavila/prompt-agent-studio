@@ -1,16 +1,18 @@
 /** Turns agent and skill files that already exist on disk into linked notes. */
 
 import type { App, TFile } from 'obsidian';
-import { AGENT_SECTION_HEADINGS, bodyHasAnyAgentAnchor, generateAgentBody, replaceSectionContent } from '../agents/agentAnchors';
+import { sectionHeading, bodyHasAnyAgentAnchor, generateAgentBody, replaceSectionContent } from '../agents/agentAnchors';
 import { errorText, t } from '../i18n';
+import { invisibleCharacters, isProgram, linkedHosts } from '../quality/inspect';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { buildAgentFrontmatter, buildSkillFrontmatter } from '../storage/frontmatterSchema';
 import type { AgentPlatform } from '../storage/frontmatterSchema';
+import { propertyName } from '../storage/properties';
 import { slugify } from '../storage/slugify';
 import type { VaultStorage } from '../storage/vaultStorage';
 import * as externalFiles from '../sync/claudeCodeSync';
 import { strictName } from './names';
-import { DESTINATIONS_PROPERTY, TARGETS, getTarget } from './registry';
+import { TARGETS, getTarget } from './registry';
 import { folderOf, marksOf } from './targetState';
 import type { ParsedFile, TargetId } from './types';
 
@@ -23,6 +25,10 @@ export interface ImportCandidate {
 	hash: string;
 	/** Reasons to read the file before trusting it: it can run commands or skip permission prompts. */
 	risks: string[];
+	/** Servers the text points to: common, so it is shown but does not turn the file off. */
+	hosts: string[];
+	/** The whole file, for the user to read. */
+	content: string;
 }
 
 export interface ImportScan {
@@ -50,13 +56,16 @@ export function scanForImport(settings: PluginSettings): ImportScan {
 				const parsed = target.parse(content);
 				if (!parsed.instructions) continue;
 				if (bodyHasAnyAgentAnchor(parsed.instructions)) throw new Error(t('import.hasAnchors'));
+				const inspected = inspect(path, content, target.kind === 'skill');
 				candidates.push({
 					targetId: target.id,
 					path,
 					baseName,
 					parsed,
 					hash: externalFiles.hashContent(content),
-					risks: findRisks(parsed),
+					risks: [...findRisks(parsed), ...inspected.risks],
+					hosts: inspected.hosts,
+					content,
 				});
 			} catch (error) {
 				skipped.push(`${path}: ${errorText(error)}`);
@@ -64,6 +73,42 @@ export function scanForImport(settings: PluginSettings): ImportScan {
 		}
 	}
 	return { candidates, skipped };
+}
+
+const MAX_INSPECTED_BYTES = 512 * 1024;
+const MAX_NAMES = 5;
+
+/** What the file itself, and for a skill the other files in its folder, may hide. */
+function inspect(path: string, content: string, isSkill: boolean): { risks: string[]; hosts: string[] } {
+	const risks: string[] = [];
+	const hosts = new Set(linkedHosts(content));
+	const invisible = new Set(invisibleCharacters(content));
+	if (isSkill) {
+		const folder = externalFiles.folderNameOf(path);
+		const { files, complete } = externalFiles.listTree(folder);
+		const programs = files.filter(isProgram);
+		if (programs.length > 0) risks.push(t('import.riskPrograms', { files: shorten(programs) }));
+		const unread: string[] = [];
+		for (const file of files) {
+			const resolved = externalFiles.resolveTargetPath(folder, file);
+			const text = resolved.ok ? externalFiles.readSmallText(resolved.path, MAX_INSPECTED_BYTES) : undefined;
+			if (text === undefined) {
+				if (!programs.includes(file)) unread.push(file);
+				continue;
+			}
+			for (const host of linkedHosts(text)) hosts.add(host);
+			for (const code of invisibleCharacters(text)) invisible.add(code);
+		}
+		if (unread.length > 0) risks.push(t('import.riskUnread', { files: shorten(unread) }));
+		if (!complete) risks.push(t('import.riskTooMany'));
+	}
+	if (invisible.size > 0) risks.push(t('import.riskInvisible', { characters: shorten([...invisible]) }));
+	return { risks, hosts: [...hosts].sort() };
+}
+
+export function shorten(names: string[]): string {
+	const rest = names.length - MAX_NAMES;
+	return names.slice(0, MAX_NAMES).join(', ') + (rest > 0 ? ` ${t('import.andMore', { count: rest })}` : '');
 }
 
 export function findRisks(parsed: ParsedFile): string[] {
@@ -115,7 +160,7 @@ export async function importItems(deps: ImportDeps, chosen: ImportCandidate[]): 
 				...(kind === 'skill'
 					? buildSkillFrontmatter(parsed.description)
 					: buildAgentFrontmatter(targetId as AgentPlatform, parsed.description)),
-				[DESTINATIONS_PROPERTY]: [targetId],
+				[propertyName('destinations')]: [targetId],
 				...parsed.properties,
 			};
 			const file = await vaultStorage.createNote(folder, name, noteBody(kind, parsed.instructions), () => frontmatter);
@@ -140,6 +185,6 @@ function noteBody(kind: 'agent' | 'skill', instructions: string): string {
 	return replaceSectionContent(
 		generateAgentBody(),
 		'system-prompt',
-		`${AGENT_SECTION_HEADINGS['system-prompt']}\n\n${instructions}\n`
+		`${sectionHeading('system-prompt')}\n\n${instructions}\n`
 	);
 }

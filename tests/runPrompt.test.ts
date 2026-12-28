@@ -4,7 +4,8 @@ import { VaultStorage } from '../src/storage/vaultStorage';
 import { buildPromptFrontmatter } from '../src/storage/frontmatterSchema';
 import { obfuscate } from '../src/settings/secretStore';
 import { DEFAULT_SETTINGS } from '../src/settings/settingsSchema';
-import type { PluginSettings, ProviderId } from '../src/settings/settingsSchema';
+import type { ProviderId } from '../src/providers/profiles';
+import type { PluginSettings } from '../src/settings/settingsSchema';
 import type { OpenFillModal } from '../src/prompts/variables';
 import { App, Notice, requestUrl, splitFrontmatter } from './__mocks__/obsidian';
 

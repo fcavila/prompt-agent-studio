@@ -1,3 +1,4 @@
+import { listProfiles } from '../src/providers/profiles';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -76,7 +77,7 @@ function agentRaw(systemPrompt: string): string {
 describe('1.0.0 defects', () => {
 	it('#1 dismissing the model picker reports a cancellation', () => {
 		const onSubmit = jest.fn();
-		const modal = new ProviderModelModal(asApp(new App()), onSubmit);
+		const modal = new ProviderModelModal(asApp(new App()), onSubmit, { profiles: listProfiles() });
 		modal.open();
 		modal.close();
 		expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -287,8 +288,8 @@ describe('1.0.0 defects', () => {
 			plugin.onunload();
 			return (await plugin.loadData()) as unknown;
 		};
-		const BASE = 'Agentes de IA/prompt-agent-studio.base';
-		const data = await start(null);
+		const BASE = 'AI Studio/prompt-agent-studio.base';
+		const data = await start({ rootFolder: 'AI Studio', noteLanguage: 'en', setupDone: true });
 		const base = app.vault.getAbstractFileByPath(BASE);
 		expect(base).not.toBeNull();
 		await app.vault.delete(base as never);

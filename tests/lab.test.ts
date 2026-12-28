@@ -13,17 +13,20 @@ import { lastValues, moveLastValues, rememberValues } from '../src/prompts/lastV
 import { detectVariables, parseVariables, substituteVariables } from '../src/prompts/variables';
 import * as compatible from '../src/providers/compatible';
 import { ModelCatalog } from '../src/providers/models';
-import { executeRun, redact } from '../src/runs/executeRun';
+import type { Permit } from '../src/privacy/outgoing';
+import { executeRun } from '../src/runs/executeRun';
+import { redact } from '../src/runs/redact';
 import { costOf, parsePrices } from '../src/runs/pricing';
 import { generateRunsBase } from '../src/runs/runLog';
-import { getProviderAccess, setProviderKey } from '../src/settings/providerKeys';
+import type { ProviderProfile } from '../src/providers/profiles';
+import { getProviderAccess } from '../src/settings/providerKeys';
 import { readNote } from '../src/storage/readNote';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { listSnapshots, restoreSnapshot, saveSnapshot, updateNoteReferences, versionLabel } from '../src/versions/snapshots';
 import { VersionsModal } from '../src/versions/VersionsModal';
 import { generateAgentBody, replaceSectionContent } from '../src/agents/agentAnchors';
 import { App, ElementStub, Notice, Setting, parseYaml, requestUrl } from './__mocks__/obsidian';
-import { addNote, asApp, makeSettings, useMoment } from './helpers/vault';
+import { addNote, asApp, makeSettings, useMoment, cleared } from './helpers/vault';
 import { useWorker } from './helpers/worker';
 
 beforeAll(useWorker);
@@ -98,12 +101,13 @@ describe('variables', () => {
 });
 
 describe('OpenAI-compatible provider', () => {
-	const settings = makeSettings({ customBaseUrl: 'http://localhost:11434/v1/' });
+	const profile: ProviderProfile = { id: 'custom', name: 'Local', format: 'compatible', baseUrl: 'http://localhost:11434/v1/' };
+	const settings = makeSettings({ providers: [profile], providerBindings: { custom: { server: 'http://localhost:11434' } } });
 
 	it('runs without a key and reads text and tokens', async () => {
 		requestUrl.mockResolvedValueOnce(chat('oi', { prompt_tokens: 3, completion_tokens: 5 }));
 		const outcome = await executeRun({
-			provider: 'custom', model: 'llama', apiKey: '', prompt: 'p', systemPrompt: 's', settings,
+			profile, model: 'llama', apiKey: '', message: cleared('p', 's'), settings,
 		});
 		expect(outcome).toEqual({ ok: true, text: 'oi', truncated: false, usage: { inputTokens: 3, outputTokens: 5 } });
 		const request = requestUrl.mock.calls[0]?.[0];
@@ -135,8 +139,8 @@ describe('OpenAI-compatible provider', () => {
 
 	it('needs an address, not a key', () => {
 		const app = asApp(new App());
-		expect(getProviderAccess(app, makeSettings(), 'custom')).toEqual({ ok: false, missing: 'url' });
-		expect(getProviderAccess(app, settings, 'custom')).toEqual({ ok: true, apiKey: '' });
+		expect(getProviderAccess(app, makeSettings(), 'custom')).toEqual({ ok: false, missing: 'profile' });
+		expect(getProviderAccess(app, settings, 'custom')).toEqual({ ok: true, apiKey: '', profile });
 		expect(getProviderAccess(app, settings, 'openai')).toEqual({ ok: false, missing: 'key' });
 	});
 
@@ -151,15 +155,16 @@ describe('OpenAI-compatible provider', () => {
 	it('lists the models of the current address only', async () => {
 		const app = asApp(new App());
 		let url = 'http://a/v1';
-		const catalog = new ModelCatalog(app, () => '', () => url);
+		const at = () => ({ ...profile, baseUrl: url });
+		const catalog = new ModelCatalog(app, () => ({ profile: at(), apiKey: '' }));
 		const list = async (id: string) => {
 			requestUrl.mockResolvedValueOnce({ status: 200, json: { data: [{ id }] } });
-			return (await catalog.list('custom')).map((model) => model.id);
+			return (await catalog.list(at())).map((model) => model.id);
 		};
 		expect(await list('one')).toEqual(['one']);
 		url = 'http://b/v1';
 		expect(await list('two')).toEqual(['two']);
-		expect((await catalog.list('custom')).map((model) => model.id)).toEqual(['two']);
+		expect((await catalog.list(at())).map((model) => model.id)).toEqual(['two']);
 		expect(requestUrl).toHaveBeenCalledTimes(2);
 	});
 });
@@ -169,9 +174,9 @@ describe('prices', () => {
 		const { prices, invalid } = parsePrices('org/model:free: 1,5 / 6\n# note\n\nm = 0 / 0\nbroken 3');
 		expect([...prices]).toEqual([['org/model:free', { input: 1.5, output: 6 }], ['m', { input: 0, output: 0 }]]);
 		expect(invalid).toEqual(['broken 3']);
-		expect(costOf(prices, 'org/model:free', { inputTokens: 1_000_000, outputTokens: 500_000 })).toBe(4.5);
-		expect(costOf(prices, 'other', { inputTokens: 1, outputTokens: 1 })).toBeUndefined();
-		expect(costOf(prices, 'm', { inputTokens: 1 })).toBeUndefined();
+		expect(costOf(prices.get('org/model:free'), { inputTokens: 1_000_000, outputTokens: 500_000 })).toBe(4.5);
+		expect(costOf(prices.get('other'), { inputTokens: 1, outputTokens: 1 })).toBeUndefined();
+		expect(costOf(prices.get('m'), { inputTokens: 1 })).toBeUndefined();
 	});
 });
 
@@ -364,8 +369,8 @@ describe('runEval', () => {
 			['v2', ['Olá Ana calmo', 'Olá Ana calmo']],
 		]);
 		const { prices } = parsePrices('m: 1 / 1');
-		expect(summarize(results[0]!, prices)).toMatchObject({ passRate: 50, failures: 0, inputTokens: 20, costUsd: 0.00004 });
-		expect(summarize(results[0]!, new Map()).costUsd).toBeUndefined();
+		expect(summarize(results[0]!, ({ model }) => prices.get(model))).toMatchObject({ passRate: 50, failures: 0, inputTokens: 20, costUsd: 0.00004 });
+		expect(summarize(results[0]!, () => undefined).costUsd).toBeUndefined();
 	});
 
 	it('an agent gets its text as system prompt; a failed call has no verdict', async () => {
@@ -375,7 +380,7 @@ describe('runEval', () => {
 			call, isStopped: () => false, onProgress: () => undefined,
 		});
 		expect(call).toHaveBeenCalledWith(model, 'pergunta', 'sys {{x}}');
-		expect(summarize(results[0]!, new Map())).toMatchObject({ passRate: undefined, failures: 1, inputTokens: undefined });
+		expect(summarize(results[0]!, () => undefined)).toMatchObject({ passRate: undefined, failures: 1, inputTokens: undefined });
 	});
 
 	it('stopping keeps the answers that already arrived', async () => {
@@ -406,7 +411,7 @@ describe('Lab, end to end', () => {
 		const openNote = jest.fn((_file: ObsidianTFile) => Promise.resolve());
 		const lab = new Lab({
 			app: asApp(app), vaultStorage, getSettings: () => settings, saveSettings, openNote,
-			pickModel: () => Promise.resolve(undefined), folder: 'Agentes de IA/Studio', basesFolder: 'Agentes de IA',
+			pickModel: () => Promise.resolve(undefined),
 		});
 		const file = await addNote(app, 'saudar', { type: 'prompt', llm_provider: 'openai', llm_model: 'm' }, 'Oi {{nome}}');
 		const paths = (part: string) => app.vault.getMarkdownFiles().map((f) => f.path).filter((path) => path.includes(part));
@@ -427,7 +432,7 @@ describe('Lab, end to end', () => {
 
 	it('creates a test, asks before spending, runs it and records the result', async () => {
 		const { app, lab, file, openNote, paths, saveSettings } = await start();
-		setProviderKey(asApp(app), 'openai', 'segredo-123');
+		app.secretStorage.setSecret('prompt-agent-studio-openai', 'segredo-123');
 		await lab.createEval(file);
 		const evalFile = openNote.mock.calls[0]![0];
 		expect(evalFile.path).toBe('Agentes de IA/Studio/saudar-teste.md');
@@ -485,6 +490,7 @@ describe('Lab, end to end', () => {
 			outcome: { ok: true, text: 'r', truncated: false, usage: {} },
 			text: 'r',
 			seconds: 1.26,
+			permit: { forRecord: (text: string) => text } as Permit,
 		} as const;
 		const off = await start();
 		await off.lab.recordPromptRun(off.file, run);

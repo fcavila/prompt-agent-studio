@@ -5,15 +5,13 @@ import { keepEquivalentName } from './names';
 import type { ParsedFile, Target } from './types';
 
 type MarkdownTargetSpec = Omit<Target, 'render' | 'normalize' | 'parse'> & {
-	/** `name` as written in the file. */
-	nameFor: (baseName: string) => string;
+	/** `name` as written in the file. Absent for a tool that takes it from the file name. */
+	nameFor?: (baseName: string) => string;
 };
-
-const MANAGED_BY_PLUGIN = ['name', 'description'];
 
 /** YAML frontmatter plus Markdown instructions: the format shared by every target except Codex (`codexTarget.ts`). */
 export function markdownTarget({ nameFor, ...spec }: MarkdownTargetSpec): Target {
-	const managed = new Set([...MANAGED_BY_PLUGIN, ...spec.fields.map((field) => field.key)]);
+	const managed = new Set([...(nameFor ? ['name'] : []), 'description', ...spec.fields.map((field) => field.key)]);
 	const unmanagedOf = (data: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(data).filter(([key]) => !managed.has(key)));
 
@@ -24,7 +22,7 @@ export function markdownTarget({ nameFor, ...spec }: MarkdownTargetSpec): Target
 		existing: Record<string, unknown>
 	): string => {
 		const frontmatter = {
-			name,
+			...(nameFor ? { name } : {}),
 			description: content.description,
 			...renderFields(spec.fields, properties),
 			...unmanagedOf(existing),
@@ -48,7 +46,7 @@ export function markdownTarget({ nameFor, ...spec }: MarkdownTargetSpec): Target
 		parse,
 		render(source, existing) {
 			const current = existing === undefined ? {} : readOrEmpty(existing);
-			const name = nameFor(source.baseName);
+			const name = nameFor?.(source.baseName) ?? '';
 			// A skill's name must match its folder; an agent's may be referred to elsewhere.
 			const kept = spec.kind === 'agent' ? keepEquivalentName(name, current.name) : name;
 			return build(kept, source, source.frontmatter, current);

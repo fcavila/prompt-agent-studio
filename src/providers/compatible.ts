@@ -1,12 +1,11 @@
 /**
  * Any server that speaks OpenAI's Chat Completions format: Ollama, LM Studio,
- * vLLM, OpenRouter. The address comes from the settings, and the key is
- * optional because local servers rarely ask for one.
+ * vLLM, OpenRouter. The address comes from the provider's profile, and the key
+ * is optional because local servers rarely ask for one.
  */
 
 import type { RequestUrlParam } from 'obsidian';
 import { t } from '../i18n';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
 import type { ProviderReply, RequestOptions } from './types';
 
 export function endpoint(baseUrl: string, path: string): string {
@@ -29,12 +28,11 @@ export function isUsableBaseUrl(value: string): boolean {
 
 /** True when a key can be sent there without anyone on the network reading it: HTTPS, or this same computer. */
 export function isPrivateAddress(baseUrl: string): boolean {
-	const { protocol, hostname } = new URL(baseUrl);
-	return protocol === 'https:' || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
+	return new URL(baseUrl).protocol === 'https:' || isThisComputer(baseUrl);
 }
 
-export function isSameServer(a: string, b: string): boolean {
-	return new URL(a).origin === new URL(b).origin;
+export function isThisComputer(baseUrl: string): boolean {
+	return /^(localhost|127(\.\d+){3}|\[::1\])$/.test(new URL(baseUrl).hostname);
 }
 
 export function buildRequest(
@@ -69,7 +67,7 @@ interface ChatCompletionsBody {
 	usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
 }
 
-export function parseResponse(body: unknown): ProviderReply {
+export function parseResponse(body: unknown, provider = ''): ProviderReply {
 	const { choices, usage } = (body ?? {}) as ChatCompletionsBody;
 	const choice = choices?.[0];
 	const content = choice?.message?.content;
@@ -77,7 +75,6 @@ export function parseResponse(body: unknown): ProviderReply {
 	const text = joined || choice?.message?.refusal || '';
 	const truncated = choice?.finish_reason === 'length';
 	if (!text) {
-		const provider = PROVIDER_LABELS.custom;
 		throw new Error(t(truncated ? 'provider.onlyThinking' : 'provider.noText', { provider }));
 	}
 	return { text, truncated, usage: { inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens } };

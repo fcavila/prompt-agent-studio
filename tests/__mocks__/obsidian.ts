@@ -315,6 +315,12 @@ export class Vault {
 		file.path = newPath;
 	}
 
+	renameFolder(from: string, to: string): void {
+		const moved = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path);
+		this.contents = new Map([...this.contents].map(([path, content]) => [moved(path), content]));
+		this.folders = new Set([...this.folders].map(moved));
+	}
+
 	async process(file: TFile, fn: (data: string) => string): Promise<string> {
 		this.processCallCount += 1;
 		const current = this.contents.get(file.path) ?? '';
@@ -325,6 +331,10 @@ export class Vault {
 	}
 
 	/** Phase 4 addition (Wave 0 gap, RESEARCH.md Pattern 3): every stored note as a TFile, mirroring real `Vault.getMarkdownFiles()`. */
+	getFiles(): TFile[] {
+		return this.getMarkdownFiles();
+	}
+
 	getMarkdownFiles(): TFile[] {
 		return Array.from(this.contents.keys()).map((path) => this.makeTFile(path));
 	}
@@ -372,6 +382,11 @@ export class Vault {
 export class FileManager {
 	constructor(private vault: Vault) {}
 
+	async renameFile(file: TFile | TFolder, newPath: string): Promise<void> {
+		if (file instanceof TFile) return this.vault.rename(file, newPath);
+		this.vault.renameFolder(file.path, newPath);
+	}
+
 	async processFrontMatter(file: TFile, fn: (frontmatter: Record<string, unknown>) => void): Promise<void> {
 		const raw = await this.vault.read(file);
 		const { frontmatter, body } = splitFrontmatter(raw);
@@ -406,6 +421,11 @@ export class MetadataCache {
 		return this.fileCache.get(file.path) ?? null;
 	}
 
+	/** Set by a test that uses links. */
+	getFirstLinkpathDest(_linkpath: string, _sourcePath: string): TFile | null {
+		return null;
+	}
+
 	on(name: 'changed', handler: (...args: never[]) => void): void {
 		if (!this.listeners[name]) {
 			this.listeners[name] = [];
@@ -432,6 +452,13 @@ export class Workspace {
 
 	getActiveFile(): TFile | null {
 		return this.activeFile;
+	}
+
+	/** Paths; set by a test. */
+	lastOpen: string[] = [];
+
+	getLastOpenFiles(): string[] {
+		return this.lastOpen;
 	}
 
 	/** v2.0 addition — no leaf is ever open unless a test says so. */
@@ -654,12 +681,23 @@ export class Plugin {
 		/* no-op */
 	}
 
-	addCommand(_cmd: unknown): void {
-		/* no-op */
+	/** What the command palette would show, by id. */
+	palette = new Map<string, { id: string; name: string }>();
+	ribbon: ElementStub[] = [];
+
+	addCommand(command: { id: string; name: string }): void {
+		this.palette.set(command.id, command);
 	}
 
-	addRibbonIcon(_icon: string, _title: string, _cb: () => void): void {
-		/* no-op */
+	removeCommand(id: string): void {
+		this.palette.delete(id);
+	}
+
+	addRibbonIcon(_icon: string, title: string, _cb: () => void): ElementStub {
+		const icon = new ElementStub('div');
+		icon.setAttribute('aria-label', title);
+		this.ribbon.push(icon);
+		return icon;
 	}
 
 	/** v2.0 addition — records each view factory by type. */
@@ -764,6 +802,7 @@ export class InputElStub {
  * directly invokes the caller's fn).
  */
 export class ComponentStub {
+	toggleEl = new ElementStub('div');
 	inputEl: InputElStub = new InputElStub();
 	value = '';
 	placeholder = '';
@@ -852,6 +891,10 @@ export class ElementStub {
 	children: Array<ElementStub | Setting> = [];
 	text?: string;
 
+	setAttribute(name: string, value: string): void {
+		this.attrs[name] = value;
+	}
+
 	/** Playground Wave 0 addition (07-01, RESEARCH.md "Wave 0 Gaps"): mutable fields a `textarea`/`button` createEl() needs — mirrors the mock's "plain mutable field, no DOM emulation" convention already used by ComponentStub's `value`/`disabled`/`placeholder`. */
 	value = '';
 	disabled = false;
@@ -896,6 +939,12 @@ export class ElementStub {
 		}
 	}
 
+	shown = true;
+
+	toggle(show: boolean): void {
+		this.shown = show;
+	}
+
 	/** Phase 8 addition (08-03): queries the class state tracked by addClass/removeClass/toggleClass above. */
 	hasClass(cls: string): boolean {
 		return this.appliedClasses.has(cls);
@@ -937,11 +986,14 @@ export class ElementStub {
 		}
 	}
 
-	createDiv(options?: { cls?: string | string[] }): ElementStub {
-		const el = new ElementStub('div', options?.cls);
-		el.parent = this;
-		this.children.push(el);
-		return el;
+	ownerDocument = {};
+
+	getBoundingClientRect(): { left: number; bottom: number } {
+		return { left: 0, bottom: 0 };
+	}
+
+	createDiv(options?: { cls?: string | string[]; text?: string; attr?: Record<string, string> }): ElementStub {
+		return this.createEl('div', options);
 	}
 
 	createEl(
@@ -980,7 +1032,15 @@ export class ElementStub {
  * `containerEl.children` and find both the banner and each provider row in
  * render order.
  */
+/** The picker of Obsidian's keychain: `value` is a secret's name, never the secret. */
+export class SecretComponent extends ComponentStub {
+	constructor(_app: App, _containerEl: ElementStub) {
+		super();
+	}
+}
+
 export class Setting {
+	settingEl = new ElementStub('div');
 	nameText = '';
 	descText = '';
 	components: ComponentStub[] = [];
@@ -1007,36 +1067,41 @@ export class Setting {
 		return this;
 	}
 
-	private addComponent(cb: (component: ComponentStub) => void): this {
+	private add(cb: (component: ComponentStub) => void): this {
 		const component = new ComponentStub();
 		cb(component);
 		this.components.push(component);
 		return this;
 	}
 
+	addComponent(cb: (el: ElementStub) => ComponentStub): this {
+		this.components.push(cb(this.settingEl));
+		return this;
+	}
+
 	addText(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	/** WR-03 (05-REVIEW.md) addition — same shape as `addText()`; `VariableFillModal`'s field rows call this. */
 	addTextArea(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addToggle(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addButton(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addExtraButton(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addDropdown(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 }
 
@@ -1132,15 +1197,6 @@ export interface RequestUrlResponseStub {
 export const requestUrl = jest.fn<Promise<RequestUrlResponseStub>, [RequestUrlParamStub]>();
 
 /**
- * Phase 4 addition (Wave 0 gap, RESEARCH.md "Wave 0 Gaps"): no-op stand-in
- * for `obsidian`'s `setIcon(el, iconId)` — the mock never renders a real
- * icon glyph, it just needs to exist so `PromptSearchModal.ts` can import it.
- */
-export function setIcon(_parent: unknown, _iconId: string): void {
-	/* no-op */
-}
-
-/**
  * Phase 4 addition (Wave 0 gap, RESEARCH.md "Wave 0 Gaps" + Validation
  * Architecture): minimal base-class stand-in for the real `SuggestModal<T>`
  * — constructor + the handful of methods `PromptSearchModal` calls
@@ -1191,4 +1247,42 @@ export class ItemView extends Component {
 /** v2.0 addition — records the icon name on the element. */
 export function setIcon(el: ElementStub, icon: string): void {
 	el.setAttr('data-icon', icon);
+}
+
+export const getLinkpath = (linktext: string): string => linktext.split('#')[0] ?? '';
+
+/** Records its items; the last menu shown is kept for the test to click. */
+export class Menu {
+	static last?: Menu;
+	items: Array<{ title: string; run?: () => void }> = [];
+
+	addItem(build: (item: unknown) => void): this {
+		const entry: { title: string; run?: () => void } = { title: '' };
+		const item = {
+			setTitle: (title: string) => ((entry.title = title), item),
+			setIcon: () => item,
+			onClick: (run: () => void) => ((entry.run = run), item),
+		};
+		build(item);
+		this.items.push(entry);
+		return this;
+	}
+
+	addSeparator(): this {
+		return this;
+	}
+
+	showAtPosition(): this {
+		Menu.last = this;
+		return this;
+	}
+}
+
+/** Desktop only: knows where the vault is on disk. */
+export class FileSystemAdapter {
+	constructor(private basePath = '') {}
+
+	getBasePath(): string {
+		return this.basePath;
+	}
 }

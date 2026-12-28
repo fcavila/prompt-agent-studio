@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { fieldValue } from '../targets/fields';
 import { strictName } from '../targets/names';
+import { propertyName } from '../storage/properties';
 import { destinationsOf, getTarget } from '../targets/registry';
 import type { NoteSource } from '../targets/types';
 import { findSecret } from './secrets';
@@ -28,7 +29,7 @@ export function checkNote(source: NoteSource): QualityIssue[] {
 	const destinations = destinationsOf(kind, frontmatter);
 
 	const required = isSkill || destinations.some((id) => getTarget(id).needsDescription);
-	if (!description) report(required ? 'error' : 'warning', 'quality.noDescription');
+	if (!description) report(required ? 'error' : 'warning', 'quality.noDescription', { property: propertyName('description') });
 	else if (description.length < SHORT_DESCRIPTION) report('warning', 'quality.shortDescription');
 
 	if (isSkill) {

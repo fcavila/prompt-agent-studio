@@ -54,7 +54,6 @@ export interface FileComparison {
 	next: string;
 	/** What is on disk; undefined when there is no file. */
 	current?: string;
-	mtimeMs?: number;
 }
 
 /** Throws when the file exists but cannot be read. */
@@ -69,7 +68,6 @@ export function compareWithDisk(
 	const file = externalFiles.readTargetFile(path);
 	if (!file.exists) return { state: 'missing', next: target.render(source) };
 	const current = file.content ?? '';
-	const mtimeMs = file.mtimeMs ?? 0;
 	const next = target.render(source, current);
 	const mark = externalFiles.getUsableMark(marksOf(settings, id), notePath, path);
 	const state = isSameContent()
@@ -77,7 +75,7 @@ export function compareWithDisk(
 		: externalFiles.hasDiverged(mark, current)
 			? 'disk-changed'
 			: 'vault-changed';
-	return { state, next, current, mtimeMs };
+	return { state, next, current };
 
 	function isSameContent(): boolean {
 		if (current === next) return true;

@@ -1,6 +1,8 @@
 import type { App, TFile } from 'obsidian';
 import { detectVariables } from '../prompts/variables';
 import { t } from '../i18n';
+import { isPrivateNote } from '../privacy/privateNotes';
+import type { PluginSettings } from '../settings/settingsSchema';
 import { extractPromptBody } from '../search/noteParsing';
 import { buildSkillFrontmatter } from '../storage/frontmatterSchema';
 import type { VaultStorage } from '../storage/vaultStorage';
@@ -36,13 +38,19 @@ export async function exportPromptAsFile(deps: ExportPromptDeps, folder: string)
 export async function exportPromptAsSkill(
 	deps: ExportPromptDeps,
 	folder: string,
-	description: string
+	description: string,
+	privacy: Pick<PluginSettings, 'privateFolders' | 'privateTags'> = {}
 ): Promise<TFile> {
 	const prompt = await readPrompt(deps);
+	// The copy has the same text, so it stays as private as the prompt.
+	const isPrivate = await isPrivateNote(deps.app, privacy, deps.file);
 	const variables = detectVariables(prompt);
 	const intro = variables.length > 0 ? `${t('export.askVariables', { names: variables.join(', ') })}\n\n` : '';
 	const base = strictName(deps.file.basename);
 	if (!base) throw new Error(t('sync.emptySlug'));
 	const name = freeName(deps.app, folder, base === deps.file.basename ? `${base}-skill` : base);
-	return deps.vaultStorage.createNote(folder, name, `${intro}${prompt}\n`, () => buildSkillFrontmatter(description));
+	return deps.vaultStorage.createNote(folder, name, `${intro}${prompt}\n`, () => ({
+		...buildSkillFrontmatter(description),
+		...(isPrivate ? { private: true } : {}),
+	}));
 }

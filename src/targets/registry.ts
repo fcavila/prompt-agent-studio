@@ -1,3 +1,4 @@
+import { readProperty } from '../storage/properties';
 import { slugify } from '../storage/slugify';
 import { codexTarget } from './codexTarget';
 import { markdownTarget } from './markdownTarget';
@@ -12,6 +13,7 @@ const claudeCode = markdownTarget({
 	label: 'Claude Code',
 	kind: 'agent',
 	folderExample: 'C:/Users/you/.claude/agents',
+	homeFolder: '.claude/agents',
 	// Claude Code loads it anyway, so the sync only warns.
 	needsDescription: false,
 	nameFor: slugify,
@@ -48,6 +50,7 @@ const copilot = markdownTarget({
 	label: 'GitHub Copilot',
 	kind: 'agent',
 	folderExample: 'C:/projects/app/.github/agents',
+	homeFolder: '.copilot/agents',
 	needsDescription: true,
 	maxInstructions: 30_000,
 	nameFor: (baseName) => baseName,
@@ -68,6 +71,7 @@ const geminiCli = markdownTarget({
 	label: 'Gemini CLI',
 	kind: 'agent',
 	folderExample: 'C:/Users/you/.gemini/agents',
+	homeFolder: '.gemini/agents',
 	needsDescription: true,
 	nameFor: strictName,
 	fileFor: (baseName) => flatFile(strictName(baseName), '.md'),
@@ -87,6 +91,7 @@ const cursor = markdownTarget({
 	label: 'Cursor',
 	kind: 'agent',
 	folderExample: 'C:/Users/you/.cursor/agents',
+	homeFolder: '.cursor/agents',
 	needsDescription: false,
 	nameFor: strictName,
 	fileFor: (baseName) => flatFile(strictName(baseName), '.md'),
@@ -96,6 +101,43 @@ const cursor = markdownTarget({
 		{ property: 'cursor_readonly', key: 'readonly', type: 'boolean' },
 		{ property: 'cursor_background', key: 'is_background', type: 'boolean' },
 	],
+});
+
+/**
+ * https://github.com/sst/opencode/blob/dev/services/site/src/docs/v1/content/agents.mdx
+ * Only the fields both versions 1 and 2 read. The name comes from the file: version 1
+ * would send an unknown `name` to the model's provider as an option.
+ */
+const openCode = markdownTarget({
+	id: 'opencode',
+	label: 'OpenCode',
+	kind: 'agent',
+	folderExample: 'C:/Users/you/.config/opencode/agents',
+	homeFolder: '.config/opencode/agents',
+	needsDescription: true,
+	fileFor: (baseName) => flatFile(strictName(baseName), '.md'),
+	baseNameOf: (path) => flatBaseName(path, '.md'),
+	fields: [
+		{ property: 'opencode_mode', key: 'mode', type: 'string', values: ['primary', 'subagent', 'all'] },
+		{ property: 'opencode_model', key: 'model', type: 'string' },
+		{ property: 'opencode_steps', key: 'steps', type: 'number' },
+		{ property: 'opencode_hidden', key: 'hidden', type: 'boolean' },
+		{ property: 'opencode_color', key: 'color', type: 'string' },
+	],
+});
+
+/** https://github.com/block/goose/blob/main/documentation/docs/guides/context-engineering/custom-agents.md */
+const goose = markdownTarget({
+	id: 'goose',
+	label: 'Goose',
+	kind: 'agent',
+	folderExample: 'C:/Users/you/.agents/agents',
+	homeFolder: '.agents/agents',
+	needsDescription: false,
+	nameFor: strictName,
+	fileFor: (baseName) => flatFile(strictName(baseName), '.md'),
+	baseNameOf: (path) => flatBaseName(path, '.md'),
+	fields: [{ property: 'goose_model', key: 'model', type: 'string' }],
 });
 
 const SKILL_FILE = '/SKILL.md';
@@ -121,6 +163,7 @@ const claudeSkills = markdownTarget({
 	id: 'claude-skills',
 	label: 'Skills (Claude Code)',
 	folderExample: 'C:/Users/you/.claude/skills',
+	homeFolder: '.claude/skills',
 	fields: [
 		...SKILL_SPEC_FIELDS,
 		{ property: 'cc_when_to_use', key: 'when_to_use', type: 'string' },
@@ -141,6 +184,17 @@ const agentsSkills = markdownTarget({
 	id: 'agents-skills',
 	label: 'Skills (.agents)',
 	folderExample: 'C:/Users/you/.agents/skills',
+	homeFolder: '.agents/skills',
+	fields: SKILL_SPEC_FIELDS,
+});
+
+/** https://github.com/cline/cline/blob/main/docs/customization/skills.mdx */
+const clineSkills = markdownTarget({
+	...skillLayout,
+	id: 'cline-skills',
+	label: 'Skills (Cline)',
+	folderExample: 'C:/Users/you/.cline/skills',
+	homeFolder: '.cline/skills',
 	fields: SKILL_SPEC_FIELDS,
 });
 
@@ -150,8 +204,11 @@ export const TARGETS: readonly Target[] = [
 	copilot,
 	geminiCli,
 	cursor,
+	openCode,
+	goose,
 	claudeSkills,
 	agentsSkills,
+	clineSkills,
 ];
 
 export const TARGET_IDS: readonly TargetId[] = TARGETS.map((target) => target.id);
@@ -170,11 +227,9 @@ export function targetsFor(kind: NoteKind): Target[] {
 	return TARGETS.filter((target) => target.kind === kind);
 }
 
-/** Property listing where a note is written. Without it, an agent goes to its own `platform`. */
-export const DESTINATIONS_PROPERTY = 'destinos';
-
+/** Without a list of destinations, an agent goes to its own `platform`. */
 export function destinationsOf(kind: NoteKind, frontmatter: Record<string, unknown>): TargetId[] {
-	const listed = frontmatter[DESTINATIONS_PROPERTY];
+	const listed = readProperty(frontmatter, 'destinations');
 	const values: unknown[] = Array.isArray(listed)
 		? listed
 		: typeof listed === 'string'

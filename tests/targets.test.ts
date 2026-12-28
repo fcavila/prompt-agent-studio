@@ -59,6 +59,12 @@ it.each(['claude-code', 'claude-skills', 'copilot'] as const)('%s keeps keys the
 	expect(target.parse(written).description).toBe(source.description);
 });
 
+it('OpenCode takes the name from the file, and a name already there stays', () => {
+	const target = getTarget('opencode');
+	expect(target.render(sourceFor('opencode'))).not.toMatch(/^name:/m);
+	expect(target.render(sourceFor('opencode'), '---\nname: team/x\n---\nold\n')).toMatch(/^name: team\/x$/m);
+});
+
 describe('codex TOML', () => {
 	const codex = getTarget('codex');
 	const official = [

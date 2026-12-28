@@ -1,10 +1,10 @@
 /** Notes of `type: run`: one per run, or one per variant of a test, so a Base can compare them. */
 
 import type { TFile } from 'obsidian';
+import { noteLanguage, runsFolder } from '../storage/paths';
+import { propertyName } from '../storage/properties';
+import type { PropertyKey } from '../storage/properties';
 import type { VaultStorage } from '../storage/vaultStorage';
-
-export const RUNS_FOLDER = 'Agentes de IA/Runs';
-export const RUNS_BASE_NAME = 'execucoes.base';
 
 export interface RunRecord {
 	notePath: string;
@@ -21,31 +21,34 @@ export interface RunRecord {
 	inputTokens?: number;
 	outputTokens?: number;
 	costUsd?: number;
+	/** Identifies the text and the cases of a finished test; see `testState.ts`. */
+	fingerprint?: string;
+	/** Some text in the run came from a private note. */
+	isPrivate?: boolean;
 	/** Average time of one answer. */
 	seconds: number;
 	body: string;
 }
 
 export function buildRunFrontmatter(record: RunRecord): Record<string, unknown> {
-	const optional = {
-		run_teste: record.evalPath,
-		run_aprovacao: record.passRate === undefined ? undefined : Math.round(record.passRate * 10) / 10,
-		run_tokens_entrada: record.inputTokens,
-		run_tokens_saida: record.outputTokens,
-		run_custo_usd: record.costUsd === undefined ? undefined : Number(record.costUsd.toFixed(6)),
-	};
-	return {
-		type: 'run',
-		run_alvo: record.notePath,
-		run_versao: record.version,
-		run_provedor: record.provider,
-		run_modelo: record.model,
-		run_data: window.moment().format('YYYY-MM-DDTHH:mm:ss'),
-		run_chamadas: record.calls,
-		run_falhas: record.failures,
-		run_segundos: Math.round(record.seconds * 10) / 10,
-		...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
-	};
+	const values: Array<[PropertyKey, unknown]> = [
+		['runTarget', record.notePath],
+		['runVersion', record.version],
+		['runProvider', record.provider],
+		['runModel', record.model],
+		['runDate', window.moment().format('YYYY-MM-DDTHH:mm:ss')],
+		['runCalls', record.calls],
+		['runFailures', record.failures],
+		['runSeconds', Math.round(record.seconds * 10) / 10],
+		['runTest', record.evalPath],
+		['runPassRate', record.passRate === undefined ? undefined : Math.round(record.passRate * 10) / 10],
+		['runFingerprint', record.fingerprint],
+		['runInputTokens', record.inputTokens],
+		['runOutputTokens', record.outputTokens],
+		['runCost', record.costUsd === undefined ? undefined : Number(record.costUsd.toFixed(6))],
+	];
+	const known = values.filter(([, value]) => value !== undefined);
+	return { type: 'run', ...(record.isPrivate ? { private: true } : {}), ...Object.fromEntries(known.map(([key, value]) => [propertyName(key), value])) };
 }
 
 /** Model names may contain `/` and `:`, which a file name cannot. */
@@ -59,55 +62,44 @@ export async function saveRunRecord(
 	const stamp = window.moment().format('YYYY-MM-DD HHmmss');
 	const base = safe(`${stamp} ${record.noteName} ${record.version} ${record.model}`).slice(0, 150).trim();
 	let name = base;
-	for (let n = 2; exists(`${RUNS_FOLDER}/${name}.md`); n++) name = `${base} ${n}`;
-	return vaultStorage.createNote(RUNS_FOLDER, name, record.body, () => buildRunFrontmatter(record));
+	for (let n = 2; exists(`${runsFolder()}/${name}.md`); n++) name = `${base} ${n}`;
+	return vaultStorage.createNote(runsFolder(), name, record.body, () => buildRunFrontmatter(record));
 }
 
+/** Column, and its heading in each language. */
+const COLUMNS: ReadonlyArray<[PropertyKey, { en: string; pt: string }]> = [
+	['runDate', { en: 'Date', pt: 'Data' }],
+	['runTarget', { en: 'Note', pt: 'Nota' }],
+	['runVersion', { en: 'Version', pt: 'Versão' }],
+	['runModel', { en: 'Model', pt: 'Modelo' }],
+	['runPassRate', { en: 'Pass rate (%)', pt: 'Aprovação (%)' }],
+	['runCost', { en: 'Cost (US$)', pt: 'Custo (US$)' }],
+	['runSeconds', { en: 'Seconds per answer', pt: 'Segundos por resposta' }],
+	['runInputTokens', { en: 'Input tokens', pt: 'Tokens de entrada' }],
+	['runOutputTokens', { en: 'Output tokens', pt: 'Tokens de saída' }],
+	['runFailures', { en: 'Failures', pt: 'Falhas' }],
+];
+
 export function generateRunsBase(): string {
+	const language = noteLanguage();
+	const headings = COLUMNS.map(([key, name]) => `  note.${propertyName(key)}:\n    displayName: "${name[language]}"`);
+	const order = COLUMNS.map(([key]) => `      - ${propertyName(key)}`);
 	return `filters:
   and:
-    - 'file.folder == "${RUNS_FOLDER}"'
+    - 'file.folder == "${runsFolder()}"'
     - 'type == "run"'
 properties:
-  note.run_data:
-    displayName: "Data"
-  note.run_alvo:
-    displayName: "Nota"
-  note.run_versao:
-    displayName: "Versão"
-  note.run_modelo:
-    displayName: "Modelo"
-  note.run_aprovacao:
-    displayName: "Aprovação (%)"
-  note.run_custo_usd:
-    displayName: "Custo (US$)"
-  note.run_segundos:
-    displayName: "Segundos por resposta"
-  note.run_tokens_entrada:
-    displayName: "Tokens de entrada"
-  note.run_tokens_saida:
-    displayName: "Tokens de saída"
-  note.run_falhas:
-    displayName: "Falhas"
+${headings.join('\n')}
 views:
   - type: table
-    name: "Execuções"
+    name: "${language === 'pt' ? 'Execuções' : 'Runs'}"
     order:
-      - run_data
-      - run_alvo
-      - run_versao
-      - run_modelo
-      - run_aprovacao
-      - run_custo_usd
-      - run_segundos
-      - run_tokens_entrada
-      - run_tokens_saida
-      - run_falhas
+${order.join('\n')}
       - file.name
     sort:
-      - property: run_data
+      - property: ${propertyName('runDate')}
         direction: DESC
     summaries:
-      run_custo_usd: Sum
+      ${propertyName('runCost')}: Sum
 `;
 }

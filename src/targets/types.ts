@@ -6,8 +6,8 @@
 
 export type NoteKind = 'agent' | 'skill';
 
-export type AgentTargetId = 'claude-code' | 'codex' | 'copilot' | 'gemini-cli' | 'cursor';
-export type SkillTargetId = 'claude-skills' | 'agents-skills';
+export type AgentTargetId = 'claude-code' | 'codex' | 'copilot' | 'gemini-cli' | 'cursor' | 'opencode' | 'goose';
+export type SkillTargetId = 'claude-skills' | 'agents-skills' | 'cline-skills';
 export type TargetId = AgentTargetId | SkillTargetId;
 
 /**
@@ -54,6 +54,8 @@ export interface Target {
 	label: string;
 	kind: NoteKind;
 	folderExample: string;
+	/** Where the tool looks by default, inside the user's home folder. Absent when it only reads from projects. */
+	homeFolder?: string;
 	/** The tool rejects the file without a description. */
 	needsDescription: boolean;
 	fields: readonly TargetField[];

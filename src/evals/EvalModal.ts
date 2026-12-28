@@ -3,8 +3,10 @@
 import { Modal, Notice, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { errorText, t } from '../i18n';
+import type { ProviderId } from '../providers/profiles';
+import { runsFolder } from '../storage/paths';
 import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
+import { parseReport, renderComparison } from './compare';
 import { countCalls, findPlanProblems } from './runEval';
 import type { EvalPlan, VersionUnderTest } from './runEval';
 
@@ -18,6 +20,8 @@ export interface EvalResultRow {
 	seconds: number;
 	failures: number;
 	undecided: number;
+	/** The full report, answers included even when the vault only keeps numbers. */
+	report: string;
 	/** Undefined when the record could not be saved. */
 	open?: () => void;
 }
@@ -27,17 +31,20 @@ export interface EvalModalOptions {
 	type: EvalPlan['type'];
 	cases: EvalPlan['cases'];
 	versions: VersionUnderTest[];
+	links: EvalPlan['links'];
 	model?: ProviderModelChoice;
+	providerName: (id: ProviderId) => string;
 	pickModel: OpenModelModal;
-	/** Resolves with one row per variant. */
+	/** What the plan should cost and what is left of the limits, one line each. */
+	describeCost: (plan: EvalPlan) => string[];
+	/** Resolves with one row per variant, or `undefined` when the user cancelled before the first call. */
 	run: (
 		plan: EvalPlan,
 		isStopped: () => boolean,
 		onProgress: (done: number, total: number) => void
-	) => Promise<EvalResultRow[]>;
+	) => Promise<EvalResultRow[] | undefined>;
 }
 
-const nameOf = ({ provider, model }: ProviderModelChoice) => `${PROVIDER_LABELS[provider]} / ${model}`;
 
 export class EvalModal extends Modal {
 	private versions: Set<VersionUnderTest>;
@@ -58,15 +65,20 @@ export class EvalModal extends Modal {
 		this.modalEl.addClass('studio-wide-modal');
 	}
 
+	private nameOf({ provider, model }: ProviderModelChoice): string {
+		return `${this.options.providerName(provider)} / ${model}`;
+	}
+
 	onOpen(): void {
 		this.renderSetup();
 	}
 
 	private plan(): EvalPlan {
-		const { type, cases, versions } = this.options;
+		const { type, cases, versions, links } = this.options;
 		return {
 			type,
 			cases,
+			links,
 			versions: versions.filter((version) => this.versions.has(version)),
 			models: this.models,
 			repetitions: this.repetitions,
@@ -100,14 +112,14 @@ export class EvalModal extends Modal {
 			.addButton((btn) =>
 				btn.setButtonText(t('eval.addModel')).onClick(async () => {
 					const choice = await options.pickModel();
-					if (!choice || this.models.some((other) => nameOf(other) === nameOf(choice))) return;
+					if (!choice || this.models.some((other) => this.nameOf(other) === this.nameOf(choice))) return;
 					this.models.push(choice);
 					this.judge ??= choice;
 					this.renderSetup();
 				})
 			);
 		for (const choice of this.models) {
-			new Setting(contentEl).setName(nameOf(choice)).addExtraButton((btn) =>
+			new Setting(contentEl).setName(this.nameOf(choice)).addExtraButton((btn) =>
 				btn
 					.setIcon('trash')
 					.setTooltip(t('eval.removeModel'))
@@ -132,7 +144,7 @@ export class EvalModal extends Modal {
 		if (this.needsJudge()) {
 			new Setting(contentEl)
 				.setName(t('eval.judgeModel'))
-				.setDesc(`${this.judge ? nameOf(this.judge) : t('eval.none')}. ${t('eval.judgeReceives')}`)
+				.setDesc(`${this.judge ? this.nameOf(this.judge) : t('eval.none')}. ${t('eval.judgeReceives')}`)
 				.addButton((btn) =>
 					btn.setButtonText(t('eval.choose')).onClick(async () => {
 						this.judge = (await options.pickModel()) ?? this.judge;
@@ -159,6 +171,7 @@ export class EvalModal extends Modal {
 			cls: 'studio-eval-cost',
 			text: t(judge > 0 ? 'eval.callsWithJudge' : 'eval.calls', { total: answers + judge, answers, judge }),
 		});
+		if (answers > 0) for (const text of this.options.describeCost(plan)) contentEl.createEl('p', { cls: 'studio-hint', text });
 		new Setting(contentEl)
 			.addButton((btn) => btn.setButtonText(t('ui.cancel')).onClick(() => this.close()))
 			.addButton((btn) =>
@@ -191,7 +204,12 @@ export class EvalModal extends Modal {
 				() => this.stopped,
 				(done, total) => progress.setText(t('eval.progress', { done, total }))
 			);
-			if (this.closed) new Notice(t('eval.finished', { title: this.options.title }), 0);
+			// The user cancelled a question asked before the first call.
+			if (!rows) {
+				if (!this.closed) this.renderSetup();
+				return;
+			}
+			if (this.closed) new Notice(t('eval.finished', { title: this.options.title, folder: runsFolder() }), 0);
 			else this.renderResults(rows);
 		} catch (error) {
 			new Notice(t('eval.failed', { error: errorText(error) }), 0);
@@ -235,6 +253,7 @@ export class EvalModal extends Modal {
 		if (rows.some((row) => row.costUsd === undefined)) {
 			contentEl.createEl('p', { cls: 'studio-hint', text: t('eval.noCost') });
 		}
+		renderComparison(contentEl, rows.map((row) => ({ ...row, attempts: parseReport(row.report) })));
 	}
 
 	/** Closing does not stop a run in progress: its answers are still saved. */

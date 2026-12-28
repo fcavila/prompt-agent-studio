@@ -22,6 +22,7 @@
  * the Properties panel, counts.
  */
 
+import { noteLanguage } from '../storage/paths';
 import type { AgentSectionId, AgentSectionRegion } from './agentAnchors';
 
 export interface ComparableSnapshot {
@@ -83,10 +84,11 @@ export function buildComparableSnapshot(
  */
 export function diffSnapshots(prev: ComparableSnapshot, next: ComparableSnapshot): string[] {
 	const changes: string[] = [];
+	const portuguese = noteLanguage() === 'pt';
 
 	if (prev.systemPrompt !== next.systemPrompt) changes.push('System Prompt');
-	if (prev.exemplos !== next.exemplos) changes.push('Exemplos');
-	if (prev.outside !== next.outside) changes.push('Outros trechos do corpo');
+	if (prev.exemplos !== next.exemplos) changes.push(portuguese ? 'Exemplos' : 'Examples');
+	if (prev.outside !== next.outside) changes.push(portuguese ? 'Outros trechos do corpo' : 'Other parts of the body');
 
 	const keys = new Set<string>([...Object.keys(prev.properties), ...Object.keys(next.properties)]);
 	const changedKeys: string[] = [];

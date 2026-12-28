@@ -1,51 +1,72 @@
+<img src="docs/icon.svg" alt="" width="96">
+
 # Prompt and Agent Studio
 
 [Português](README.pt-BR.md)
 
-Create, organize, test and reuse AI prompts, agents and skills in Obsidian. Everything is stored as Markdown notes in your vault, and the plugin writes the files each AI tool reads.
+**Know which prompt works, on which model, before you rely on it.** Write prompts, agents and skills as notes, save versions, test them on several AI models side by side, and send them to the tools you already use.
 
-Desktop only. Requires Obsidian 1.11.4 or later. The interface follows Obsidian's language (English or Portuguese).
+- **Compare:** run the same cases on two versions or on several models, and see answers, checks, cost and time in one table.
+- **Improve without losing anything:** the versions you save are kept, and AI suggestions are shown as changes you accept or refuse.
+- **Use them where you work:** on the text selected in any note, or in Claude Code, Codex, GitHub Copilot, Gemini CLI, Cursor, OpenCode, Goose and Cline.
+- **Use any AI:** OpenAI, Anthropic, Google, OpenRouter, Mistral, DeepSeek, Groq, xAI, or models on your own computer with Ollama and LM Studio.
+- **Stay in control:** keys stay in Obsidian's keychain, sensitive data can be replaced before it is sent, private notes are only sent to models on your own computer, and you can limit spending.
+
+Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or Portuguese.
+
+## First steps
+
+1. The setup guide opens the first time: choose the language, the folder, an AI provider, the tools found on this computer, and whether you want example notes.
+2. Click the books icon on the left to open the **Studio panel**.
+3. Open an example prompt and click **Run**. Then click **Test** and choose two models to compare them.
+
+You can skip the guide and open it later with the command **Open setup guide**.
 
 ## Network use, accounts and external files
 
-- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or the server whose address you enter. The text of the prompt is sent to that provider. There is no telemetry.
-- **Accounts:** the three providers require your own account and API key, and charge for use under their own terms. Organizing notes, versions and destinations needs no account.
-- **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders.
-- **API keys** are kept in Obsidian's secret storage, on each device, outside the files of the vault.
+- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. When you click **Update prices**, it also downloads the public price list of the LiteLLM project (`raw.githubusercontent.com`); nothing about you or your vault is sent. There is no telemetry.
+- **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
+- **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders. The settings and the setup guide also check whether each tool's usual folder exists in your home folder, and importing a skill reads the other files in its folder to warn about programs and hidden text.
+- **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
 
 ## Installation
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/fcavila/prompt-agent-studio/releases/latest).
 2. Put the three files in `<your vault>/.obsidian/plugins/prompt-agent-studio/`.
 3. In Obsidian, turn the plugin on in **Settings → Community plugins**.
-4. In **Settings → Prompt and Agent Studio**, enter the key of each provider you want to use.
+4. Follow the setup guide, or choose your keys in **Settings → Prompt and Agent Studio**.
 
 ## Commands
 
-Notes are created in the folder `Agentes de IA/Studio`. All commands are in the command palette (Ctrl/Cmd+P).
+Notes are created in `AI Studio/Studio`; you can choose another main folder in the settings. All commands are in the command palette (Ctrl/Cmd+P).
 
 | Command | What it does |
 |---|---|
-| Create Prompt Note | Creates a `type: prompt` note. Write the prompt in the body; `{{name}}` becomes a field to fill in |
-| Run Prompt | Fills in the variables, sends the prompt to the model and writes the answer at the end of the note |
-| Copy Prompt | Fills in the variables and copies the text |
-| Search Prompts | Searches by text, `#tag` or `cat:Category` |
-| Change Model | Changes the provider and model saved in the open note |
-| Create Agent Note | Creates a `type: agent` note with system prompt, examples, changelog and playground |
-| Adopt Agent Note Structure | Gives an older agent note that structure |
-| Create Skill Note | Creates a `type: skill` note. The whole body is the instructions |
-| Create Instructions Note | Creates a `type: instructions` note, for `AGENTS.md` and `CLAUDE.md` |
+| Create prompt note | Creates a `type: prompt` note. Write the prompt in the body; `{{name}}` becomes a field to fill in |
+| Run prompt | Fills in the variables, sends the prompt to the model and writes the answer at the end of the note |
+| Copy prompt | Fills in the variables and copies the text |
+| Search prompts | Searches by text, `#tag` or `cat:Category` |
+| Change model | Changes the provider and model saved in the open note |
+| Create agent note | Creates a `type: agent` note with system prompt, examples, changelog and playground |
+| Adopt agent note structure | Gives an older agent note that structure |
+| Create skill note | Creates a `type: skill` note. The whole body is the instructions |
+| Create instructions note | Creates a `type: instructions` note, for `AGENTS.md` and `CLAUDE.md` |
 | Choose destinations | Sets which tools the note is written to |
 | Sync note with its destinations | Writes the files |
 | Import agents and skills from disk | Turns files that already exist in the configured folders into notes |
 | Check note quality | Points out a vague description, an invalid name, text that is too long and a possible access key |
-| Export prompt as file | Copies only the prompt text to `Agentes de IA/Exportados` |
+| Export prompt as file | Copies only the prompt text to `AI Studio/Exports` |
 | Export prompt as skill | Creates a skill note from the prompt |
-| Open Studio panel | Lists everything beside the editor, with the state of each destination |
+| Open Studio panel | Create, run, test and sync from one place, with filters, recent notes, and the state of each test and destination |
+| Open setup guide | Language, folder, AI provider, tools and example notes, step by step |
 | Save version | Keeps a copy of the text and model of the open note |
 | View versions | Compares two versions and restores an old one |
 | Create test for this note | Creates a `type: eval` note with a first case to fill in |
-| Run test | Compares versions and models with the cases of the open test note |
+| Run test | Compares versions and models, starting from a test note or from the note it tests |
+| Suggest test cases with AI | Asks the note's model for 3 to 5 cases, which you review before saving |
+| Compare test results | Puts recorded answers side by side: one column per version and model, one row per case |
+| Improve with AI | Asks the note's model for a better text and shows the changes before replacing anything |
+| Run prompt on selection | Runs a prompt on the text selected in any note. Also in the right-click menu |
 
 Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to the model.
 
@@ -58,6 +79,7 @@ Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to t
 | `{{language\|English\|French}}` | List of options. With a default: `{{language=French\|English\|French}}` |
 | `{{note}}` | Text of the open note, or of the last one you opened before the prompt |
 | `{{selection}}` | Text selected in that note, which must be open in a tab |
+| `{{[[Note]]}}` | Text of that note, without its Properties. Links inside it are not followed. If the note does not exist, the prompt does not run |
 
 ## Tests
 
@@ -80,15 +102,28 @@ Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to t
 - In agent, skill and instructions notes, use `### Input` for the user's message.
 - `judge` makes one more call per answer and receives the prompt and the answer.
 - Before a test runs, a window shows how many calls it will make. Nothing is sent until you confirm.
-- Each combination of version and model becomes a note in `Agentes de IA/Runs`. Costs only appear if you enter prices in **Model prices**, in the settings.
+- The answers appear side by side when the test ends, and later with **Compare test results**. With repetitions, each criterion shows how many times it passed.
+- The panel and the sync preview show whether the current text passed its tests, failed them or was not tested. The result stops counting when the text, the cases or a linked note change. It never prevents a sync.
+- Each combination of version and model becomes a note in `AI Studio/Runs`. Costs appear after you click **Update prices**, or enter your own, in the settings.
 
-## Local models and OpenRouter
+## AI providers
 
-In **Address of the OpenAI-compatible server**, enter for example `http://localhost:11434/v1` (Ollama) or `https://openrouter.ai/api/v1`. The key is optional and is only sent over `https://` or to this same computer.
+OpenAI, Anthropic and Google are always listed. **Add provider** fills in the address of OpenRouter, Mistral, DeepSeek, Groq, xAI, Ollama and LM Studio, and accepts any other server compatible with the OpenAI Chat Completions format. For those, the key is optional and is only sent over `https://` or to this same computer.
+
+## Privacy and spending
+
+- **Sensitive data:** before sending, the plugin looks for access keys, passwords, emails, CPF and CNPJ. You can replace them with codes such as `[EMAIL_1]`; the real values come back in the answer and the code table is never saved. This helps, but it does not find everything.
+- **Private notes:** notes with the property `private: true`, or in the folders and with the tags you choose, are only sent to models on this same computer. Their versions, tests and results follow the same rule. Text you copy and paste yourself is not recognized.
+- **Limits:** a daily and a monthly limit stop new calls. The amount is an estimate for this vault on this device, and the last call may go slightly over. Your provider's bill is what counts.
+- **Record only numbers** keeps prompts, answers, variables and criteria out of the run and test notes.
+
+## Folder and language of the notes
+
+A new installation uses the folder `AI Studio` and names Properties, headings and folders in your language. A vault that already used an older version keeps `Agentes de IA` and the Portuguese names. Notes in both languages work side by side.
 
 ## Destinations
 
-Enter the folder of each tool in the settings.
+Enter the folder of each tool in the settings. When the tool's usual folder already exists on this computer, a button fills it in. The `.agents/skills` folder is shared by several tools, including Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode and Goose.
 
 | Destination | File written | Own properties |
 |---|---|---|
@@ -97,14 +132,18 @@ Enter the folder of each tool in the settings.
 | GitHub Copilot | `<name>.agent.md` | `copilot_tools`, `copilot_model`, `copilot_target`, `copilot_disable_model_invocation`, `copilot_user_invocable` |
 | Gemini CLI | `<name>.md` | `gemini_tools`, `gemini_model`, `gemini_temperature`, `gemini_max_turns`, `gemini_timeout_mins` |
 | Cursor | `<name>.md` | `cursor_model`, `cursor_readonly`, `cursor_background` |
-| Skills (Claude Code and `.agents`) | `<name>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; Claude Code only: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
+| OpenCode | `<name>.md` | `opencode_mode`, `opencode_model`, `opencode_steps`, `opencode_hidden`, `opencode_color` |
+| Goose | `<name>.md` | `goose_model` |
+| Skills (Claude Code, `.agents` and Cline) | `<name>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; Claude Code only: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
 
-- The property `descricao` is the description in every destination, and `destinos` holds the chosen destinations. An empty property is left out of the file. Models and tools are never converted between platforms.
-- If a file changed outside the plugin, you see the difference before it is overwritten.
+- The property `description` (or `descricao`) is the description in every destination, and `destinations` (or `destinos`) holds the chosen destinations. An empty property is left out of the file. Models and tools are never converted between platforms.
+- **Before writing**, a list shows every new, changed or blocked file, with the differences. Only what you leave on is written. Files changed outside the plugin, and texts that seem to contain a key, start off.
+- **Sync all notes** does the same for every agent, skill and instructions note.
+- **Undo sync** brings back earlier content. The last 10 changes of each file are kept in Obsidian's local storage on this device, outside the vault.
 - Two notes with the same name cannot write to the same file: the second is blocked.
-- After you rename a note, the plugin asks before deleting the old file, and only if that file was not changed.
+- After you rename a note, the list offers to delete the old file, but only if that file was not changed.
 - Instructions take up a marked section of the file. The rest of the file is not touched.
-- When importing, items that run commands or skip permissions start unchecked.
+- When importing, items that run commands, skip permissions, come with programs or have invisible characters start unchecked. This is a help, not a guarantee: read what comes from others.
 
 ## Development
 

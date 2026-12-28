@@ -8,6 +8,10 @@
  * `data.json`.
  */
 
+import type { LanguageChoice } from '../i18n';
+import type { ProviderId, ProviderProfile } from '../providers/profiles';
+import { LEGACY_ROOT_FOLDER } from '../storage/paths';
+import type { NoteLanguage } from '../storage/paths';
 import type { TargetId } from '../targets/types';
 
 /** Large enough to leave room for the model's reasoning as well as the answer. */
@@ -20,17 +24,13 @@ export interface StoredKey {
 	ciphertext: string;
 }
 
-/** `custom` is any server that speaks OpenAI's Chat Completions: Ollama, LM Studio, OpenRouter… */
-export type ProviderId = 'openai' | 'anthropic' | 'google' | 'custom';
-
-export const PROVIDER_IDS: ProviderId[] = ['openai', 'anthropic', 'google', 'custom'];
-
-export const PROVIDER_LABELS: Record<ProviderId, string> = {
-	openai: 'OpenAI',
-	anthropic: 'Anthropic',
-	google: 'Google',
-	custom: 'OpenAI-compatible',
-};
+/** One provider on this device; see `providerKeys.ts`. */
+export interface ProviderBinding {
+	/** Name of a secret in Obsidian's keychain. Empty: no key. Absent: the default name. */
+	secret?: string;
+	/** Origin of the address approved for it, such as `https://openrouter.ai`. */
+	server?: string;
+}
 
 /**
  * Phase 8 (D-10/D-11) — the last-sync mark for one agent note's Claude Code
@@ -60,8 +60,8 @@ export type ChangelogTarget = 'note' | 'external';
 
 export const CHANGELOG_TARGETS: ChangelogTarget[] = ['note', 'external'];
 
-/** Vault-relative default for `changelogFolder` — sibling of the Studio folder. */
-export const DEFAULT_CHANGELOG_FOLDER = 'Agentes de IA/Versionamento';
+export const SENSITIVE_DATA_MODES = ['ask', 'codes', 'off'] as const;
+export type SensitiveDataMode = (typeof SENSITIVE_DATA_MODES)[number];
 
 export interface PluginSettings {
 	providerKeys: Partial<Record<ProviderId, StoredKey | string>>;
@@ -87,29 +87,50 @@ export interface PluginSettings {
 	targetMarks?: Partial<Record<TargetId, Record<string, ClaudeCodeSyncMark>>>;
 	/** Files each instructions note writes its block into: note path → file path → hash of the block last written. */
 	instructionFiles?: Record<string, Record<string, string>>;
-	/** Base address of the `custom` provider, such as `http://localhost:11434/v1`. Kept on this device: a synced address could redirect this device's key. */
-	customBaseUrl?: string;
+	/** Display language of the plugin. */
+	language?: LanguageChoice;
+	/** Folder that holds everything the plugin creates in the vault, and the language those files are written in. See `storage/paths.ts`. */
+	rootFolder: string;
+	noteLanguage: NoteLanguage;
+	/** Servers the user added. The built-in providers are not in it. */
+	providers?: ProviderProfile[];
+	providerBindings?: Record<ProviderId, ProviderBinding>;
 	requestTimeoutMinutes?: number;
 	maxOutputTokens?: number;
+	/** What to do with personal and secret data found in a text about to be sent. Absent: ask. */
+	sensitiveData?: SensitiveDataMode;
+	/** One per line. Notes in these folders, or with these tags, are only sent to this same computer. */
+	privateFolders?: string;
+	privateTags?: string;
+	/** In US$, for this device. */
+	dailyLimitUsd?: number;
+	monthlyLimitUsd?: number;
+	/** Run notes keep the numbers and leave out every text. */
+	metricsOnly?: boolean;
 	/** Prices typed by the user, one per line: see `runs/pricing.ts`. */
 	modelPrices?: string;
 	/** Also keeps a `type: run` note for each "Run prompt". Tests always keep theirs. */
 	recordRuns?: boolean;
+	/** False until the setup guide was finished or closed in this vault. An install older than 2.2 never sees it by itself. */
+	setupDone?: boolean;
 	/** Set once the runs Base was offered, so deleting it is final. */
 	runsBaseShipped?: boolean;
 	/** Set once the example Base was offered, so deleting it is final. */
 	exampleBaseShipped?: boolean;
 	/** See `ChangelogTarget`. Defaults to `'note'` so an existing install keeps its behavior until the user opts in. */
 	changelogTarget: ChangelogTarget;
-	/** Vault-relative folder for `'external'` changelogs. Unlike `claudeCodeSyncFolder`, an empty value is never stored — it falls back to `DEFAULT_CHANGELOG_FOLDER`, since this folder lives inside the vault and the plugin may create it. */
+	/** Vault-relative folder for `'external'` changelogs. Unlike `claudeCodeSyncFolder`, an empty value is never stored — it falls back to `changelogsFolder()`, since this folder lives inside the vault and the plugin may create it. */
 	changelogFolder: string;
 }
 
+/** The settings of an install older than 2.2. A new one starts from `newInstallFormat()` in `main.ts`. */
 export const DEFAULT_SETTINGS: PluginSettings = {
 	providerKeys: {},
 	categoryMigrationComplete: false,
 	claudeCodeSyncFolder: '',
 	claudeCodeSyncMarks: {},
 	changelogTarget: 'note',
-	changelogFolder: DEFAULT_CHANGELOG_FOLDER,
+	rootFolder: LEGACY_ROOT_FOLDER,
+	noteLanguage: 'pt',
+	changelogFolder: `${LEGACY_ROOT_FOLDER}/Versionamento`,
 };

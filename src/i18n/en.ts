@@ -1,13 +1,13 @@
 /** Source-of-truth dictionary: every key lives here, and `ptBR.ts` must cover exactly the same keys. */
 export const en = {
 	// Commands and ribbon
-	'cmd.createPrompt': 'Create Prompt Note',
-	'cmd.createAgent': 'Create Agent Note',
-	'cmd.adopt': 'Adopt Agent Note Structure',
-	'cmd.run': 'Run Prompt',
-	'cmd.search': 'Search Prompts',
-	'cmd.copy': 'Copy Prompt',
-	'cmd.changeModel': 'Change Model',
+	'cmd.createPrompt': 'Create prompt note',
+	'cmd.createAgent': 'Create agent note',
+	'cmd.adopt': 'Adopt agent note structure',
+	'cmd.run': 'Run prompt',
+	'cmd.search': 'Search prompts',
+	'cmd.copy': 'Copy prompt',
+	'cmd.changeModel': 'Change model',
 
 	// Shared controls
 	'ui.title': 'Title',
@@ -34,15 +34,15 @@ export const en = {
 
 	// Adopt
 	'adopt.failed': 'Prompt and Agent Studio: adopt failed ({error}).',
-	'adopt.notAgent': 'Adopt Agent Note Structure only works on a note with type: agent.',
+	'adopt.notAgent': 'Adopt agent note structure only works on a note with type: agent.',
 	'adopt.nothing': 'This agent note already has every optional section applicable to its platform — nothing to adopt.',
 	'adopt.writeFailed': 'Failed to adopt agent note: {error}',
-	'adopt.appended': 'Adopt Agent Note Structure: appended {sections} at the end — everything else was left untouched.',
+	'adopt.appended': 'Adopt agent note structure: appended {sections} at the end — everything else was left untouched.',
 	'adopt.and': ' and ',
 	'adopt.partial':
 		'This agent note has loose/partial structure markers that could not be parsed — please remove or fix them by hand before adopting.',
 	'adopt.full':
-		'Adopt Agent Note Structure: four sections inserted (System Prompt, Exemplos, Changelog, Playground) — existing content was preserved inside System Prompt.',
+		'Adopt agent note structure: four sections inserted ({sections}) — existing content was preserved inside System Prompt.',
 
 	// Provider + model picker
 	'model.heading': 'Choose provider & model',
@@ -101,7 +101,7 @@ export const en = {
 	'search.runAria': 'Run prompt',
 	'search.copyAria': 'Copy prompt to clipboard',
 	'search.noMatch': 'No prompts match this search.',
-	'search.none': 'No prompts yet — create one with the "Create Prompt Note" command.',
+	'search.none': 'No prompts yet — create one with the "Create prompt note" command.',
 	'search.clear': 'Clear filters',
 
 	// Playground
@@ -116,7 +116,7 @@ export const en = {
 		'this test input has a line starting with the code-block delimiter (```), which would break the playground block — use a tilde fence (~~~) instead, or remove that line.',
 	'play.noSystemPrompt':
 		"this agent has no System Prompt yet — add one above before running a test. If you already typed something and still see this, check you didn't paste it below an invisible marker; try Source Mode to see the full structure.",
-	'play.noSection': 'this agent note has no Playground section yet — run "Adopt Agent Note Structure" first.',
+	'play.noSection': 'this agent note has no Playground section yet — run "Adopt agent note structure" first.',
 	'play.fenceMalformed': "this agent note's playground fence is malformed ({problem}) — fix it by hand before running a test.",
 	'play.saveFailed': 'could not save your test input ({error}).',
 	'play.modelFailed': 'could not resolve a provider/model ({error}).',
@@ -127,7 +127,7 @@ export const en = {
 
 	// Agent structure and changelog
 	'agent.anchorsBroken':
-		'This agent note\'s section structure is broken (marker {marker}, {problem}) — fix it, or run "Adopt Agent Note Structure" first.',
+		'This agent note\'s section structure is broken (marker {marker}, {problem}) — fix it, or run "Adopt agent note structure" first.',
 	'changelog.noFolder':
 		'Prompt and Agent Studio: changelog not recorded — "Changelog folder" is empty in the plugin settings.',
 	'changelog.notIndexed':
@@ -166,32 +166,17 @@ export const en = {
 		"This note's filename would resolve outside the configured folder ({folder}) — rename the note before syncing.",
 	'sync.readFailed': 'Could not read {path} ({error}).',
 	'sync.writeFailed': 'Could not write {path} ({error}).',
-	'sync.cancelled': 'Sync cancelled — {path} was left untouched.',
 	'sync.done': 'Synchronized: {path}',
-	'sync.oldRemoved': 'Removed the previous file: {path}',
-	'sync.overwriteHeading': 'File changed since the last sync',
-	'sync.overwrite': 'Overwrite',
-	'sync.removeHeading': 'Remove the previous file?',
-	'sync.remove': 'Remove file',
-	'sync.keep': 'Keep file',
 
 	// Settings
-	'set.keysHeading': 'API keys are stored on this device.',
-	'set.keysBody':
-		"Keys are kept in Obsidian's secret storage, outside your vault's files, so they are not synced with the vault. Enter them once on each device.",
 	'set.legacyKey':
 		'An older {provider} key is still saved in this vault by another device. It moves out the next time the plugin opens on that device, or you can delete it with the trash button.',
-	'set.apiKey': '{provider} API key',
-	'set.notConfigured': 'Not configured',
-	'set.showKey': 'Show key',
 	'set.removeKey': 'Remove key',
-	'set.keyRemoved': '{provider} key removed.',
 	'set.keyUnreadable':
 		'Prompt and Agent Studio: could not read the saved {provider} key. It may have been saved on a different device. Please re-enter it.',
-	'set.keyMasked':
-		'{provider} key not saved — that looked like the masked placeholder, not a real key. Clear the field and paste the full key.',
-	'set.keySaveFailed': 'Prompt and Agent Studio: could not save the {provider} key ({error}).',
 	'set.folderFound': 'Folder found: {folder}',
+	'set.folderInVault':
+		'This folder is inside the vault, so each file written there also shows up as a note with the same name. Prefer the folder your tool reads.',
 	'set.folderMissing': 'Folder does not exist: {folder}',
 	'set.folderNotDir': 'Path exists but is not a folder: {folder}',
 	'set.maxTokens': 'Maximum answer size',
@@ -204,9 +189,9 @@ export const en = {
 	'cmd.sync':
 		'Sync note with its destinations',
 	'cmd.createSkill':
-		'Create Skill Note',
+		'Create skill note',
 	'cmd.createInstructions':
-		'Create Instructions Note',
+		'Create instructions note',
 	'cmd.destinations':
 		'Choose destinations',
 	'cmd.import':
@@ -242,7 +227,7 @@ export const en = {
 	'sync.noSkillBody':
 		'This note is empty — write the instructions before syncing.',
 	'sync.noDescription':
-		'{target} requires a description. Fill in the "descricao" Property: without it, the tool does not know when to use this item.',
+		'{target} requires a description. Fill in the "{property}" Property: without it, the tool does not know when to use this item.',
 	'sync.tooLong':
 		'{target} accepts at most {max} characters of instructions, and this note has more.',
 	'sync.checkFailed':
@@ -251,20 +236,10 @@ export const en = {
 		'The {target} folder does not exist: {folder}. Create it yourself or fix the path in Settings.',
 	'sync.notDirectory':
 		'The {target} path is not a folder: {folder}.',
-	'sync.doneNoDescription':
-		'Synchronized: {path} — heads up: the "descricao" Property is empty, so the tool cannot tell when to use this agent.',
 	'sync.oldKept':
 		'The previous file is still there: {path}. The tool will load both until you delete it.',
-	'sync.overwriteBody':
-		'{path} was created or modified outside Prompt and Agent Studio since the last sync. These are the lines that would change:',
-	'sync.removeBody':
-		'This note was renamed. The file from its previous name is still at {path}, unchanged since the plugin wrote it. If you keep it, the tool will load both.',
-	'sync.secretHeading':
-		'Is there a key in this text?',
 	'sync.secretBody':
 		'The text contains something that looks like an access key ({sample}). It would be written to {path}, outside the vault, where it may end up in a repository.',
-	'sync.secret':
-		'Write anyway',
 	'instructions.heading':
 		'Files for these instructions',
 	'instructions.explain':
@@ -298,7 +273,7 @@ export const en = {
 	'import.nothing':
 		'No new agents or skills were found in the configured folders.',
 	'import.risks':
-		'Read before trusting: {risks}',
+		'Read the file before trusting it. It:',
 	'import.unmanaged':
 		'Kept only in the file: {keys}',
 	'import.skipped':
@@ -340,7 +315,7 @@ export const en = {
 	'quality.warning':
 		'Warning',
 	'quality.noDescription':
-		'The "descricao" Property is empty, so tools cannot tell when to use this item.',
+		'The "{property}" Property is empty, so tools cannot tell when to use this item.',
 	'quality.shortDescription':
 		'The description is very short. Say what it does and when to use it.',
 	'quality.longDescription':
@@ -372,7 +347,7 @@ export const en = {
 	'panel.refresh':
 		'Refresh',
 	'panel.empty':
-		'No notes yet. Create one from the command palette.',
+		'No notes yet. Create one, or let the setup guide make some examples.',
 	'panel.noMatch':
 		'No note with this name.',
 	'panel.prompt':
@@ -416,12 +391,10 @@ export const en = {
 		'Run test',
 	'guard.openVersioned':
 		'Open a prompt, agent, skill or instructions note first.',
-	'guard.openEval':
-		'Open a test note first. To make one, use "Create test for this note".',
 	'model.empty':
 		'Type or choose a model ID first.',
 	'run.noUrl':
-		'Prompt and Agent Studio: the address of the OpenAI-compatible server is missing. Add it in Settings > Prompt and Agent Studio.',
+		'Prompt and Agent Studio: the address of this provider is missing. Add it in Settings > Prompt and Agent Studio.',
 	'vars.lastValue':
 		'Value used last time',
 	'vars.fromNote':
@@ -547,7 +520,7 @@ export const en = {
 	'eval.background':
 		'You can close this window. The run continues, and its results are saved in the vault.',
 	'eval.finished':
-		'Test of {title} finished. The results are in "Agentes de IA/Runs".',
+		'Test of {title} finished. The results are in "{folder}".',
 	'eval.failed':
 		'Prompt and Agent Studio: the test failed: {error}',
 	'eval.results':
@@ -582,16 +555,10 @@ export const en = {
 		'Prompt and Agent Studio: a test result could not be saved in the vault ({error}).',
 	'eval.recordFailed':
 		'Prompt and Agent Studio: the answer is in the note, but the run could not be recorded ({error}).',
-	'set.customUrl':
-		'Address of the OpenAI-compatible server',
-	'set.customUrlDesc':
-		'For local models or services such as OpenRouter. Examples: http://localhost:11434/v1 (Ollama) and https://openrouter.ai/api/v1. The key above is optional and is sent to this address. Applies to this device only.',
-	'set.customUrlInvalid':
-		'Use a complete address that starts with http:// or https://, without a user or password in it.',
 	'set.recordRuns':
 		'Record every run',
 	'set.recordRunsDesc':
-		'Saves a note in "Agentes de IA/Runs" for each "Run prompt", with version, model, tokens, time and cost. Tests are always recorded.',
+		'Saves a note in "{folder}" for each "Run prompt", with version, model, tokens, time and cost. Tests are always recorded.',
 	'set.prices':
 		'Model prices',
 	'set.pricesDesc':
@@ -608,8 +575,6 @@ export const en = {
 		'Prompt and Agent Studio: {target} already holds the history of {note}, so this change was not recorded. Rename one of the two notes.',
 	'run.needsHttps':
 		'Prompt and Agent Studio: to use a key, the server address must start with https://, unless it is on this computer. Change the address or remove the key in Settings > Prompt and Agent Studio.',
-	'set.customKeyRemoved':
-		'Prompt and Agent Studio: the server changed, so its key was removed. If the new server needs a key, enter it now.',
 	'eval.judgeReceives':
 		'It receives the prompt and the answer of each case.',
 	'eval.regexTooSlow':
@@ -618,6 +583,410 @@ export const en = {
 		'not checked: the test was stopped',
 	'version.changedMeanwhile':
 		'the note changed while the current version was being saved, so nothing was restored. Try again',
+	'model.filter':
+		'Filter models',
+	'run.noProfile':
+		'Prompt and Agent Studio: this provider is no longer in the settings. Choose another model with "Change Model".',
+	'run.needsApproval':
+		'Prompt and Agent Studio: the address of this provider was not approved on this device. Check it in Settings > Prompt and Agent Studio.',
+	'set.language':
+		'Language',
+	'set.languageDesc':
+		'Language of the menus and messages. Your notes do not change.',
+	'set.languageAuto':
+		'Same as Obsidian',
+	'set.root':
+		'Folder',
+	'set.rootDesc':
+		'Where the plugin creates your prompts, agents, tests and results. Changing it offers to move what already exists.',
+	'folder.invalid':
+		'This folder name cannot be used. Avoid the characters \\ : * ? " < > | # ^ [ ] and names that start with a dot.',
+	'folder.inside':
+		'The new folder is inside the current one, so the notes cannot be moved there.',
+	'folder.taken':
+		'The notes cannot be moved because "{folder}" already exists.',
+	'folder.heading':
+		'Change the folder?',
+	'folder.body':
+		'From now on, new notes go to "{to}". You can also move everything that is in "{from}", including files of your own. Links are updated as Obsidian is set to do.',
+	'folder.keep':
+		'Only use it for new notes',
+	'folder.move':
+		'Move everything',
+	'folder.moved':
+		'Prompt and Agent Studio: everything is now in "{folder}".',
+	'folder.busy':
+		'Nothing was changed. The system did not let the folder be renamed, usually because another program is using it. Close the file manager windows and editors that are open in it, restart Obsidian and try again.',
+	'folder.failed':
+		'Prompt and Agent Studio: could not change the folder ({error}).',
+	'set.providers':
+		'AI providers',
+	'set.providersDesc':
+		"Choose a key from Obsidian's keychain for each provider you use, or create one there. The keychain stays on this device and is not synced with the vault.",
+	'provider.add':
+		'Add provider',
+	'provider.edit':
+		'Edit provider',
+	'provider.remove':
+		'Remove provider',
+	'provider.removeBody':
+		'Notes that use {provider} will ask for another model the next time they run. The key stays in the keychain.',
+	'provider.service':
+		'Service',
+	'provider.serviceDesc':
+		'Fills in the name and the address.',
+	'provider.other':
+		'Another server',
+	'provider.name':
+		'Name',
+	'provider.address':
+		'Address',
+	'provider.addressDesc':
+		'Any server compatible with the OpenAI Chat Completions format. Your prompts, and the key you choose, are sent to it.',
+	'provider.nameMissing':
+		'Give the provider a name.',
+	'provider.addressInvalid':
+		'Use a complete address that starts with http:// or https://, without a user or password in it.',
+	'provider.notApproved':
+		'{address} was added or changed on another device. Nothing is sent to it until you approve it here.',
+	'provider.approve':
+		'Approve address',
+	'provider.test':
+		'Test connection',
+	'provider.testing':
+		'Testing…',
+	'provider.connected':
+		'Connected. Models available: {count}.',
+	'provider.failed':
+		'Could not connect ({error}).',
+	'provider.chooseKey':
+		'Choose a key first.',
+	'provider.keyReset':
+		'Prompt and Agent Studio: the server changed, so its key was cleared. If the new server needs a key, choose it now.',
+	'set.costsHeading':
+		'Privacy and spending',
+	'set.testsHeading':
+		'Tests and history',
+	'set.advanced':
+		'Advanced',
+	'set.noteLanguage':
+		'Names used in new notes',
+	'set.noteLanguageDesc':
+		'Language of the Properties, headings and folders the plugin creates. Notes in both languages work side by side, and existing ones are not renamed.',
+	'privacy.sendAnyway':
+		'Send anyway',
+	'privacy.useCodes':
+		'Replace with codes and send',
+	'privacy.foundHeading':
+		'Sensitive data found',
+	'privacy.foundBody':
+		'This text goes to {providers} and seems to contain the data below. With codes, the model receives something like [EMAIL_1], and the real values come back in the answer.',
+	'privacy.kind.SECRET':
+		'Access key',
+	'privacy.kind.PASSWORD':
+		'Password',
+	'privacy.kind.EMAIL':
+		'Email',
+	'privacy.kind.CPF':
+		'CPF',
+	'privacy.kind.CNPJ':
+		'CNPJ',
+	'privacy.blocked':
+		'Not sent: the text comes from a private note, and {provider} is not on this computer. Choose a local model, or change what is private in the settings.',
+	'limit.daily':
+		'The daily limit of {limit} was reached. Nothing else is sent today, unless you change it in the settings.',
+	'limit.monthly':
+		'The monthly limit of {limit} was reached. Nothing else is sent this month, unless you change it in the settings.',
+	'limit.noPriceHeading':
+		'Price not known',
+	'limit.noPriceBody':
+		'There is no price for {models}, so your spending limit cannot be guaranteed. You can update the prices in the settings.',
+	'eval.estimate':
+		'Estimated cost: {cost}, assuming answers of about {tokens} tokens.',
+	'eval.estimateUnknown':
+		'Estimated cost: unknown, because a price is missing. You can update the prices in the settings.',
+	'eval.overLimit':
+		'This may not finish. {limit} The test stops when a limit is reached and keeps the answers it already has.',
+	'set.sensitive':
+		'Sensitive data',
+	'set.sensitiveDesc':
+		'Looks for access keys, passwords, emails, CPF and CNPJ before sending. It helps, but does not find everything.',
+	'set.sensitive.ask':
+		'Ask every time',
+	'set.sensitive.codes':
+		'Always replace with codes',
+	'set.sensitive.off':
+		'Do not check',
+	'set.privateFolders':
+		'Private folders',
+	'set.privateFoldersDesc':
+		'One per line. Notes in them are only sent to models on this same computer. Any note with the property "private: true" is also private.',
+	'set.privateTags':
+		'Private tags',
+	'set.privateTagsDesc':
+		'Separated by commas. Notes with one of these tags are also private.',
+	'set.dailyLimit':
+		'Daily limit (US$)',
+	'set.monthlyLimit':
+		'Monthly limit (US$)',
+	'set.dailyLimitDesc':
+		'Empty: no limit. Spent today: {spent}.',
+	'set.monthlyLimitDesc':
+		'Empty: no limit. Spent this month: {spent}. Estimate for this vault on this device; the last call may go slightly over the limit.',
+	'set.limitInvalid':
+		'Use a number greater than zero, such as 2.50.',
+	'set.priceList':
+		'Public price list',
+	'set.priceListNone':
+		'Not downloaded yet. It comes from the LiteLLM project on GitHub, only when you click. Prices typed below take priority.',
+	'set.priceListDate':
+		'{count} prices, updated on {date}. From the LiteLLM project on GitHub. Prices typed below take priority.',
+	'set.priceUpdate':
+		'Update prices',
+	'set.priceUpdated':
+		'Prices updated: {count} models.',
+	'set.priceFailed':
+		'Prompt and Agent Studio: could not update the prices ({error}).',
+	'set.metricsOnly':
+		'Record only numbers',
+	'set.metricsOnlyDesc':
+		'Run and test notes keep the model, tokens, time, cost and results, without the prompts, answers, variables or criteria.',
+
+	// Sync preview, undo, inspection (2.1.5)
+	'cmd.syncAll':
+		'Sync all notes',
+	'cmd.undoSync':
+		'Undo sync',
+	'sync.doneMany':
+		'{count} files updated. To go back, use "Undo sync".',
+	'sync.upToDate':
+		'nothing to do, everything is already up to date.',
+	'sync.nothing':
+		'no note has a destination yet. Choose one with the command "Choose destinations".',
+	'sync.emptyDescription':
+		'The Property "{property}" is empty, so the tool does not know when to use this item.',
+	'preview.heading':
+		'Review before syncing',
+	'preview.explain':
+		'Only what is on will be written. The previous content is kept, so you can go back with "Undo sync".',
+	'preview.again':
+		'These changed while the list was open, so they were not written. Review them again.',
+	'preview.disk-changed':
+		'Changed outside the plugin',
+	'preview.disk-changedDesc':
+		'Writing replaces what is in the file now.',
+	'preview.remove':
+		'Old files of renamed notes',
+	'preview.removeDesc':
+		'Turned on, the old file is deleted after the new one is written. If it stays, the tool loads both.',
+	'preview.missing':
+		'New files',
+	'preview.missingDesc':
+		'They do not exist yet and will be created.',
+	'preview.vault-changed':
+		'Updates',
+	'preview.vault-changedDesc':
+		'Only the note changed since the last sync.',
+	'preview.blocked':
+		'Not possible yet',
+	'preview.blockedDesc':
+		'Fix the reason shown and sync again.',
+	'preview.showChange':
+		'Show changes',
+	'preview.apply':
+		'Write ({count})',
+	'undo.explain':
+		'Files changed by the plugin, newest first. The last {count} changes of each file are kept on this device only.',
+	'undo.empty':
+		'No file was changed on this device yet.',
+	'undo.unavailable':
+		'Could not read the saved copies ({error}).',
+	'undo.created':
+		'created',
+	'undo.changed':
+		'updated',
+	'undo.removed':
+		'deleted',
+	'undo.button':
+		'Undo',
+	'undo.clear':
+		'Delete copies',
+	'undo.clearDesc':
+		'Deletes the copies kept on this device. The files stay as they are.',
+	'undo.nothing':
+		'{path} is already as it was before.',
+	'undo.edited':
+		'{path} was created by the plugin but changed since, so it was not deleted. Delete it yourself if you no longer need it.',
+	'undo.moved':
+		'{path} changed while the question was open, so nothing was done. Try again.',
+	'undo.done':
+		'Undone: {path}',
+	'undo.restoreHeading':
+		'Bring back the previous content?',
+	'undo.restoreBody':
+		'{path} will have the content from before this sync. The note does not change.',
+	'undo.restore':
+		'Bring back',
+	'undo.deleteHeading':
+		'Delete the file that was created?',
+	'undo.deleteBody':
+		'{path} did not exist before this sync. The note does not change.',
+	'undo.delete':
+		'Delete file',
+	'undo.changedSince':
+		'The file changed after this sync. Those later changes would be replaced too.',
+	'import.notGuaranteed':
+		'The warnings help you decide, but they do not guarantee that a file is safe. Read what comes from others.',
+	'import.show':
+		'Read the file',
+	'import.hosts':
+		'Points to: {hosts}',
+	'import.riskPrograms':
+		'has programs in its folder ({files})',
+	'import.riskUnread':
+		'has files that could not be checked ({files})',
+	'import.riskTooMany':
+		'has too many files to check them all',
+	'import.riskInvisible':
+		'has invisible characters, which can hide instructions ({characters})',
+	'import.andMore':
+		'and {count} more',
+	'set.useFolder':
+		'Use the folder found',
+
+	// Comparison, test state, help from AI, selection, linked notes (2.1.6)
+	'cmd.runOnSelection':
+		'Run prompt on selection',
+	'cmd.suggestCases':
+		'Suggest test cases with AI',
+	'cmd.compareRuns':
+		'Compare test results',
+	'cmd.improve':
+		'Improve with AI',
+	'ui.back':
+		'Back',
+	'vars.linked':
+		'Text of the linked note. Changes here apply only to this run.',
+	'vars.linkMissing':
+		'the linked note {name} was not found',
+	'vars.linkWhole':
+		'{name} points to a part of a note. Link the whole note instead',
+	'selection.pick':
+		'Choose a prompt to run on the selected text',
+	'selection.none':
+		'Select some text in a note first.',
+	'selection.replace':
+		'Replace selection',
+	'selection.confirm':
+		'Replace',
+	'selection.below':
+		'Insert below',
+	'selection.copied':
+		'Answer copied.',
+	'selection.changed':
+		'Prompt and Agent Studio: the selected text changed or the note is no longer open, so nothing was written. You can still copy the answer.',
+	'compare.heading':
+		'Answers side by side',
+	'compare.criterion':
+		'Criterion {number}',
+	'compare.passed':
+		'{passed} of {total}',
+	'compare.answer':
+		'Answer {number}',
+	'compare.choose':
+		'Choose results to compare ({count})',
+	'compare.none':
+		'there are no test results for this note yet',
+	'test.passed':
+		'Test: passed',
+	'test.failed':
+		'Test: failed',
+	'test.untested':
+		'Test: not run on this text',
+	'test.explain':
+		'Result of the tests with the text as it is now',
+	'test.failedSync':
+		'This text failed its last test.',
+	'test.untestedSync':
+		'This text has not been fully tested since it last changed.',
+	'assistant.waiting':
+		'Prompt and Agent Studio: waiting for {model}...',
+	'cases.heading':
+		'Suggested cases',
+	'cases.explain':
+		'Read them and change what you need. Nothing runs when you save.',
+	'improve.goal':
+		'What to improve (optional)',
+	'improve.goalHint':
+		'For example: shorter answers. The text of this note is sent to its model. You see the changes before anything is replaced.',
+	'improve.heading':
+		'Changes suggested for {title}',
+	'improve.explain':
+		'If you accept, the current text is saved as a version first.',
+	'improve.apply':
+		'Accept',
+	'improve.lost':
+		'Variables or links that disappeared: {names}',
+	'improve.added':
+		'New variables or links: {names}',
+	'improve.incomplete':
+		'the model did not return a complete text, so there is nothing to compare. Try again or use another model',
+	'improve.same':
+		'The model suggested no changes.',
+	'improve.reason':
+		'Before improving with AI',
+	'improve.done':
+		'Text replaced. The previous one is in v{number}.',
+	'improve.changed':
+		'the note changed after the text was sent, so nothing was replaced. Try again',
+	'improve.marks':
+		"the suggested text has one of the plugin's own marks, so it was not used",
+
+	// Setup guide and panel (2.2.0)
+	'cmd.setup': 'Open setup guide',
+	'guard.openTestable': 'Open a prompt, agent, skill, instructions or test note first.',
+	'set.setup': 'Setup guide',
+	'set.setupDesc': 'Language, folder, AI provider, tools and examples, step by step.',
+	'set.setupOpen': 'Open',
+	'setup.step': 'Step {number} of {total}',
+	'setup.next': 'Next',
+	'setup.finish': 'Finish',
+	'setup.leave': 'Set up later',
+	'setup.closed': 'Prompt and Agent Studio: you can open the setup guide again from the settings or the command palette.',
+	'setup.language': 'Welcome to Prompt and Agent Studio',
+	'setup.languageText': 'Write your prompts, agents and skills as notes, test them on different AI models and use them in your tools. First, choose the language.',
+	'setup.folder': 'Where should your notes go?',
+	'setup.folderText': 'Everything the plugin creates in the vault stays in this folder. You can change it later.',
+	'setup.provider': 'Connect an AI model',
+	'setup.providerText': 'Needed only to run prompts and tests. The provider may charge for each use.',
+	'setup.later': 'Not now',
+	'setup.address': 'Your prompts are sent to {address}.',
+	'setup.local': '{provider} runs on this computer and needs no key. Open it before testing.',
+	'setup.key': 'API key',
+	'setup.keyDesc': 'Create it on the {provider} website. It stays in the keychain of Obsidian, on this device.',
+	'setup.tools': 'Tools on this computer',
+	'setup.toolsText': 'The plugin can write your agents and skills to these folders. Nothing is written until you sync and confirm.',
+	'setup.noTools': 'No known tool folder was found. You can add folders later, in the settings.',
+	'setup.examples': 'Start with examples',
+	'setup.examplesText': 'Ready-made notes to try, change or delete.',
+	'setup.examplesToggle': 'Create the examples',
+	'setup.examplesDesc': 'Each one comes with a test. Notes that already exist are not changed.',
+	'test.none': 'This note has no test',
+	'test.noneBody': 'A test runs "{note}" on example cases and checks each answer.',
+	'test.write': 'Write it myself',
+	'test.which': 'Which test?',
+	'test.whichBody': '"{note}" has more than one.',
+	'panel.create': 'Create',
+	'panel.run': 'Run',
+	'panel.runHint': 'Run the open prompt, or look for one',
+	'panel.test': 'Test',
+	'panel.testHint': 'Test the open note',
+	'panel.sync': 'Sync',
+	'panel.all': 'All',
+	'panel.attention': 'To review',
+	'panel.recent': 'Recent',
+	'panel.more': 'Show {count} more',
+	'panel.first': 'Create your first prompt',
 };
 
 export type MessageKey = keyof typeof en;

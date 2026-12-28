@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Platform, Plugin, Setting, TFile } from 'obsidian';
+import type { Command } from 'obsidian';
 import { slugify } from './storage/slugify';
 import {
 	AgentPlatform,
@@ -8,20 +9,38 @@ import {
 } from './storage/frontmatterSchema';
 import { VaultStorage } from './storage/vaultStorage';
 import { generateExampleBase } from './bases/exampleBase';
-import { errorText, t } from './i18n';
-import type { MessageKey } from './i18n';
+import { LANGUAGE_CHOICES, currentLanguage, errorText, setLanguage, t } from './i18n';
+import type { LanguageChoice, MessageKey } from './i18n';
 import { ModelCatalog } from './providers/models';
+import { LEGACY_CUSTOM_ID, LEGACY_CUSTOM_NAME, findProfile, listProfiles, providerName, readProfiles } from './providers/profiles';
 import { timeoutMinutes } from './runs/executeRun';
 import { readModelChoice, writeModelChoice } from './runs/modelChoice';
 import type { ProviderModelChoice } from './runs/modelChoice';
 import { clearInterruptedRuns } from './runs/responseSection';
-import { loadDeviceState, saveDeviceState, withoutDeviceState } from './settings/deviceState';
-import { getProviderAccess, migrateLegacyKeys, peekProviderKey } from './settings/providerKeys';
+import { legacyCustomAddress, loadDeviceState, saveDeviceState, withoutDeviceState } from './settings/deviceState';
+import { approveServer, getProviderAccess, migrateLegacyKeys, peekProviderKey } from './settings/providerKeys';
 import type { PluginSettings } from './settings/settingsSchema';
-import { CHANGELOG_TARGETS, DEFAULT_SETTINGS, PROVIDER_LABELS } from './settings/settingsSchema';
+import { CHANGELOG_TARGETS, DEFAULT_SETTINGS, SENSITIVE_DATA_MODES } from './settings/settingsSchema';
+import {
+	DEFAULT_ROOT_FOLDER,
+	LEGACY_ROOT_FOLDER,
+	changelogsFolder,
+	cleanRootFolder,
+	exportsFolder,
+	libraryBasePath,
+	rootFolder,
+	setNoteFormat,
+	studioFolder,
+} from './storage/paths';
+import type { NoteLanguage } from './storage/paths';
+import { writeProperty } from './storage/properties';
 import { readNote } from './storage/readNote';
 import StudioSettingTab from './settings/StudioSettingTab';
 import { runPrompt } from './commands/runPrompt';
+import { readSelection, runOnSelection } from './commands/runOnSelection';
+import type { TextSelection } from './commands/runOnSelection';
+import { TestIndex } from './evals/testState';
+import type { TestState } from './evals/testState';
 import { ProviderModelModal } from './commands/ProviderModelModal';
 import { PromptIndex } from './search/promptIndex';
 import { PromptSearchModal } from './commands/PromptSearchModal';
@@ -31,43 +50,40 @@ import { VariableFillModal } from './commands/VariableFillModal';
 import { AgentCreationModal } from './commands/AgentCreationModal';
 import { createAgentNote } from './commands/createAgentNote';
 import { adoptAgentNote } from './commands/adoptAgentNote';
-import { SyncConfirmModal } from './sync/SyncConfirmModal';
-import type { SyncConfirmDetails, SyncConfirmKind } from './sync/SyncConfirmModal';
+import { FileHistory, openCopyStore } from './sync/fileHistory';
+import { HistoryModal } from './sync/HistoryModal';
+import { SyncPreviewModal } from './sync/SyncPreviewModal';
 import { DestinationsModal, InstructionFilesModal } from './commands/DestinationsModal';
 import { ImportModal } from './commands/ImportModal';
 import { Lab } from './lab/lab';
-import { contextValues } from './lab/noteContext';
+import { contextValues, readLinkedNotes } from './lab/noteContext';
 import { lastValues, moveLastValues, rememberValues } from './prompts/lastValues';
 import { CONTEXT_VARIABLES } from './prompts/variables';
+import { movePrivateFolder } from './privacy/privateNotes';
 import { updateNoteReferences } from './versions/snapshots';
+import { SetupModal } from './setup/SetupModal';
 import { ItemFormModal } from './commands/ItemFormModal';
 import { exportPromptAsFile, exportPromptAsSkill } from './commands/exportPrompt';
-import { loadLibrary } from './library/library';
+import { loadLibrary, noteTypeOf } from './library/library';
 import { checkNote } from './quality/checkNote';
 import { importItems, scanForImport } from './targets/importItems';
 import type { ImportCandidate } from './targets/importItems';
 import { strictName } from './targets/names';
 import { noteKind, readNoteSource } from './targets/noteSource';
-import { DESTINATIONS_PROPERTY, destinationsOf } from './targets/registry';
-import { instructionFilesOf, syncInstructions } from './targets/syncInstructions';
-import { noDestinationMessage, syncNoteToTarget } from './targets/syncTarget';
+import { destinationsOf } from './targets/registry';
+import { runSync } from './targets/applySync';
+import { instructionFilesOf } from './targets/planInstructions';
 import { moveNoteState } from './targets/targetState';
 import { ChangeModal, IssuesModal } from './views/InfoModals';
 import { STUDIO_VIEW_TYPE, StudioView } from './views/StudioView';
+import type { CreatableType } from './views/StudioView';
 import type { OpenFillModal } from './prompts/variables';
 import { createChangelogRecorder } from './changelog/changelogListener';
 import type { ChangelogRecorder } from './changelog/changelogListener';
 import { PLAYGROUND_FENCE_LANGUAGE } from './playground/playgroundFence';
 import { PlaygroundWidget } from './playground/PlaygroundWidget';
 
-/** Shared folder for both prompt and agent notes (D-04 placement, D-06 flat, D-10 discriminator). */
-const STUDIO_FOLDER = 'Agentes de IA/Studio';
-
-/** Parent folder + path for the shipped example `.base` file (D-11). */
-const BASES_FOLDER = 'Agentes de IA';
-/** Clean copies made by "Export prompt as file". Outside the Studio folder: they are not Studio notes. */
-const EXPORT_FOLDER = 'Agentes de IA/Exportados';
-const EXAMPLE_BASE_PATH = 'Agentes de IA/prompt-agent-studio.base';
+type CommandAction = Pick<Command, 'callback' | 'editorCallback'>;
 
 /** Minimal modal collecting a note title — the simplest input UI acceptable this phase. */
 class PromptTitleModal extends Modal {
@@ -119,17 +135,21 @@ class PromptTitleModal extends Modal {
  * doesn't exist — later in Phase 6.
  */
 export default class PromptAgentStudioPlugin extends Plugin {
-	private vaultStorage!: VaultStorage;
+	vaultStorage!: VaultStorage;
+	private fileHistory!: FileHistory;
 	private promptIndex!: PromptIndex;
 	private changelogRecorder!: ChangelogRecorder;
-	private modelCatalog!: ModelCatalog;
+	modelCatalog!: ModelCatalog;
 	private lab!: Lab;
 	/** The last note opened that is not a prompt: what `{{note}}` means while the prompt itself is open. */
 	private lastNote: TFile | null = null;
 	settings!: PluginSettings;
+	private commands: Array<{ id: string; name: MessageKey; action: CommandAction }> = [];
+	private ribbonIcon?: HTMLElement;
 
 	async onload() {
 		this.vaultStorage = new VaultStorage(this.app);
+		this.fileHistory = new FileHistory(openCopyStore(this.app));
 		this.changelogRecorder = createChangelogRecorder({
 			app: this.app,
 			vaultStorage: this.vaultStorage,
@@ -141,11 +161,12 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		this.modelCatalog = new ModelCatalog(
 			this.app,
 			(provider) => {
-				if (provider !== 'custom') return peekProviderKey(this.app, this.settings, provider);
+				const profile = findProfile(this.settings.providers, provider);
+				// Asking for a list is not the moment to complain about a missing key.
+				if (!profile || (!profile.baseUrl && !peekProviderKey(this.app, this.settings, provider))) return null;
 				const access = getProviderAccess(this.app, this.settings, provider);
-				return access.ok ? access.apiKey : null;
-			},
-			() => this.settings.customBaseUrl ?? ''
+				return access.ok ? access : null;
+			}
 		);
 		this.lab = new Lab({
 			app: this.app,
@@ -154,71 +175,57 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			saveSettings: () => this.saveSettings(),
 			pickModel: () => this.pickModel(),
 			openNote: (file) => this.openNote(file),
-			folder: STUDIO_FOLDER,
-			basesFolder: BASES_FOLDER,
 		});
 		this.addSettingTab(new StudioSettingTab(this.app, this));
 
-		this.addCommand({
-			id: 'create-prompt-note',
-			name: t('cmd.createPrompt'),
-			callback: () => {
-				new PromptTitleModal(this.app, (title) => {
-					void this.createPromptNote(title);
-				}).open();
-			},
+		this.registerCommand('create-prompt-note', 'cmd.createPrompt', {
+			callback: () => this.createNote('prompt'),
 		});
 
-		this.addCommand({
-			id: 'create-agent-note',
-			name: t('cmd.createAgent'),
-			callback: () => {
-				new AgentCreationModal(this.app, (title, platform, descricao) =>
-					this.handleCreateAgent(title, platform, descricao)
-				).open();
-			},
+		this.registerCommand('create-agent-note', 'cmd.createAgent', {
+			callback: () => this.createNote('agent'),
 		});
 
-		// D-09: no ribbon icon — a rare, maintenance-only command, and the
-		// sidebar already carries three icons.
-		this.addCommand({
-			id: 'adopt-agent-note',
-			name: t('cmd.adopt'),
+		this.registerCommand('adopt-agent-note', 'cmd.adopt', {
 			callback: () => {
 				void this.adoptActiveAgentNote();
 			},
 		});
 
-		// D-14: no ribbon icon — a rare, explicit action on the active note,
-		// same precedent as adopt-agent-note. Also avoids the known trap of a
-		// brand-new ribbon icon being sorted to the TOP of the sidebar by
-		// Obsidian's own persisted-order logic (PROJECT.md Key Decisions,
-		// G-05-2 — cost a full diagnostic cycle in the Fase 5 UAT).
-		this.addCommand({
-			id: 'sync-claude-code-agent',
-			name: t('cmd.sync'),
+		this.registerCommand('sync-claude-code-agent', 'cmd.sync', {
 			callback: () => {
-				void this.withActiveFile('guard.openSyncable', (file) => this.syncNote(file));
+				void this.withActiveFile('guard.openSyncable', (file) => this.syncNotes([file]));
 			},
 		});
 
 		this.registerLibraryCommands();
 
-		this.addRibbonIcon('play', t('cmd.run'), () => {
-			void this.runActivePrompt();
+		this.registerCommand('run-on-selection', 'cmd.runOnSelection', {
+			editorCallback: (editor, view) => this.pickPromptFor(readSelection(editor, view)),
 		});
+		this.registerEvent(
+			this.app.workspace.on('editor-menu', (menu, editor, view) => {
+				const selection = readSelection(editor, view);
+				if (!selection) return;
+				menu.addItem((item) =>
+					item
+						.setTitle(t('cmd.runOnSelection'))
+						.setIcon('play')
+						.onClick(() => this.pickPromptFor(selection))
+				);
+			})
+		);
 
-		this.addCommand({
-			id: 'run-prompt',
-			name: t('cmd.run'),
+		// The only icon: everything else starts from the panel or a command.
+		this.ribbonIcon = this.addRibbonIcon('library', t('cmd.panel'), () => void this.openPanel());
+
+		this.registerCommand('run-prompt', 'cmd.run', {
 			callback: () => {
 				void this.runActivePrompt();
 			},
 		});
 
-		this.addCommand({
-			id: 'change-model',
-			name: t('cmd.changeModel'),
+		this.registerCommand('change-model', 'cmd.changeModel', {
 			callback: () => {
 				this.changeActiveNoteModel().catch((error) =>
 					new Notice(t('run.unexpected', { error: errorText(error) }))
@@ -226,25 +233,13 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			},
 		});
 
-		this.addRibbonIcon('search', t('cmd.search'), () => {
-			this.openPromptSearch();
-		});
-
-		this.addCommand({
-			id: 'search-prompts',
-			name: t('cmd.search'),
+		this.registerCommand('search-prompts', 'cmd.search', {
 			callback: () => {
 				this.openPromptSearch();
 			},
 		});
 
-		this.addRibbonIcon('copy', t('cmd.copy'), () => {
-			void this.copyActivePrompt();
-		});
-
-		this.addCommand({
-			id: 'copy-prompt',
-			name: t('cmd.copy'),
+		this.registerCommand('copy-prompt', 'cmd.copy', {
 			callback: () => {
 				void this.copyActivePrompt();
 			},
@@ -277,7 +272,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 		// Built synchronously here (Pitfall 1) — never rebuilt inside
 		// PromptSearchModal.onOpen(). Must exist synchronously because the
-		// ribbon icon and `search-prompts` command above are already
+		// `search-prompts` command above is already
 		// registered at this point and the user can trigger them before
 		// layout-ready; in that window the modal must open against an empty
 		// index (degraded, transitory), never crash on an undefined field
@@ -359,7 +354,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			// statement of this callback, from being the last statement of
 			// onload()'s own direct body. The two bootstrap jobs in this
 			// callback are independent: shipExampleBase() writes
-			// `Agentes de IA/prompt-agent-studio.base`, a non-markdown file,
+			// the library Base, a non-markdown file,
 			// so it can never enter the promptIndex (buildInitial() only
 			// walks getMarkdownFiles()), can never be selected by
 			// backfillCategory(), and is discarded by the modify listener's
@@ -374,7 +369,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			// This also closes the other half of the file-level defect:
 			// shipExampleBase() has TWO index-dependent reads — the guard
 			// inside ensureFolder() (hardened in Task 1) and its own
-			// getAbstractFileByPath(EXAMPLE_BASE_PATH) guard, which has the
+			// getAbstractFileByPath(libraryBasePath()) guard, which has the
 			// same failure mode one level further and can't be hardened the
 			// same way without restructuring the write. Deferring to
 			// layout-ready resolves this second one too, because by then the
@@ -385,9 +380,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			// Fire-and-forget with containment: a best-effort convenience
 			// write must never be able to take onload() down a second time,
 			// even for a failure this path doesn't yet know about.
-			this.shipExampleBase().catch((error) =>
-				console.error('Prompt and Agent Studio: example base bootstrap failed', error)
-			);
+			if (this.settings.setupDone) this.shipBase();
+			else this.openSetup();
 		});
 	}
 
@@ -453,6 +447,11 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				this.changelogRecorder.renamePath(oldPath, file as TFile);
 				this.moveSyncState(oldPath, file.path);
 				moveLastValues(this.app, oldPath, file.path);
+				const privateFolders = movePrivateFolder(this.settings.privateFolders, oldPath, file.path);
+				if (privateFolders !== undefined) {
+					this.settings.privateFolders = privateFolders;
+					void this.saveSettings();
+				}
 				updateNoteReferences({ app: this.app, vaultStorage: this.vaultStorage }, oldPath, file.path).catch((error) =>
 					console.error('Prompt and Agent Studio: could not update notes that point to the renamed one', error)
 				);
@@ -476,16 +475,29 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 	async loadSettings(): Promise<void> {
 		const loaded = (await this.loadData()) as Partial<PluginSettings> | null;
+		setLanguage(LANGUAGE_CHOICES.find((choice) => choice === loaded?.language) ?? 'auto');
 		const categoryMigrationComplete = loaded?.categoryMigrationComplete ?? false;
+		const format = await this.noteFormatOf(loaded);
+		this.applyNoteFormat(format);
 		this.settings = {
 			// Copied, so settings never share identity with what `loadData` returned.
 			providerKeys: { ...loaded?.providerKeys },
 			categoryMigrationComplete,
 			...loadDeviceState(this.app, loaded),
+			language: LANGUAGE_CHOICES.find((choice) => choice === loaded?.language),
+			...format,
+			providers: readProfiles(loaded?.providers),
 			requestTimeoutMinutes: loaded?.requestTimeoutMinutes,
 			maxOutputTokens: loaded?.maxOutputTokens,
 			modelPrices: loaded?.modelPrices,
+			sensitiveData: SENSITIVE_DATA_MODES.find((mode) => mode === loaded?.sensitiveData),
+			privateFolders: loaded?.privateFolders,
+			privateTags: loaded?.privateTags,
+			dailyLimitUsd: loaded?.dailyLimitUsd,
+			monthlyLimitUsd: loaded?.monthlyLimitUsd,
+			metricsOnly: loaded?.metricsOnly,
 			recordRuns: loaded?.recordRuns,
+			setupDone: loaded?.setupDone ?? !(await this.isNewVault(loaded)),
 			runsBaseShipped: loaded?.runsBaseShipped,
 			// 1.0 had no flag; a finished migration means it already ran, and shipped the Base, in this vault.
 			exampleBaseShipped: loaded?.exampleBaseShipped ?? categoryMigrationComplete,
@@ -494,13 +506,53 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			changelogTarget: CHANGELOG_TARGETS.includes(loaded?.changelogTarget as never)
 				? (loaded?.changelogTarget as PluginSettings['changelogTarget'])
 				: DEFAULT_SETTINGS.changelogTarget,
-			changelogFolder: loaded?.changelogFolder?.trim() || DEFAULT_SETTINGS.changelogFolder,
+			changelogFolder: loaded?.changelogFolder?.trim() || changelogsFolder(),
 		};
 
 		const keysMoved = migrateLegacyKeys(this.app, this.settings);
 		const hasDeviceDataInSync =
 			loaded !== null && ('claudeCodeSyncFolder' in loaded || 'claudeCodeSyncMarks' in loaded);
-		if (keysMoved || hasDeviceDataInSync) await this.saveSettings();
+		const serverMoved = this.adoptLegacyServer();
+		if (keysMoved || hasDeviceDataInSync || serverMoved || loaded?.rootFolder !== format.rootFolder) await this.saveSettings();
+	}
+
+	/**
+	 * Installs older than 2.2 have no such settings: everything they wrote is
+	 * in Portuguese under the old folder, and stays so. The folder is also
+	 * recognized when the plugin was reinstalled and its settings are gone.
+	 */
+	private async noteFormatOf(
+		loaded: Partial<PluginSettings> | null
+	): Promise<{ rootFolder: string; noteLanguage: NoteLanguage }> {
+		const { rootFolder: savedFolder, noteLanguage: saved } = loaded ?? {};
+		const folder = typeof savedFolder === 'string' ? cleanRootFolder(savedFolder) : undefined;
+		if (folder) return { rootFolder: folder, noteLanguage: saved === 'en' ? 'en' : 'pt' };
+		if (!(await this.isNewVault(loaded))) {
+			return { rootFolder: LEGACY_ROOT_FOLDER, noteLanguage: 'pt' };
+		}
+		return { rootFolder: DEFAULT_ROOT_FOLDER, noteLanguage: currentLanguage() };
+	}
+
+	private async isNewVault(loaded: Partial<PluginSettings> | null): Promise<boolean> {
+		return !loaded && !(await this.app.vault.adapter.exists(`${LEGACY_ROOT_FOLDER}/Studio`));
+	}
+
+	applyNoteFormat(format: { rootFolder: string; noteLanguage: NoteLanguage }): void {
+		setNoteFormat({ root: format.rootFolder, language: format.noteLanguage });
+	}
+
+	/** 2.0 and 2.1 had one extra server, known only to this device. It becomes a profile, already approved here. */
+	private adoptLegacyServer(): boolean {
+		const baseUrl = legacyCustomAddress(this.app);
+		if (!baseUrl) return false;
+		const providers = this.settings.providers ?? [];
+		const known = findProfile(providers, LEGACY_CUSTOM_ID);
+		const [profile] = readProfiles([{ id: LEGACY_CUSTOM_ID, name: LEGACY_CUSTOM_NAME, baseUrl }]);
+		if (!profile) return false;
+		// Another device may already have shared a different address; only this device's own one is approved.
+		approveServer(this.settings, profile);
+		if (!known) this.settings.providers = [...providers, profile];
+		return true;
 	}
 
 	async saveSettings(): Promise<void> {
@@ -544,8 +596,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	private pickModel(initial?: ProviderModelChoice): Promise<ProviderModelChoice | undefined> {
 		return new Promise((resolve) => {
 			new ProviderModelModal(this.app, resolve, {
+				profiles: listProfiles(this.settings.providers),
 				initial,
-				loadModels: (provider) => this.modelCatalog.list(provider),
+				loadModels: (profile) => this.modelCatalog.list(profile),
 			}).open();
 		});
 	}
@@ -557,10 +610,10 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			new Notice(t('guard.openPromptOrAgent'));
 			return;
 		}
-		const choice = await this.pickModel(readModelChoice(frontmatter));
+		const choice = await this.pickModel(readModelChoice(frontmatter, this.settings));
 		if (!choice) return;
 		await this.vaultStorage.updateFrontMatter(file, (fm) => writeModelChoice(fm, choice));
-		new Notice(t('model.changed', { provider: PROVIDER_LABELS[choice.provider], model: choice.model }));
+		new Notice(t('model.changed', { provider: providerName(this.settings.providers, choice.provider), model: choice.model }));
 	}
 
 	private async createPromptNote(title: string): Promise<void> {
@@ -573,7 +626,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		let file;
 		try {
 			file = await this.vaultStorage.createNote(
-				STUDIO_FOLDER,
+				studioFolder(),
 				slug,
 				'',
 				buildPromptFrontmatter
@@ -599,14 +652,14 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	 * closes; on failure returns `false` so the modal stays open with the
 	 * entered values intact.
 	 */
-	private async handleCreateAgent(title: string, platform: AgentPlatform, descricao: string): Promise<boolean> {
+	private async handleCreateAgent(title: string, platform: AgentPlatform, description: string): Promise<boolean> {
 		const result = await createAgentNote({
 			app: this.app,
 			vaultStorage: this.vaultStorage,
-			folder: STUDIO_FOLDER,
+			folder: studioFolder(),
 			title,
 			platform,
-			descricao,
+			description,
 		});
 		if (!result.ok) {
 			return false;
@@ -643,26 +696,77 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		}
 	}
 
+	private registerCommand(id: string, name: MessageKey, action: CommandAction): void {
+		this.commands.push({ id, name, action });
+		this.addCommand({ id, name: t(name), ...action });
+	}
+
+	/** Everything already on screen follows at once. Shortcuts belong to the id, so they are kept. */
+	changeLanguage(language: LanguageChoice): void {
+		this.settings.language = language;
+		setLanguage(language);
+		for (const { id, name, action } of this.commands) {
+			this.removeCommand(id);
+			this.addCommand({ id, name: t(name), ...action });
+		}
+		this.ribbonIcon?.setAttribute('aria-label', t('cmd.panel'));
+		for (const { view } of this.app.workspace.getLeavesOfType(STUDIO_VIEW_TYPE)) {
+			if (view instanceof StudioView) view.draw();
+		}
+	}
+
+	/** Asks for a title, and whatever else the type needs, then creates the note and opens it. */
+	private createNote(type: CreatableType): void {
+		const { app } = this;
+		switch (type) {
+			case 'prompt':
+				new PromptTitleModal(app, (title) => void this.createPromptNote(title)).open();
+				return;
+			case 'agent':
+				new AgentCreationModal(app, (title, platform, description) =>
+					this.handleCreateAgent(title, platform, description)
+				).open();
+				return;
+			case 'skill': {
+				const options = { heading: t('cmd.createSkill'), title: {}, description: { hint: t('create.skillHint') } };
+				new ItemFormModal(app, options, ({ title, description }) => {
+					void this.createItemNote(title, () => buildSkillFrontmatter(description));
+				}).open();
+				return;
+			}
+			case 'instructions':
+				new ItemFormModal(app, { heading: t('cmd.createInstructions'), title: {} }, ({ title }) => {
+					void this.createItemNote(title, buildInstructionsFrontmatter);
+				}).open();
+		}
+	}
+
+	/** Without a note, runs the prompt on screen, or lets the user look for one. */
+	private async runFromPanel(file?: TFile): Promise<void> {
+		if (!file) {
+			const active = this.app.workspace.getActiveFile();
+			if (active && noteTypeOf(this.app, active) === 'prompt') await this.runActivePrompt();
+			else this.openPromptSearch();
+			return;
+		}
+		// The answer is written in the note, so it has to be on screen.
+		await this.openNote(file);
+		await this.runActivePrompt();
+	}
+
 	/** Commands and panel for skills, instructions, destinations, import, quality and export. */
 	private registerLibraryCommands(): void {
 		const add = (id: string, name: MessageKey, callback: () => void) =>
-			this.addCommand({ id, name: t(name), callback });
+			this.registerCommand(id, name, { callback });
 
-		add('create-skill-note', 'cmd.createSkill', () => {
-			const options = { heading: t('cmd.createSkill'), title: {}, description: { hint: t('create.skillHint') } };
-			new ItemFormModal(this.app, options, ({ title, description }) => {
-				void this.createItemNote(title, () => buildSkillFrontmatter(description));
-			}).open();
-		});
-		add('create-instructions-note', 'cmd.createInstructions', () => {
-			new ItemFormModal(this.app, { heading: t('cmd.createInstructions'), title: {} }, ({ title }) => {
-				void this.createItemNote(title, buildInstructionsFrontmatter);
-			}).open();
-		});
+		add('create-skill-note', 'cmd.createSkill', () => this.createNote('skill'));
+		add('create-instructions-note', 'cmd.createInstructions', () => this.createNote('instructions'));
 		add('choose-destinations', 'cmd.destinations', () => {
 			void this.withActiveFile('guard.openSyncable', (file) => this.editDestinations(file));
 		});
 		add('import-from-disk', 'cmd.import', () => this.openImport());
+		add('sync-all', 'cmd.syncAll', () => void this.syncAll());
+		add('undo-sync', 'cmd.undoSync', () => this.openHistory());
 		add('check-note', 'cmd.check', () => {
 			void this.withActiveFile('guard.openCheckable', (file) => this.checkQuality(file));
 		});
@@ -672,6 +776,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		add('export-prompt-skill', 'cmd.exportSkill', () => {
 			void this.withActiveFile('guard.openPrompt', (file) => this.exportPrompt(file, 'skill'));
 		});
+		add('open-setup', 'cmd.setup', () => this.openSetup());
 		add('open-panel', 'cmd.panel', () => void this.openPanel());
 		add('save-version', 'cmd.saveVersion', () => {
 			void this.withActiveFile('guard.openVersioned', (file) => this.lab.saveVersion(file));
@@ -683,7 +788,16 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			void this.withActiveFile('guard.openVersioned', (file) => this.lab.createEval(file));
 		});
 		add('run-eval', 'cmd.runEval', () => {
-			void this.withActiveFile('guard.openEval', (file) => this.lab.openEval(file));
+			void this.withActiveFile('guard.openTestable', (file) => this.lab.testNote(file));
+		});
+		add('suggest-cases', 'cmd.suggestCases', () => {
+			void this.withActiveFile('guard.openVersioned', (file) => this.lab.suggestCases(file));
+		});
+		add('compare-runs', 'cmd.compareRuns', () => {
+			void this.withActiveFile('guard.openVersioned', (file) => this.lab.openComparison(file));
+		});
+		add('improve-with-ai', 'cmd.improve', () => {
+			void this.withActiveFile('guard.openVersioned', (file) => this.lab.improve(file));
 		});
 
 		this.registerView(
@@ -692,13 +806,25 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				new StudioView(leaf, {
 					load: () => loadLibrary(this.app, this.settings),
 					open: (file) => void this.openNote(file),
-					sync: (file) => this.syncNote(file),
+					sync: (file) => this.syncNotes([file]),
+					syncAll: () => this.syncAll(),
+					showHistory: () => this.openHistory(),
 					editDestinations: (file) => void this.editDestinations(file),
 					showChange: (status) => new ChangeModal(this.app, status).open(),
 					showIssues: (item) => new IssuesModal(this.app, item.file.basename, item.issues).open(),
 					importFiles: () => this.openImport(),
-					runEval: (file) => {
-						this.lab.openEval(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
+					create: (type) => this.createNote(type),
+					openSetup: () => this.openSetup(),
+					run: (file) => void this.runFromPanel(file),
+					test: (file) => {
+						if (!file) {
+							void this.withActiveFile('guard.openTestable', (active) => this.lab.testNote(active));
+							return;
+						}
+						this.lab.testNote(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
+					},
+					compareRuns: (file) => {
+						this.lab.openComparison(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
 					},
 				})
 		);
@@ -752,46 +878,66 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			return;
 		}
 		try {
-			await this.openNote(await this.vaultStorage.createNote(STUDIO_FOLDER, name, '', buildFrontmatter));
+			await this.openNote(await this.vaultStorage.createNote(studioFolder(), name, '', buildFrontmatter));
 		} catch (error) {
 			new Notice(t('create.failed', { error: errorText(error) }));
 		}
 	}
 
-	private confirm(path: string, kind: SyncConfirmKind, details?: SyncConfirmDetails): Promise<boolean> {
-		return new Promise((resolve) => {
-			new SyncConfirmModal(this.app, path, resolve, kind, details).open();
-		});
-	}
-
-	/** Writes the note to every destination it lists, one after the other. */
-	private async syncNote(file: TFile): Promise<void> {
-		const deps = {
-			app: this.app,
-			file,
-			settings: this.settings,
-			saveSettings: () => this.saveSettings(),
-			confirmOverwrite: (path: string, change: { current: string; next: string }) =>
-				this.confirm(path, 'overwrite', { change }),
-			confirmRemoveOld: (path: string) => this.confirm(path, 'remove'),
-			confirmSecret: (path: string, sample: string) => this.confirm(path, 'secret', { sample }),
-		};
+	/** Shows what would be written, and writes what the user leaves on. */
+	private async syncNotes(files: TFile[]): Promise<void> {
 		try {
-			const frontmatter = await this.frontmatterOf(file);
-			const kind = noteKind(frontmatter.type);
-			if (frontmatter.type === 'instructions') {
-				await syncInstructions(deps);
-			} else if (!kind) {
-				new Notice(t('guard.openSyncable'));
-			} else {
-				const destinations = destinationsOf(kind, frontmatter);
-				if (destinations.length === 0) new Notice(`Prompt and Agent Studio: ${noDestinationMessage(frontmatter)}`);
-				for (const targetId of destinations) await syncNoteToTarget({ ...deps, targetId });
-			}
+			await runSync(
+				{
+					app: this.app,
+					settings: this.settings,
+					saveSettings: () => this.saveSettings(),
+					history: this.fileHistory,
+					choose: async (items, again) => {
+						const tests = await this.testStates(items.map((item) => item.file));
+						return new Promise((resolve) => new SyncPreviewModal(this.app, items, again, resolve, tests).open());
+					},
+				},
+				files
+			);
 		} catch (error) {
 			new Notice(t('sync.failed', { error: errorText(error) }));
 		}
 		this.refreshPanel();
+	}
+
+	private async testStates(files: TFile[]): Promise<Map<TFile, TestState>> {
+		const index = new TestIndex(this.app, this.settings);
+		const states = new Map<TFile, TestState>();
+		for (const file of new Set(files)) {
+			// A note that cannot be read is already listed as blocked.
+			const state = await index.stateOf(file).catch(() => undefined);
+			if (state) states.set(file, state);
+		}
+		return states;
+	}
+
+	private async syncAll(): Promise<void> {
+		if (!Platform.isDesktopApp) {
+			new Notice(t('sync.desktopOnly'));
+			return;
+		}
+		const files = this.app.vault.getMarkdownFiles().filter((file) => {
+			const type = noteTypeOf(this.app, file);
+			return type === 'instructions' || noteKind(type) !== undefined;
+		});
+		await this.syncNotes(files.sort((a, b) => a.path.localeCompare(b.path)));
+	}
+
+	private openHistory(): void {
+		if (!Platform.isDesktopApp) {
+			new Notice(t('sync.desktopOnly'));
+			return;
+		}
+		new HistoryModal(this.app, this.fileHistory, this.settings, async () => {
+			await this.saveSettings();
+			this.refreshPanel();
+		}).open();
 	}
 
 	private async editDestinations(file: TFile): Promise<void> {
@@ -812,7 +958,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		} else if (kind) {
 			new DestinationsModal(this.app, kind, destinationsOf(kind, frontmatter), this.settings, async (chosen) => {
 				await this.vaultStorage.updateFrontMatter(file, (fm) => {
-					fm[DESTINATIONS_PROPERTY] = chosen;
+					writeProperty(fm, 'destinations', chosen);
 				});
 			}).open();
 		} else {
@@ -838,7 +984,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			vaultStorage: this.vaultStorage,
 			settings: this.settings,
 			saveSettings: () => this.saveSettings(),
-			folder: STUDIO_FOLDER,
+			folder: studioFolder(),
 		};
 		try {
 			const { created, failed } = await importItems(deps, chosen);
@@ -877,7 +1023,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			}
 		};
 		if (as === 'file') {
-			await run(() => exportPromptAsFile(deps, EXPORT_FOLDER));
+			await run(() => exportPromptAsFile(deps, exportsFolder()));
 			return;
 		}
 		const options = {
@@ -886,12 +1032,12 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			description: { hint: t('create.skillHint') },
 		};
 		new ItemFormModal(this.app, options, ({ description }) => {
-			void run(() => exportPromptAsSkill(deps, STUDIO_FOLDER, description));
+			void run(() => exportPromptAsSkill(deps, studioFolder(), description, this.settings));
 		}).open();
 	}
 
 	/**
-	 * D-01: the ribbon icon and the `run-prompt` command both invoke this
+	 * D-01: the panel and the `run-prompt` command both invoke this
 	 * single callback. Resolves the active file (D-02's "acts only on the
 	 * active note" — a missing active file is a distinct, earlier guard than
 	 * runPrompt's own type:prompt check), constructs the injected
@@ -907,7 +1053,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 		// WR-02 (04-REVIEW.md): runPrompt() can reject before its own internal
 		// try/finally (e.g. a corrupted-frontmatter processFrontMatter() read),
-		// and both call sites of runActivePrompt() (ribbon icon + command)
+		// and both call sites of runActivePrompt() (panel + command)
 		// invoke it with a bare `void` — mirror the Notice-surfacing pattern
 		// already applied to runPromptFromSearch().
 		try {
@@ -926,12 +1072,12 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	}
 
 	/**
-	 * D-02: ribbon icon and the `search-prompts` command both call this.
+	 * D-02: the panel and the `search-prompts` command both call this.
 	 * Opens `PromptSearchModal` with the already-built `promptIndex` and the
 	 * three D-03 action callbacks — `onOpenNote` (opens the note), `onRun`
 	 * (reuses `runPrompt()`, Phase 3, no new run logic), and `onCopy`
 	 * (D-18a — routed through the same `copyPrompt()` orchestrator as the
-	 * `Copy Prompt` ribbon/command, Phase 5).
+	 * `Copy Prompt` command, Phase 5).
 	 */
 	private openPromptSearch(): void {
 		new PromptSearchModal(
@@ -950,20 +1096,46 @@ export default class PromptAgentStudioPlugin extends Plugin {
 						new Notice(t('guard.openFailed', { error: errorText(error) }))
 					);
 			},
-			(path) => {
-				// WR-04 (04-REVIEW.md): surface failures as a Notice — a bare
-				// `void` would swallow e.g. a corrupted-frontmatter throw from
-				// runPrompt's first processFrontMatter read.
-				this.runPromptFromSearch(path).catch((error) =>
-					new Notice(t('run.unexpected', { error: errorText(error) }))
-				);
-			},
-			(path) => {
-				this.copyPromptBody(path).catch(
-					() => new Notice(t('copy.failed'))
-				);
+			{
+				run: (path) => {
+					// WR-04 (04-REVIEW.md): surface failures as a Notice — a bare
+					// `void` would swallow e.g. a corrupted-frontmatter throw from
+					// runPrompt's first processFrontMatter read.
+					this.runPromptFromSearch(path).catch((error) =>
+						new Notice(t('run.unexpected', { error: errorText(error) }))
+					);
+				},
+				copy: (path) => {
+					this.copyPromptBody(path).catch(
+						() => new Notice(t('copy.failed'))
+					);
+				},
 			}
 		).open();
+	}
+
+	private pickPromptFor(selection: TextSelection | undefined): void {
+		if (!selection) {
+			new Notice(t('selection.none'));
+			return;
+		}
+		new PromptSearchModal(this.app, this.promptIndex, (path) => {
+			const file = this.app.vault.getAbstractFileByPath(path);
+			if (!(file instanceof TFile)) {
+				new Notice(t('guard.noteGone'));
+				return;
+			}
+			runOnSelection({
+				app: this.app,
+				vaultStorage: this.vaultStorage,
+				settings: this.settings,
+				file,
+				selection,
+				openModal: () => this.pickModel(),
+				openFillModal: this.buildOpenFillModal(file, selection),
+				onFinished: (run) => this.lab.recordPromptRun(file, run),
+			}).catch((error) => new Notice(t('action.failed', { error: errorText(error) }), 0));
+		}).open();
 	}
 
 	/**
@@ -1016,7 +1188,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 	/**
 	 * D-18b — the active-note counterpart to `copyPromptBody(path)` above,
-	 * wired to the new `Copy Prompt` ribbon+command pair. Mirrors
+	 * wired to the `Copy Prompt` command. Mirrors
 	 * `runActivePrompt()`'s active-file guard verbatim, then delegates to the
 	 * same shared `copyPrompt()` orchestrator (D-18: one code path for both
 	 * entry points).
@@ -1046,15 +1218,25 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	/**
 	 * Wraps `VariableFillModal` in a Promise that resolves the filled values, or
 	 * `undefined` on cancellation (D-17). Fields start with what is open
-	 * (`{{selection}}`, `{{note}}`) or with what was typed last time.
+	 * (`{{selection}}`, `{{note}}`), with the notes the prompt links to, or with
+	 * what was typed last time. A link that leads nowhere stops here.
 	 */
-	private buildOpenFillModal(prompt: TFile): OpenFillModal {
-		return async (names, promptBody, confirmLabel) => {
+	private buildOpenFillModal(prompt: TFile, selection?: TextSelection): OpenFillModal {
+		return async (typedNames, promptBody, confirmLabel) => {
+			const linked = await readLinkedNotes(this.app, [promptBody], prompt.path);
+			if (linked.problems.length > 0) {
+				new Notice(`Prompt and Agent Studio: ${linked.problems.join('\n')}`, 0);
+				return undefined;
+			}
+			const names = [...typedNames, ...linked.values.keys()];
 			const active = this.app.workspace.getActiveFile();
 			const other = active?.extension === 'md' && active.path !== prompt.path ? active : this.lastNote;
 			// The last note may have been deleted since.
-			const source = other && this.app.vault.getAbstractFileByPath(other.path) ? other : null;
+			const source = selection?.file ?? (other && this.app.vault.getAbstractFileByPath(other.path) ? other : null);
 			const prefill = await contextValues(this.app, source, names);
+			// What was selected when the command was used, even if the selection is gone by now.
+			if (selection) prefill.set('selection', { value: selection.text, hint: t('vars.fromNote', { note: selection.file.basename }) });
+			for (const [name, value] of linked.values) prefill.set(name, { value, hint: t('vars.linked') });
 			for (const [name, value] of Object.entries(lastValues(this.app, prompt.path))) {
 				if (!prefill.has(name)) prefill.set(name, { value, hint: t('vars.lastValue') });
 			}
@@ -1062,15 +1244,17 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				new VariableFillModal(this.app, names, promptBody, confirmLabel, resolve, prefill).open();
 			});
 			if (values) {
-				const typed = [...values].filter(([name]) => !(CONTEXT_VARIABLES as readonly string[]).includes(name));
+				const typed = [...values].filter(([name]) => !(CONTEXT_VARIABLES as readonly string[]).includes(name) && !linked.values.has(name));
 				rememberValues(this.app, prompt.path, new Map(typed));
 			}
-			return values;
+			// The value may have been edited in the form; it still came from that note.
+			const used = source && CONTEXT_VARIABLES.some((name) => prefill.get(name)?.value);
+			return values && Object.assign(values, { sources: [...(used ? [source] : []), ...linked.sources] });
 		};
 	}
 
 	/**
-	 * Ships `Agentes de IA/prompt-agent-studio.base` (D-11) once per
+	 * Ships the library Base (D-11) once per
 	 * vault, and never over an existing file (T-01-04): a Base the user
 	 * edited stays edited, and one the user deleted stays deleted.
 	 *
@@ -1081,11 +1265,38 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	 * reused; only the existence-guarded `Vault.create()` call is direct
 	 * here, per 01-03-PLAN.md's explicit acceptance criteria.
 	 */
+	private shipBase(): void {
+		this.shipExampleBase().catch((error) =>
+			console.error('Prompt and Agent Studio: example base bootstrap failed', error)
+		);
+	}
+
+	/** Opens by itself only in a new vault, where nothing is created until the user has chosen the folder. */
+	openSetup(): void {
+		new SetupModal(this, !this.settings.setupDone, ({ finished, created }) => {
+			this.finishSetup(finished, created).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
+		}).open();
+	}
+
+	private async finishSetup(finished: boolean, created: TFile[]): Promise<void> {
+		const isFirst = !this.settings.setupDone;
+		this.settings.setupDone = true;
+		await this.saveSettings();
+		this.shipBase();
+		if (!finished) {
+			if (isFirst) new Notice(t('setup.closed'));
+			return;
+		}
+		await this.openPanel();
+		const [first] = created;
+		if (first) await this.openNote(first);
+	}
+
 	private async shipExampleBase(): Promise<void> {
 		if (this.settings.exampleBaseShipped) return;
-		await this.vaultStorage.ensureFolder(BASES_FOLDER);
-		if (!this.app.vault.getAbstractFileByPath(EXAMPLE_BASE_PATH)) {
-			await this.app.vault.create(EXAMPLE_BASE_PATH, generateExampleBase());
+		await this.vaultStorage.ensureFolder(rootFolder());
+		if (!this.app.vault.getAbstractFileByPath(libraryBasePath())) {
+			await this.app.vault.create(libraryBasePath(), generateExampleBase());
 		}
 		this.settings.exampleBaseShipped = true;
 		await this.saveSettings();
