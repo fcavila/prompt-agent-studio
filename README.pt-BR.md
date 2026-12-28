@@ -156,6 +156,8 @@ Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas
 - **Contas:** provedores de IA exigem uma conta e uma chave de API suas, e podem cobrar pelo uso conforme as regras deles. Modelos que rodam no seu computador não exigem nada disso. Organizar notas, versões e destinos não exige conta.
 - **Pagamento:** o acesso completo exige pagamento. O módulo Governança de IA precisa de uma licença anual, vendida pela Hotmart. Todo o resto é gratuito.
 - **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills. As configurações também verificam se a pasta usual de cada ferramenta existe na sua pasta de usuário, e importar uma skill lê os outros arquivos da pasta dela, para avisar sobre programas e texto escondido.
+  Todo o acesso a esses arquivos está em [`claudeCodeSync.ts`](src/sync/claudeCodeSync.ts), pela lista curta de funções de [`node.ts`](src/platform/node.ts). Sem um destino configurado, nada é gravado fora do cofre.
+- **Lista de notas e área de transferência:** o plugin percorre a lista de notas para achar prompts, agentes, testes e versões. Ele escreve na área de transferência quando você pede para copiar algo, e nunca a lê.
 
 ## Chaves e dados
 

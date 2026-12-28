@@ -12,6 +12,7 @@ import PromptAgentStudioPlugin from '../src/main';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { App, ElementStub, Notice, Setting, requestUrl } from './__mocks__/obsidian';
 import { makeSettings, asApp } from './helpers/vault';
+import { drawSections, prepared } from '../src/settings/rows';
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = new Date('2026-12-28T12:00:00Z').getTime();
@@ -193,7 +194,7 @@ describe('settings section and form', () => {
 		const el = new ElementStub();
 		const draw = (): void => {
 			el.empty();
-			governance.renderSettings(el as unknown as HTMLElement, draw);
+			drawSections(el as unknown as HTMLElement, prepared(governance.settingsSections(draw)));
 		};
 		draw();
 		const partsOf = (root: ElementStub) => root.children.flatMap((child) => (child instanceof Setting ? child.components : []));
@@ -251,7 +252,7 @@ describe('settings section and form', () => {
 	it('a purchase code goes with its email, and the screen says what is sent', async () => {
 		const seller = { ...fakeSeller(), asksEmail: true };
 		const { el, button, partsOf } = start(seller);
-		expect(el.children.map((child) => (child as ElementStub).text ?? '').join()).toContain('None of your notes are sent');
+		expect(el.children.flatMap((child) => (child as unknown as Setting).descEl.children.map((part) => (part as ElementStub).text)).join()).toContain('None of your notes are sent');
 		const [code, email] = partsOf(el);
 		code?.onChangeHandler?.('HP1');
 		email?.onChangeHandler?.(' ana@example.com ');

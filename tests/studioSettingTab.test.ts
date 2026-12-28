@@ -6,7 +6,7 @@ import type PromptAgentStudioPlugin from '../src/main';
 import StudioSettingTab from '../src/settings/StudioSettingTab';
 import { migrateLegacyKeys } from '../src/settings/providerKeys';
 import { DEFAULT_SETTINGS, type PluginSettings } from '../src/settings/settingsSchema';
-import { obfuscate } from '../src/settings/secretStore';
+import { obfuscate } from './legacyKey';
 import { App, ElementStub, Notice, Platform, Setting } from './__mocks__/obsidian';
 
 /**
@@ -27,7 +27,7 @@ function makeSettingTab(): {
 		settings: structuredClone(DEFAULT_SETTINGS),
 		saveCalls: 0,
 		applyNoteFormat: () => undefined,
-		governance: { renderSettings: () => undefined },
+		governance: { settingsSections: () => [] },
 		async saveSettings(): Promise<void> {
 			this.saveCalls++;
 		},
@@ -211,7 +211,7 @@ describe('StudioSettingTab — Claude Code agents folder status (Phase 8, D-04)'
 	});
 
 	function findStatusEl(containerEl: ElementStub): ElementStub {
-		const statusEl = containerEl.children.find(
+		const statusEl = containerEl.children.flatMap((row) => (row as unknown as Setting).descEl.children).find(
 			(child): child is ElementStub => child instanceof ElementStub && child.cls === 'studio-sync-folder-status'
 		);
 		if (!statusEl) {
@@ -319,7 +319,7 @@ describe('StudioSettingTab — changelog destination and folder', () => {
 	}
 
 	function findChangelogStatus(containerEl: ElementStub): ElementStub {
-		const found = containerEl.children.find(
+		const found = containerEl.children.flatMap((row) => (row as unknown as Setting).descEl.children).find(
 			(child): child is ElementStub => child instanceof ElementStub && child.cls === 'studio-changelog-folder-status'
 		);
 		if (!found) throw new Error('changelog status div not rendered');

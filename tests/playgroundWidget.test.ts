@@ -3,7 +3,7 @@ import { PlaygroundWidget } from '../src/playground/PlaygroundWidget';
 import type { PlaygroundWidgetDeps } from '../src/playground/PlaygroundWidget';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { generateAgentBody, replaceSectionContent } from '../src/agents/agentAnchors';
-import { obfuscate } from '../src/settings/secretStore';
+import { obfuscate } from './legacyKey';
 import type { PluginSettings, ProviderId } from '../src/settings/settingsSchema';
 import { App, Component, ElementStub, MarkdownRenderer, Notice, requestUrl } from './__mocks__/obsidian';
 

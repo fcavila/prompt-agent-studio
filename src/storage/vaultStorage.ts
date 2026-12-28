@@ -103,7 +103,7 @@ export class VaultStorage {
 			// file so a retry with the same title doesn't permanently fail with
 			// "already exists" (CR-01) — surface a clear error rather than
 			// leaving the caller with an ambiguous, unrecoverable failure.
-			await this.app.vault.delete(file).catch(() => {
+			await this.app.fileManager.trashFile(file).catch(() => {
 				/* best-effort cleanup */
 			});
 			throw new Error(

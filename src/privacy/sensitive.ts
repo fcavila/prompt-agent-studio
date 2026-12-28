@@ -49,7 +49,8 @@ function hasValidDigits(text: string, maxWeight: number): boolean {
 	if (values.every((value) => value === values[0])) return false;
 	const base = values.slice(0, -2);
 	const first = checkDigit(base, maxWeight);
-	return first === values.at(-2) && checkDigit([...base, first], maxWeight) === values.at(-1);
+	const [firstGiven, secondGiven] = values.slice(-2);
+	return first === firstGiven && checkDigit([...base, first], maxWeight) === secondGiven;
 }
 
 function isCpf(text: string): boolean {

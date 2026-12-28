@@ -5,7 +5,7 @@ import type { PlaygroundWidgetDeps } from '../src/playground/PlaygroundWidget';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { closeAnchor, generateAgentBody, openAnchor, replaceSectionContent } from '../src/agents/agentAnchors';
 import { PLAYGROUND_FENCE_CLOSE, PLAYGROUND_FENCE_OPEN } from '../src/playground/playgroundFence';
-import { obfuscate } from '../src/settings/secretStore';
+import { obfuscate } from './legacyKey';
 import type { PluginSettings, ProviderId } from '../src/settings/settingsSchema';
 import { App, Component, ElementStub, MarkdownRenderer, Notice, requestUrl } from './__mocks__/obsidian';
 import type { RequestUrlResponseStub } from './__mocks__/obsidian';

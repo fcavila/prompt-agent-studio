@@ -7,8 +7,8 @@
  * `FileManager.processFrontMatter()` have no meaning for an arbitrary OS
  * path). This module is the analogous chokepoint for the sync target file.
  *
- * `fs`/`path`/`crypto` imports MUST stay lazy (inside each function body),
- * never top-level — same discipline as `src/settings/secretStore.ts`. The `Platform.isDesktopApp` gate is the
+ * Node's modules come from `src/platform/node.ts` and MUST stay lazy (asked
+ * for inside each function body, never top-level). The `Platform.isDesktopApp` gate is the
  * CALLER's responsibility (`targets/applySync.ts`), not this module's —
  * this file has no `obsidian` import, and is
  * independently unit-testable against a real filesystem, same discipline as
@@ -23,6 +23,7 @@
  * reads.
  */
 
+import { nodeCrypto, nodeFs, nodeOs, nodePath } from '../platform/node';
 import type { ClaudeCodeSyncMark } from '../settings/settingsSchema';
 
 export type SyncFolderCheck =
@@ -40,8 +41,7 @@ export function checkSyncFolder(folder: string): SyncFolderCheck {
 		return { ok: false, reason: 'not-configured', folder: trimmed };
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const fs = require('fs') as typeof import('fs');
+	const fs = nodeFs();
 	if (!fs.existsSync(trimmed)) {
 		return { ok: false, reason: 'missing', folder: trimmed };
 	}
@@ -60,8 +60,7 @@ export function resolveTargetPath(
 	folder: string,
 	relativePath: string
 ): { ok: true; path: string } | { ok: false; reason: 'outside-folder' } {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const path = require('path') as typeof import('path');
+	const path = nodePath();
 	const resolvedFolder = path.resolve(folder);
 	const target = path.resolve(resolvedFolder, relativePath);
 	if (!target.startsWith(resolvedFolder + path.sep)) {
@@ -71,8 +70,7 @@ export function resolveTargetPath(
 }
 
 export function readTargetFile(targetPath: string): { exists: boolean; content?: string; mtimeMs?: number } {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const fs = require('fs') as typeof import('fs');
+	const fs = nodeFs();
 	if (!fs.existsSync(targetPath)) {
 		return { exists: false };
 	}
@@ -81,8 +79,7 @@ export function readTargetFile(targetPath: string): { exists: boolean; content?:
 }
 
 export function hashContent(content: string): string {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const { createHash } = require('crypto') as typeof import('crypto');
+	const { createHash } = nodeCrypto();
 	return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
@@ -102,10 +99,8 @@ export function hashContent(content: string): string {
  * mark without a second, redundant `stat()` call.
  */
 export function writeTargetFileAtomically(requestedPath: string, content: string): number {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const fs = require('fs') as typeof import('fs');
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const path = require('path') as typeof import('path');
+	const fs = nodeFs();
+	const path = nodePath();
 	// Renaming over a link would replace it with a plain file and leave the linked file stale.
 	const targetPath = fs.existsSync(requestedPath) ? fs.realpathSync(requestedPath) : requestedPath;
 	const dir = path.dirname(targetPath);
@@ -127,24 +122,17 @@ export function writeTargetFileAtomically(requestedPath: string, content: string
 	return fs.statSync(targetPath).mtimeMs;
 }
 
-const lazyFs = () =>
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	require('fs') as typeof import('fs');
-const lazyPath = () =>
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	require('path') as typeof import('path');
-
 /** Creates the one subfolder a skill lives in. Never the configured folder itself: that one must already exist. */
 export function ensureItemFolder(folder: string, targetPath: string): void {
-	const path = lazyPath();
+	const path = nodePath();
 	const parent = path.dirname(targetPath);
-	const fs = lazyFs();
+	const fs = nodeFs();
 	if (path.dirname(parent) === path.resolve(folder) && !fs.existsSync(parent)) fs.mkdirSync(parent);
 }
 
 /** Where `targetPath` sits inside `folder`, with `/`, or null when it is elsewhere. */
 export function relativeTo(folder: string, targetPath: string): string | null {
-	const path = lazyPath();
+	const path = nodePath();
 	const relative = path.relative(path.resolve(folder), targetPath);
 	if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
 	return relative.split(path.sep).join('/');
@@ -152,7 +140,7 @@ export function relativeTo(folder: string, targetPath: string): string | null {
 
 /** Obsidian does not show what is in a folder whose name starts with a dot, such as `.claude`. */
 export function isVisibleIn(vault: string, folder: string): boolean {
-	const path = lazyPath();
+	const path = nodePath();
 	const relative = path.relative(path.resolve(vault), path.resolve(folder));
 	return !path.isAbsolute(relative) && !relative.split(path.sep).some((part) => part.startsWith('.'));
 }
@@ -168,8 +156,8 @@ export type InstructionPathCheck =
 
 /** The file may not exist yet, but its folder must. */
 export function checkInstructionPath(input: string): InstructionPathCheck {
-	const fs = lazyFs();
-	const path = lazyPath();
+	const fs = nodeFs();
+	const path = nodePath();
 	if (!path.isAbsolute(input)) return { ok: false, reason: 'notAbsolute' };
 	const resolved = path.resolve(input);
 	if (!/\.(md|mdc)$/i.test(resolved)) return { ok: false, reason: 'notMarkdown' };
@@ -180,8 +168,8 @@ export function checkInstructionPath(input: string): InstructionPathCheck {
 
 /** Files directly in `folder` and one level below it, as `/`-separated relative paths. */
 export function listFiles(folder: string): string[] {
-	const fs = lazyFs();
-	const path = lazyPath();
+	const fs = nodeFs();
+	const path = nodePath();
 	const found: string[] = [];
 	for (const entry of fs.readdirSync(folder)) {
 		if (entry.startsWith('.')) continue;
@@ -200,8 +188,8 @@ const MAX_LISTED_FILES = 300;
 
 /** Every file under `folder`, `/`-separated. Links are listed, not followed. `complete` is false when there were too many. */
 export function listTree(folder: string): { files: string[]; complete: boolean } {
-	const fs = lazyFs();
-	const path = lazyPath();
+	const fs = nodeFs();
+	const path = nodePath();
 	const files: string[] = [];
 	const pending = [''];
 	let visited = 0;
@@ -219,7 +207,7 @@ export function listTree(folder: string): { files: string[]; complete: boolean }
 
 /** The text of a file, or `undefined` when it is a link, too large to inspect, or not text. */
 export function readSmallText(targetPath: string, maxBytes: number): string | undefined {
-	const fs = lazyFs();
+	const fs = nodeFs();
 	const stat = fs.lstatSync(targetPath);
 	if (!stat.isFile() || stat.size > maxBytes) return undefined;
 	const text = fs.readFileSync(targetPath, 'utf8');
@@ -227,15 +215,14 @@ export function readSmallText(targetPath: string, maxBytes: number): string | un
 }
 
 export function folderNameOf(targetPath: string): string {
-	return lazyPath().dirname(targetPath);
+	return nodePath().dirname(targetPath);
 }
 
 /** A folder inside the user's home, when it exists. */
 export function existingHomeFolder(relativePath: string): string | undefined {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const os = require('os') as typeof import('os');
-	const folder = lazyPath().join(os.homedir(), ...relativePath.split('/'));
-	return lazyFs().statSync(folder, { throwIfNoEntry: false })?.isDirectory() ? folder : undefined;
+	const os = nodeOs();
+	const folder = nodePath().join(os.homedir(), ...relativePath.split('/'));
+	return nodeFs().statSync(folder, { throwIfNoEntry: false })?.isDirectory() ? folder : undefined;
 }
 
 /**
@@ -244,8 +231,8 @@ export function existingHomeFolder(relativePath: string): string | undefined {
  * nothing else is left in it.
  */
 export function removeTargetFile(targetPath: string, folder?: string): void {
-	const fs = lazyFs();
-	const path = lazyPath();
+	const fs = nodeFs();
+	const path = nodePath();
 	fs.rmSync(targetPath);
 	if (folder === undefined) return;
 	const parent = path.dirname(targetPath);

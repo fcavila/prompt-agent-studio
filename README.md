@@ -28,6 +28,8 @@ You can skip the guide and open it later with the command **Open setup guide**.
 - **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
 - **Payment:** payment is required for full access. The AI governance module needs a yearly license, sold through Hotmart. Everything else is free. See [AI governance](#ai-governance-paid-module).
 - **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders. The settings and the setup guide also check whether each tool's usual folder exists in your home folder, and importing a skill reads the other files in its folder to warn about programs and hidden text.
+  All access to these files is in [`claudeCodeSync.ts`](src/sync/claudeCodeSync.ts), through the short list of functions in [`node.ts`](src/platform/node.ts). Without a configured destination, nothing is written outside the vault.
+- **List of notes and clipboard:** the plugin goes through the list of notes to find prompts, agents, tests and versions. It writes to the clipboard when you ask it to copy something, and never reads it.
 - **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
 
 ## Installation

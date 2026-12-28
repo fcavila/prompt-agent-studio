@@ -4,6 +4,7 @@ import { errorText, t } from '../i18n';
 import { renderDiff } from '../views/renderDiff';
 import { describeState } from './snapshots';
 import type { NoteState, Snapshot } from './snapshots';
+import { markDestructive } from '../views/destructive';
 
 const CURRENT = 'current';
 
@@ -47,9 +48,8 @@ export class VersionsModal extends Modal {
 				})
 			)
 			.addButton((btn) =>
-				btn
+				markDestructive(btn)
 					.setButtonText(t('version.restore'))
-					.setWarning()
 					.onClick(async () => {
 						const snapshot = this.selected();
 						if (!snapshot) return;
