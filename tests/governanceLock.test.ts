@@ -8,7 +8,8 @@ import { readGovernanceSettings } from '../src/governance';
 import type { GovernanceSettings } from '../src/governance';
 import { allows, readRuleTable } from '../src/governance/dataRules';
 import { License } from '../src/governance/licenseKey';
-import { renderGovernanceSection } from '../src/governance/settingsSection';
+import { governanceSection } from '../src/governance/settingsSection';
+import { drawSections, prepared } from '../src/settings/rows';
 import { setLanguage } from '../src/i18n';
 import { BlockedError, openRun } from '../src/privacy/outgoing';
 import type { Destination } from '../src/privacy/outgoing';
@@ -286,7 +287,7 @@ describe('rules by type of data', () => {
 		const file = await addNote(app, 'p', CONFIDENTIAL, 'x');
 		const section = () => {
 			const el = new ElementStub();
-			renderGovernanceSection(el as never, governance, new License(asApp(app), governance.seller!), () => undefined);
+			drawSections(el as never, prepared([governanceSection(governance, new License(asApp(app), governance.seller!), () => undefined)]));
 			return el.children.filter((row): row is Setting => row instanceof Setting).flatMap(({ components }) => components);
 		};
 		expect(section().some(({ buttonText }) => buttonText === 'Turn rules off')).toBe(false);

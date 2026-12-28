@@ -2,7 +2,7 @@ import type { App as ObsidianApp, TFile } from 'obsidian';
 import { runPrompt } from '../src/commands/runPrompt';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { buildPromptFrontmatter } from '../src/storage/frontmatterSchema';
-import { obfuscate } from '../src/settings/secretStore';
+import { obfuscate } from './legacyKey';
 import { DEFAULT_SETTINGS } from '../src/settings/settingsSchema';
 import type { ProviderId } from '../src/providers/profiles';
 import type { PluginSettings } from '../src/settings/settingsSchema';

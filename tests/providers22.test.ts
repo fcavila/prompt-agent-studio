@@ -9,9 +9,9 @@ import { readModelChoice } from '../src/runs/modelChoice';
 import StudioSettingTab from '../src/settings/StudioSettingTab';
 import { ProviderFormModal } from '../src/settings/ProviderFormModal';
 import { ChoiceModal } from '../src/views/ChoiceModal';
-import { approveServer, bind, getProviderAccess } from '../src/settings/providerKeys';
-import { obfuscate } from '../src/settings/secretStore';
-import { ComponentStub, ElementStub, Notice, App, SecretComponent, Setting, language, requestUrl } from './__mocks__/obsidian';
+import { approveServer, bind, getProviderAccess, isApproved } from '../src/settings/providerKeys';
+import { obfuscate } from './legacyKey';
+import { ComponentStub, ElementStub, Notice, App, apiVersion, SecretComponent, Setting, language, requestUrl } from './__mocks__/obsidian';
 import { asApp, cleared, makeSettings, useMoment } from './helpers/vault';
 
 const SERVER: ProviderProfile = { id: 'router', name: 'Router', format: 'compatible', baseUrl: 'https://one.example/v1' };
@@ -202,6 +202,31 @@ describe('settings tab', () => {
 
 	const parts = (modal: { contentEl: unknown }): ComponentStub[] =>
 		(modal.contentEl as ElementStub).children.flatMap((child) => (child instanceof Setting ? child.components : []));
+
+	it('Obsidian 1.13 gets the same rows to draw and to search in, and is told when they change', async () => {
+		const { tab, plugin } = await openTab({ providers: [SERVER] });
+		const drawn = (tab.containerEl as unknown as ElementStub).children as unknown as Setting[];
+		const sections = tab.getSettingDefinitions();
+		const names = sections.flatMap(({ heading, items }) => [...(heading ? [heading] : []), ...items.map(({ name }) => name)]);
+		expect(names).toEqual(drawn.map(({ nameText }) => nameText));
+		for (const item of sections.flatMap(({ items }) => items)) {
+			expect(item.name !== '' || item.searchable === false).toBe(true);
+			const row = new Setting(new ElementStub());
+			// What it gives back would be taken for a cleanup function.
+			expect(item.render(row as never)).toBeUndefined();
+			expect(row).toMatchObject({ nameText: item.name, descText: item.desc ?? '' });
+		}
+
+		apiVersion.minor = 13;
+		const update = jest.spyOn(tab, 'update');
+		const approve = sections.flatMap(({ items }) => items).find(({ name }) => name === 'Router');
+		const row = new Setting(new ElementStub());
+		approve?.render(row as never);
+		await row.components.find(({ buttonText }) => buttonText === 'Approve address')?.onClickHandler?.();
+		apiVersion.minor = 11;
+		expect(isApproved(plugin.settings, SERVER)).toBe(true);
+		expect(update).toHaveBeenCalledTimes(1);
+	});
 
 	it('shows a keychain picker per provider, with an older key already chosen', async () => {
 		const app = new App();

@@ -1,57 +1,24 @@
 /**
- * Desktop-only obfuscation for stored provider keys (D-02). NOT a security
- * boundary — see the naming convention below (`obfuscate`/`deobfuscate`, never
- * `encrypt`/`decrypt`): the derivation key lives alongside the obfuscated
- * data (machine identity, not a secret held elsewhere), so this only
- * deters casual shoulder-surfing/screen-share, not a determined attacker.
- *
- * `crypto`/`os` imports MUST stay lazy (inside function bodies), never
- * top-level, so Node is only touched when a feature needs it. Callers own the `Platform.isDesktopApp` gate — this module
- * has no `obsidian` import and is independently unit-testable, mirroring
- * src/storage/slugify.ts.
+ * Reads the provider keys version 1.0 saved in `data.json`, to move them to
+ * Obsidian's keychain (`providerKeys.ts`). They were only obfuscated, NOT
+ * encrypted: the key comes from the computer's own name and user. Nothing is
+ * written this way any more.
  */
 
+import { nodeCrypto, nodeOs } from '../platform/node';
 import type { StoredKey } from './settingsSchema';
 
-const ALGO = 'aes-256-gcm';
 const KEY_SALT = 'prompt-agent-studio-salt';
 
-function deriveKey(): Buffer {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const { scryptSync } = require('crypto') as typeof import('crypto');
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const { hostname, platform, userInfo } = require('os') as typeof import('os');
-	const material = `${hostname()}|${platform()}|${userInfo().username}`;
-	return scryptSync(material, KEY_SALT, 32);
-}
+const fromHex = (hex: string): Uint8Array =>
+	Uint8Array.from(hex.match(/../g) ?? [], (pair) => parseInt(pair, 16));
 
-/** 1.0's writer. Nothing in the plugin calls it any more; tests use it to build 1.0 data for the migration. */
-export function obfuscate(plaintext: string): StoredKey {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const { createCipheriv, randomBytes } = require('crypto') as typeof import('crypto');
-	const key = deriveKey();
-	const iv = randomBytes(12);
-	const cipher = createCipheriv(ALGO, key, iv);
-	const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-	return {
-		iv: iv.toString('hex'),
-		tag: cipher.getAuthTag().toString('hex'),
-		ciphertext: ciphertext.toString('hex'),
-	};
-}
-
+/** Throws when the key was saved on another computer or its data changed: the caller depends on it. */
 export function deobfuscate(stored: StoredKey): string {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
-	const { createDecipheriv } = require('crypto') as typeof import('crypto');
-	const key = deriveKey();
-	const decipher = createDecipheriv(ALGO, key, Buffer.from(stored.iv, 'hex'));
-	decipher.setAuthTag(Buffer.from(stored.tag, 'hex'));
-	// Throws if the key is wrong (machine changed) or the data is tampered
-	// with — this throw is what the caller's D-03 error-Notice path depends
-	// on; never swallow it here.
-	const plaintext = Buffer.concat([
-		decipher.update(Buffer.from(stored.ciphertext, 'hex')),
-		decipher.final(),
-	]);
-	return plaintext.toString('utf8');
+	const { createDecipheriv, scryptSync } = nodeCrypto();
+	const { hostname, platform, userInfo } = nodeOs();
+	const key = scryptSync(`${hostname()}|${platform()}|${userInfo().username}`, KEY_SALT, 32);
+	const decipher = createDecipheriv('aes-256-gcm', key, fromHex(stored.iv));
+	decipher.setAuthTag(fromHex(stored.tag));
+	return decipher.update(stored.ciphertext, 'hex', 'utf8') + decipher.final('utf8');
 }

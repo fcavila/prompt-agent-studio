@@ -1,6 +1,6 @@
 import type { App as ObsidianApp } from 'obsidian';
 import { SyncConfirmModal } from '../src/sync/SyncConfirmModal';
-import { App, Setting } from './__mocks__/obsidian';
+import { apiVersion, App, Setting } from './__mocks__/obsidian';
 
 /**
  * Direct unit coverage for `SyncConfirmModal`'s `submitted` flag + single
@@ -97,7 +97,8 @@ describe('SyncConfirmModal', () => {
 		expect(calls).toEqual([true]);
 	});
 
-	it('marks the Overwrite button as destructive via setWarning, not setCta', () => {
+	it.each([11, 13])('marks the Overwrite button as destructive, in Obsidian 1.%i', (minor) => {
+		apiVersion.minor = minor;
 		const app = makeApp();
 		const modal = new SyncConfirmModal(app as unknown as ObsidianApp, '/x/agent.md', () => undefined);
 
@@ -105,6 +106,7 @@ describe('SyncConfirmModal', () => {
 		const row = cancelOverwriteRow(modal);
 		const overwriteBtn = row.components[1];
 
+		apiVersion.minor = 11;
 		expect(overwriteBtn?.warningApplied).toBe(true);
 	});
 });

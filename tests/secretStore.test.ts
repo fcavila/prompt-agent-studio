@@ -1,4 +1,5 @@
-import { obfuscate, deobfuscate } from '../src/settings/secretStore';
+import { deobfuscate } from '../src/settings/secretStore';
+import { obfuscate } from './legacyKey';
 import type { StoredKey } from '../src/settings/settingsSchema';
 
 describe('secretStore', () => {

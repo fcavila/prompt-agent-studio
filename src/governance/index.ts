@@ -40,7 +40,8 @@ import type { LicenseSeller } from './seller';
 import { createServerSeller, STORE } from './serverSeller';
 import { approverName, readGovernanceSettings, saveApproverName } from './settings';
 import type { GovernanceSettings } from './settings';
-import { renderGovernanceSection } from './settingsSection';
+import type { SettingsSection } from '../settings/rows';
+import { governanceSection } from './settingsSection';
 import { simulatedSeller } from './simulatedSeller';
 
 export { readGovernanceSettings };
@@ -399,8 +400,8 @@ export class Governance implements Gate {
 		}
 	}
 
-	renderSettings(containerEl: HTMLElement, redraw: () => void): void {
-		if (this.license) renderGovernanceSection(containerEl, this, this.license, redraw);
+	settingsSections(redraw: () => void): SettingsSection[] {
+		return this.license ? [governanceSection(this, this.license, redraw)] : [];
 	}
 
 	/** Checked here too: the button is not the only way in, and the license may end with the settings open. */

@@ -400,10 +400,9 @@
 }
 
 .studio-provider-status {
-	margin-bottom: var(--size-4-3);
+	margin-top: var(--size-4-1);
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
-	text-align: end;
 }
 
 .studio-provider-status.is-error,

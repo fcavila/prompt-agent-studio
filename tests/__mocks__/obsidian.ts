@@ -387,6 +387,10 @@ export class Vault {
 export class FileManager {
 	constructor(private vault: Vault) {}
 
+	async trashFile(file: TFile): Promise<void> {
+		await this.vault.delete(file);
+	}
+
 	async renameFile(file: TFile | TFolder, newPath: string): Promise<void> {
 		if (file instanceof TFile) return this.vault.rename(file, newPath);
 		this.vault.renameFolder(file.path, newPath);
@@ -869,7 +873,13 @@ export class ComponentStub {
 	/** Phase 8 addition (08-04): the destructive counterpart to `setCta()` above — same chainable no-op shape, but records `warningApplied` so `SyncConfirmModal`'s Overwrite button semantics can be asserted. */
 	warningApplied = false;
 
-	setWarning(): this {
+	/** The class Obsidian used for it before 1.13. */
+	setClass(cls: string): this {
+		if (cls === 'mod-warning') this.warningApplied = true;
+		return this;
+	}
+
+	setDestructive(): this {
 		this.warningApplied = true;
 		return this;
 	}
@@ -1055,6 +1065,7 @@ export class SecretComponent extends ComponentStub {
 
 export class Setting {
 	settingEl = new ElementStub('div');
+	descEl = new ElementStub('div');
 	nameText = '';
 	descText = '';
 	components: ComponentStub[] = [];
@@ -1162,6 +1173,10 @@ export class Modal {
 
 /** Base class stand-in for the real `PluginSettingTab` — `containerEl` is an `ElementStub`, `display()` is a no-op hook subclasses override. */
 export class PluginSettingTab {
+	update(): void {
+		/* Obsidian 1.13 and later: spied on where it matters */
+	}
+
 	containerEl: ElementStub;
 
 	constructor(
@@ -1300,3 +1315,7 @@ export class FileSystemAdapter {
 		return this.basePath;
 	}
 }
+
+/** The version of Obsidian a test runs in: the oldest the plugin supports, unless the test changes it. */
+export const apiVersion = { minor: 11 };
+export const requireApiVersion = (version: string): boolean => apiVersion.minor >= Number(version.split('.')[1]);

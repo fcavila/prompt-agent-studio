@@ -4,6 +4,7 @@ import { Modal, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { t } from '../i18n';
 import { renderDiff } from '../views/renderDiff';
+import { markDestructive } from '../views/destructive';
 
 export type SyncConfirmKind = 'restore' | 'delete';
 
@@ -38,9 +39,8 @@ export class SyncConfirmModal extends Modal {
 		new Setting(contentEl)
 			.addButton((btn) => btn.setButtonText(t('ui.cancel')).onClick(() => this.close()))
 			.addButton((btn) =>
-				btn
+				markDestructive(btn)
 					.setButtonText(t(`undo.${kind}`))
-					.setWarning()
 					.onClick(() => {
 						this.submitted = true;
 						this.close();

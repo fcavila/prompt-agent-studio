@@ -1,21 +1,44 @@
 /** The governance section of the settings tab: the license, and the button that opens the form. */
 
-import { Notice, Setting } from 'obsidian';
+import { Notice } from 'obsidian';
+import type { Setting } from 'obsidian';
 import { errorText, t } from '../i18n';
 import type { MessageKey } from '../i18n';
+import { introRow } from '../settings/rows';
+import type { SettingsRow, SettingsSection } from '../settings/rows';
 import type { Governance } from './index';
 import type { ActivationProblem, License } from './licenseKey';
 
-export function renderGovernanceSection(containerEl: HTMLElement, governance: Governance, license: License, redraw: () => void): void {
+export function governanceSection(governance: Governance, license: License, redraw: () => void): SettingsSection {
+	const isActive = license.status() === 'active';
+	const items: SettingsRow[] = [
+		introRow(t('gov.sectionDesc')),
+		{ name: t('gov.license'), desc: describe(license), render: (row) => renderLicense(row, governance, license, redraw) },
+		{
+			name: t('gov.configure'),
+			desc: t(isActive ? (governance.isEnabled ? 'gov.configureOn' : 'gov.configureOff') : 'gov.configureLocked'),
+			render: (row) => {
+				row.addButton((btn) =>
+					btn
+						.setButtonText(t('gov.configure'))
+						.setDisabled(!isActive)
+						.onClick(() => governance.openForm(redraw))
+				);
+			},
+		},
+	];
+	// With a license, they are in the form.
+	if (!isActive && governance.hasDataRules) items.push(rulesRow(governance, redraw));
+	return { type: 'group', heading: t('gov.heading'), items };
+}
+
+function renderLicense(row: Setting, governance: Governance, license: License, redraw: () => void): void {
 	const { seller } = governance;
 	const status = license.status();
 	const isActive = status === 'active';
-	new Setting(containerEl).setName(t('gov.heading')).setDesc(t('gov.sectionDesc')).setHeading();
 	if (seller?.testKeys) {
-		containerEl.createEl('p', { cls: 'studio-warning', text: t('gov.simulated', { keys: seller.testKeys.join(', ') }) });
+		row.descEl.createEl('p', { cls: 'studio-warning', text: t('gov.simulated', { keys: seller.testKeys.join(', ') }) });
 	}
-
-	const row = new Setting(containerEl).setName(t('gov.license')).setDesc(describe(license));
 	const run = async (work: () => Promise<void>): Promise<void> => {
 		await work();
 		redraw();
@@ -54,7 +77,7 @@ export function renderGovernanceSection(containerEl: HTMLElement, governance: Go
 			);
 		}
 	}
-	if (!isActive && seller?.asksEmail) containerEl.createEl('p', { cls: 'studio-hint', text: t('gov.whatIsSent') });
+	if (!isActive && seller?.asksEmail) row.descEl.createEl('p', { cls: 'studio-hint', text: t('gov.whatIsSent') });
 	if (status !== 'none') {
 		row.addButton((btn) =>
 			btn.setButtonText(t('gov.check')).onClick(async () => {
@@ -73,18 +96,6 @@ export function renderGovernanceSection(containerEl: HTMLElement, governance: Go
 			})
 		);
 	}
-
-	new Setting(containerEl)
-		.setName(t('gov.configure'))
-		.setDesc(t(isActive ? (governance.isEnabled ? 'gov.configureOn' : 'gov.configureOff') : 'gov.configureLocked'))
-		.addButton((btn) =>
-			btn
-				.setButtonText(t('gov.configure'))
-				.setDisabled(!isActive)
-				.onClick(() => governance.openForm(redraw))
-		);
-	// With a license, they are in the form.
-	if (!isActive && governance.hasDataRules) renderRulesRow(containerEl, governance, redraw);
 }
 
 function messageOf(problem: ActivationProblem | undefined, asksEmail = false): MessageKey {
@@ -92,21 +103,24 @@ function messageOf(problem: ActivationProblem | undefined, asksEmail = false): M
 	return problem === 'invalid' && asksEmail ? 'gov.problem.code' : `gov.problem.${problem}`;
 }
 
-function renderRulesRow(containerEl: HTMLElement, governance: Governance, redraw: () => void): void {
-	new Setting(containerEl)
-		.setName(t('gov.dataRules'))
-		.setDesc(t('gov.dataRulesEnded'))
-		.addButton((btn) =>
-			btn.setButtonText(t('gov.dataRulesTurnOff')).onClick(async () => {
-				btn.setDisabled(true);
-				try {
-					await governance.turnDataRulesOff();
-				} catch (error) {
-					new Notice(t('action.failed', { error: errorText(error) }));
-				}
-				redraw();
-			})
-		);
+function rulesRow(governance: Governance, redraw: () => void): SettingsRow {
+	return {
+		name: t('gov.dataRules'),
+		desc: t('gov.dataRulesEnded'),
+		render: (row) => {
+			row.addButton((btn) =>
+				btn.setButtonText(t('gov.dataRulesTurnOff')).onClick(async () => {
+					btn.setDisabled(true);
+					try {
+						await governance.turnDataRulesOff();
+					} catch (error) {
+						new Notice(t('action.failed', { error: errorText(error) }));
+					}
+					redraw();
+				})
+			);
+		},
+	};
 }
 
 function describe(license: License): string {
