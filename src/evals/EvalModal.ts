@@ -6,6 +6,7 @@ import { errorText, t } from '../i18n';
 import type { ProviderId } from '../providers/profiles';
 import { runsFolder } from '../storage/paths';
 import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
+import { parseReport, renderComparison } from './compare';
 import { countCalls, findPlanProblems } from './runEval';
 import type { EvalPlan, VersionUnderTest } from './runEval';
 
@@ -19,6 +20,8 @@ export interface EvalResultRow {
 	seconds: number;
 	failures: number;
 	undecided: number;
+	/** The full report, answers included even when the vault only keeps numbers. */
+	report: string;
 	/** Undefined when the record could not be saved. */
 	open?: () => void;
 }
@@ -28,6 +31,7 @@ export interface EvalModalOptions {
 	type: EvalPlan['type'];
 	cases: EvalPlan['cases'];
 	versions: VersionUnderTest[];
+	links: EvalPlan['links'];
 	model?: ProviderModelChoice;
 	providerName: (id: ProviderId) => string;
 	pickModel: OpenModelModal;
@@ -70,10 +74,11 @@ export class EvalModal extends Modal {
 	}
 
 	private plan(): EvalPlan {
-		const { type, cases, versions } = this.options;
+		const { type, cases, versions, links } = this.options;
 		return {
 			type,
 			cases,
+			links,
 			versions: versions.filter((version) => this.versions.has(version)),
 			models: this.models,
 			repetitions: this.repetitions,
@@ -248,6 +253,7 @@ export class EvalModal extends Modal {
 		if (rows.some((row) => row.costUsd === undefined)) {
 			contentEl.createEl('p', { cls: 'studio-hint', text: t('eval.noCost') });
 		}
+		renderComparison(contentEl, rows.map((row) => ({ ...row, attempts: parseReport(row.report) })));
 	}
 
 	/** Closing does not stop a run in progress: its answers are still saved. */

@@ -6,7 +6,7 @@
  * (Fuse.js as the single ranking engine). All matching/ordering logic lives
  * in the injected `PromptIndex` (`../search/promptIndex`), so this class is
  * intentionally thin — keyboard navigation and live filter-as-you-type come
- * "for free" from `SuggestModal`, and `onOpenNote`/`onRun`/`onCopy` are
+ * "for free" from `SuggestModal`, and `onChoose`/`actions` are
  * injected (rather than this class calling `app.workspace`/`runPrompt()`
  * itself) so every action stays swappable/testable, mirroring how
  * `ProviderModelModal` resolves its choice via an injected `onSubmit`
@@ -32,16 +32,17 @@ export class PromptSearchModal extends SuggestModal<PromptMatch> {
 	constructor(
 		app: App,
 		private index: PromptIndex,
-		private onOpenNote: (path: string) => void,
-		private onRun: (path: string) => void,
-		private onCopy: (path: string) => void
+		private onChoose: (path: string) => void,
+		/** Without this one the modal only picks a prompt. */
+		private actions?: { run: (path: string) => void; copy: (path: string) => void }
 	) {
 		super(app);
 		// UI-SPEC (Surface Fix): scopes every `.suggestion-item`-touching rule in
 		// styles.css to this modal only, so the layout never leaks into the
 		// command palette, the native quick switcher, or other plugins' modals.
 		this.modalEl.addClass('prompt-search-modal');
-		this.setPlaceholder(t('search.placeholder'));
+		this.setPlaceholder(t(actions ? 'search.placeholder' : 'selection.pick'));
+		if (!actions) return;
 		this.setInstructions([
 			{ command: '↵', purpose: t('search.toOpen') },
 			{ command: '▶', purpose: t('search.toRun') },
@@ -80,9 +81,11 @@ export class PromptSearchModal extends SuggestModal<PromptMatch> {
 		if (metaParts.length > 0) {
 			row.createDiv({ cls: 'prompt-search-meta', text: metaParts.join(' · ') });
 		}
-		const actions = row.createDiv({ cls: 'prompt-search-actions' });
-		this.addAction(actions, 'play', t('search.runAria'), () => this.onRun(match.path));
-		this.addAction(actions, 'copy', t('search.copyAria'), () => this.onCopy(match.path));
+		const { actions } = this;
+		if (!actions) return;
+		const buttons = row.createDiv({ cls: 'prompt-search-actions' });
+		this.addAction(buttons, 'play', t('search.runAria'), () => actions.run(match.path));
+		this.addAction(buttons, 'copy', t('search.copyAria'), () => actions.copy(match.path));
 	}
 
 	/**
@@ -137,7 +140,7 @@ export class PromptSearchModal extends SuggestModal<PromptMatch> {
 
 	/** Enter/click on the row (outside the action icons) = Open — the least destructive default action (D-03). */
 	onChooseSuggestion(match: PromptMatch): void {
-		this.onOpenNote(match.path);
+		this.onChoose(match.path);
 	}
 
 	/** Debounce cleanup (D-09) — a still-pending timer from the last keystroke must not fire after the modal has closed. */

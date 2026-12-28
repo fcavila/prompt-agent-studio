@@ -4,6 +4,7 @@ import { ItemView, debounce, setIcon } from 'obsidian';
 import type { TFile, WorkspaceLeaf } from 'obsidian';
 import { errorText, t } from '../i18n';
 import type { DestinationStatus, LibraryItem } from '../library/library';
+import type { TestState } from '../evals/testState';
 import { NOTE_TYPES } from '../storage/frontmatterSchema';
 
 export const STUDIO_VIEW_TYPE = 'prompt-agent-studio-library';
@@ -20,6 +21,8 @@ export interface StudioViewActions {
 	showIssues(item: LibraryItem): void;
 	importFiles(): void;
 	runEval(file: TFile): void;
+	/** Results of a test, or of every test of a note. */
+	compareRuns(file: TFile): void;
 }
 
 const REFRESH_DELAY_MS = 600;
@@ -122,15 +125,29 @@ export class StudioView extends ItemView {
 		}
 		if (item.type === 'eval') {
 			this.iconButton(head, 'flask-conical', t('cmd.runEval'), () => this.actions.runEval(item.file));
+			this.iconButton(head, 'table', t('cmd.compareRuns'), () => this.actions.compareRuns(item.file));
 		}
-		if (item.type === 'prompt' || item.type === 'eval') return;
+		if (item.type === 'prompt' || item.type === 'eval') {
+			if (item.test) this.renderTest(row.createDiv({ cls: 'studio-panel-badges' }), item, item.test);
+			return;
+		}
 
 		this.iconButton(head, 'map-pin', t('cmd.destinations'), () => this.actions.editDestinations(item.file));
 		if (item.destinations.length > 0) {
 			this.iconButton(head, 'upload', t('cmd.sync'), () => void this.actions.sync(item.file));
 		}
 		const badges = row.createDiv({ cls: 'studio-panel-badges' });
+		if (item.test) this.renderTest(badges, item, item.test);
 		for (const status of item.destinations) this.renderBadge(badges, status);
+	}
+
+	private renderTest(parent: HTMLElement, item: LibraryItem, state: TestState): void {
+		const badge = parent.createEl('button', {
+			cls: ['studio-badge', `is-${state}`],
+			text: t(`test.${state}`),
+			attr: { 'aria-label': t('test.explain') },
+		});
+		badge.addEventListener('click', () => this.actions.compareRuns(item.file));
 	}
 
 	private renderBadge(parent: HTMLElement, status: DestinationStatus): void {

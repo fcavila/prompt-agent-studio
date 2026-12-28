@@ -438,3 +438,74 @@
 	white-space: pre-wrap;
 	user-select: text;
 }
+
+/* Comparison, help from AI and selection (2.1.6) */
+.studio-compare {
+	overflow-x: auto;
+	margin-top: var(--size-4-3);
+}
+
+.studio-compare:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.studio-compare table {
+	min-width: 100%;
+	border-collapse: collapse;
+}
+
+.studio-compare th,
+.studio-compare td {
+	min-width: 220px;
+	padding: var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	text-align: left;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+
+.studio-compare tr > :first-child {
+	min-width: 90px;
+}
+
+.studio-compare-criterion,
+.studio-compare details {
+	font-size: var(--font-ui-smaller);
+}
+
+.studio-compare-answer,
+.studio-answer {
+	margin-top: var(--size-4-1);
+	padding: var(--size-4-2);
+	max-height: 16em;
+	overflow: auto;
+	white-space: pre-wrap;
+	user-select: text;
+	background-color: var(--background-secondary);
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-small);
+}
+
+.studio-answer {
+	max-height: 50vh;
+}
+
+.studio-cases {
+	width: 100%;
+	resize: vertical;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+}
+
+.studio-panel button.studio-badge.is-passed {
+	color: var(--text-success);
+}
+
+.studio-panel button.studio-badge.is-untested {
+	color: var(--text-warning);
+}
+
+.studio-panel button.studio-badge.is-failed {
+	color: var(--text-error);
+}

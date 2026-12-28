@@ -37,6 +37,7 @@ async function open(load: () => Promise<LibraryItem[]>) {
 		showIssues: (shown) => calls.push(`issues ${shown.issues.length}`),
 		importFiles: () => calls.push('import'),
 		runEval: (file) => calls.push(`eval ${file.basename}`),
+		compareRuns: (file) => calls.push(`compare ${file.basename}`),
 	};
 	const view = new StudioView({ app: new App() } as unknown as WorkspaceLeaf, actions);
 	await view.onOpen();

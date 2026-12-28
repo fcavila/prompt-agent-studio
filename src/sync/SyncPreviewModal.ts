@@ -1,7 +1,8 @@
 /** Lists every file a sync would touch, with its difference. Only what is left on is written. */
 
 import { Modal, Setting } from 'obsidian';
-import type { App, ButtonComponent } from 'obsidian';
+import type { App, ButtonComponent, TFile } from 'obsidian';
+import type { TestState } from '../evals/testState';
 import { t } from '../i18n';
 import type { PlanItem } from '../targets/planSync';
 import { renderDiff } from '../views/renderDiff';
@@ -22,7 +23,9 @@ export class SyncPreviewModal extends Modal {
 		app: App,
 		private items: PlanItem[],
 		private again: boolean,
-		private onAnswer: (chosen: PlanItem[] | undefined) => void
+		private onAnswer: (chosen: PlanItem[] | undefined) => void,
+		/** Only for notes that have a test. Never a reason to hold a file back. */
+		private tests: Map<TFile, TestState> = new Map()
 	) {
 		super(app);
 		this.chosen = new Set(items.filter((item) => item.state !== 'blocked' && !needsDecision(item)));
@@ -71,6 +74,9 @@ export class SyncPreviewModal extends Modal {
 		});
 		const warnings = [...item.notes];
 		if (item.secret) warnings.unshift(t('sync.secretBody', { path: item.path, sample: item.secret }));
+		const test = item.state === 'remove' ? undefined : this.tests.get(item.file);
+		if (test === 'passed') parent.createEl('p', { cls: 'studio-hint', text: t('test.passed') });
+		else if (test) warnings.push(t(`test.${test}Sync`));
 		for (const text of warnings) parent.createEl('p', { cls: 'studio-warning', text });
 
 		const details = parent.createEl('details', { cls: 'studio-preview-details' });

@@ -1,7 +1,7 @@
 {
 	"id": "prompt-agent-studio",
 	"name": "Prompt and Agent Studio",
-	"version": "2.1.5",
+	"version": "2.1.6",
 	"minAppVersion": "1.11.4",
 	"description": "Create, test, version and sync AI prompts, agents and skills stored as Markdown notes.",
 	"author": "Flavio Avila",

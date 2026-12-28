@@ -416,7 +416,7 @@ describe('tests', () => {
 			onProgress: () => undefined,
 		});
 		expect(reportBody(result!, [])).toContain('resposta-secreta');
-		const numbers = reportBody(result!, [], true);
+		const numbers = reportBody(result!, [], { metricsOnly: true });
 		expect(numbers).not.toMatch(/secret|segredo|tom bom/);
 		expect(numbers).toContain('## Case 1 (2)');
 	});

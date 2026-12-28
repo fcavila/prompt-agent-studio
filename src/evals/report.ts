@@ -1,7 +1,7 @@
 /** The Markdown of a `type: run` note made by a test. */
 
 import { t } from '../i18n';
-import type { VariantResult } from './runEval';
+import type { Attempt, VariantResult } from './runEval';
 
 /** A fence longer than any run of backticks inside, so an answer can never break out of it. */
 export function fenced(text: string): string {
@@ -13,11 +13,20 @@ export function fenced(text: string): string {
 const MARKS = { true: '✅', false: '❌', undefined: '❔' } as const;
 
 /** `metricsOnly` leaves out every text of the test and of the answers, criteria included. */
-export function reportBody(result: VariantResult, notes: string[], metricsOnly = false): string {
+export function reportBody(
+	result: VariantResult,
+	notes: string[],
+	{ metricsOnly = false, costOf }: { metricsOnly?: boolean; costOf?: (attempt: Attempt) => number | undefined } = {}
+): string {
 	const blocks = notes.length > 0 ? [notes.map((note) => `- ${note}`).join('\n')] : [];
 	const caseNumbers = [...new Set(result.attempts.map((attempt) => attempt.caseName))];
-	for (const { caseName, repetition, seconds, outcome, verdicts } of result.attempts) {
-		blocks.push(`## ${t('eval.case')} ${metricsOnly ? caseNumbers.indexOf(caseName) + 1 : caseName} (${repetition}) — ${seconds.toFixed(1)} s`);
+	for (const attempt of result.attempts) {
+		const { caseName, repetition, seconds, outcome, verdicts } = attempt;
+		const name = metricsOnly ? caseNumbers.indexOf(caseName) + 1 : caseName;
+		const cost = costOf?.(attempt);
+		// `compare.ts` reads this heading back.
+		const price = cost === undefined ? '' : ` · US$ ${cost.toFixed(4)}`;
+		blocks.push(`## ${t('eval.case')} ${name} (${repetition}) — ${seconds.toFixed(1)} s${price}`);
 		if (!outcome.ok) {
 			blocks.push(t('run.failedInline', { error: metricsOnly ? outcome.reason : outcome.error }));
 			continue;

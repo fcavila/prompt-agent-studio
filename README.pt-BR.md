@@ -39,6 +39,10 @@ As notas ficam em `AI Studio/Studio`, e você pode escolher outra pasta principa
 | Ver versões | Compara duas versões e restaura uma antiga |
 | Criar teste para esta nota | Cria uma nota `type: eval` com o primeiro caso para preencher |
 | Rodar teste | Compara versões e modelos com os casos da nota de teste aberta |
+| Sugerir casos de teste com IA | Pede ao modelo da nota de 3 a 5 casos, que você revisa antes de salvar |
+| Comparar resultados de testes | Põe as respostas registradas lado a lado: uma coluna por versão e modelo, uma linha por caso |
+| Melhorar com IA | Pede ao modelo da nota um texto melhor e mostra as mudanças antes de trocar |
+| Rodar prompt na seleção | Roda um prompt no texto selecionado em qualquer nota. Também está no menu do botão direito |
 
 O changelog de um agente pode ficar na própria nota ou em uma nota separada por agente (`<pasta>/<nome>-changelog.md`). Escolha em **Destino do changelog**, nas configurações.
 
@@ -53,6 +57,7 @@ O plugin separa o prompt das respostas pela linha `<!-- pas:response -->`. Tudo 
 | `{{idioma\|português\|inglês}}` | Lista de opções. Com padrão: `{{idioma=inglês\|português\|inglês}}` |
 | `{{note}}` | Texto da nota aberta, ou da última que você abriu antes do prompt |
 | `{{selection}}` | Texto selecionado nessa nota. Ela precisa estar aberta em alguma aba |
+| `{{[[Nota]]}}` | Texto dessa nota, sem as Properties. Links dentro dela não são seguidos. Se a nota não existir, o prompt não roda |
 
 Tudo aparece no formulário antes do envio e pode ser alterado. O `|` e o `=` agora têm esse significado: um nome de variável antigo que use um deles precisa ser trocado.
 
@@ -83,6 +88,8 @@ Cada versão é uma nota em `AI Studio/Snapshots`, com o texto que vai ao modelo
 - `regex` que demora mais de 2 segundos fica sem decisão.
 - `juiz` faz uma chamada a mais por resposta e recebe o prompt e a resposta. Se ele não responder com clareza, o critério fica sem decisão e não entra na nota.
 - Antes de rodar, a janela mostra quantas chamadas serão feitas. Nada é enviado antes de você confirmar.
+- As respostas aparecem lado a lado ao fim do teste, e depois em **Comparar resultados de testes**. Com repetições, cada critério mostra quantas vezes passou.
+- O painel e a prévia da sincronização mostram se o texto atual foi aprovado, falhou ou não foi testado. O resultado deixa de valer quando o texto, os casos ou uma nota ligada mudam. Isso nunca impede de sincronizar.
 - Cada combinação de versão e modelo vira uma nota em `AI Studio/Runs`, com as respostas completas. A Base `AI Studio/execucoes.base` mostra todas em uma tabela.
 - O custo aparece depois que você clica em **Atualizar preços**, ou digita os seus, nas configurações.
 - A janela estima o custo antes de rodar. O teste para se um limite de gastos for atingido e guarda o que já recebeu.

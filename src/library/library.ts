@@ -5,6 +5,8 @@ import type { App, TFile } from 'obsidian';
 import { errorText } from '../i18n';
 import { checkNote } from '../quality/checkNote';
 import type { QualityIssue } from '../quality/checkNote';
+import { TestIndex } from '../evals/testState';
+import type { TestState } from '../evals/testState';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { NOTE_TYPES } from '../storage/frontmatterSchema';
 import type { NoteType } from '../storage/frontmatterSchema';
@@ -28,6 +30,8 @@ export interface LibraryItem {
 	type: NoteType;
 	destinations: DestinationStatus[];
 	issues: QualityIssue[];
+	/** Absent when the note has no test. */
+	test?: TestState;
 }
 
 export function noteTypeOf(app: App, file: TFile): NoteType | undefined {
@@ -37,18 +41,27 @@ export function noteTypeOf(app: App, file: TFile): NoteType | undefined {
 
 export async function loadLibrary(app: App, settings: PluginSettings): Promise<LibraryItem[]> {
 	const items: Promise<LibraryItem>[] = [];
+	const tests = new TestIndex(app, settings);
 	for (const file of app.vault.getMarkdownFiles()) {
 		const type = noteTypeOf(app, file);
-		if (type) items.push(loadItem(app, settings, file, type));
+		if (type) items.push(loadItem(app, settings, file, type, tests));
 	}
 	return (await Promise.all(items)).sort((a, b) => a.file.basename.localeCompare(b.file.basename));
 }
 
 /** One unreadable note becomes one item with an error, never an empty panel. */
-async function loadItem(app: App, settings: PluginSettings, file: TFile, type: NoteType): Promise<LibraryItem> {
+async function loadItem(
+	app: App,
+	settings: PluginSettings,
+	file: TFile,
+	type: NoteType,
+	tests: TestIndex
+): Promise<LibraryItem> {
 	const item: LibraryItem = { file, type, destinations: [], issues: [] };
-	if (type === 'prompt' || type === 'eval') return item;
+	if (type === 'eval') return item;
 	try {
+		item.test = await tests.stateOf(file);
+		if (type === 'prompt') return item;
 		if (Platform.isDesktopApp) item.destinations = await statusesOf(app, settings, file);
 		if (type === 'instructions') return item;
 		const { frontmatter, body } = readNote(await app.vault.read(file));

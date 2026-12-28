@@ -21,6 +21,10 @@ export interface RunRecord {
 	inputTokens?: number;
 	outputTokens?: number;
 	costUsd?: number;
+	/** Identifies the text and the cases of a finished test; see `testState.ts`. */
+	fingerprint?: string;
+	/** Some text in the run came from a private note. */
+	isPrivate?: boolean;
 	/** Average time of one answer. */
 	seconds: number;
 	body: string;
@@ -38,12 +42,13 @@ export function buildRunFrontmatter(record: RunRecord): Record<string, unknown> 
 		['runSeconds', Math.round(record.seconds * 10) / 10],
 		['runTest', record.evalPath],
 		['runPassRate', record.passRate === undefined ? undefined : Math.round(record.passRate * 10) / 10],
+		['runFingerprint', record.fingerprint],
 		['runInputTokens', record.inputTokens],
 		['runOutputTokens', record.outputTokens],
 		['runCost', record.costUsd === undefined ? undefined : Number(record.costUsd.toFixed(6))],
 	];
 	const known = values.filter(([, value]) => value !== undefined);
-	return { type: 'run', ...Object.fromEntries(known.map(([key, value]) => [propertyName(key), value])) };
+	return { type: 'run', ...(record.isPrivate ? { private: true } : {}), ...Object.fromEntries(known.map(([key, value]) => [propertyName(key), value])) };
 }
 
 /** Model names may contain `/` and `:`, which a file name cannot. */

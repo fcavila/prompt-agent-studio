@@ -6,22 +6,25 @@ import type { FinishedRun } from '../commands/runPrompt';
 import { ItemFormModal } from '../commands/ItemFormModal';
 import { EvalModal } from '../evals/EvalModal';
 import type { EvalResultRow } from '../evals/EvalModal';
+import { CompareModal } from '../evals/CompareModal';
+import type { RecordedRun } from '../evals/CompareModal';
+import { parseReport } from '../evals/compare';
 import { evalTemplate, parseEval } from '../evals/parseEval';
 import { fenced, reportBody } from '../evals/report';
-import { ASSUMED_ANSWER_TOKENS, estimateCost, judgeCost, plannedTexts, runEval, summarize } from '../evals/runEval';
-import type { Call, EvalPlan, VariantResult } from '../evals/runEval';
+import { ASSUMED_ANSWER_TOKENS, estimateCost, judgeCost, findPlanProblems, plannedTexts, runEval, summarize } from '../evals/runEval';
+import type { Attempt, Call, EvalPlan, VariantResult } from '../evals/runEval';
+import { testFingerprint } from '../evals/testState';
 import { errorText, t } from '../i18n';
 import { detectVariables } from '../prompts/variables';
 import { openRun } from '../privacy/outgoing';
-import type { Permit } from '../privacy/outgoing';
+import type { Destination, Permit } from '../privacy/outgoing';
+import { destinationFor } from '../runs/destination';
 import { readModelChoice } from '../runs/modelChoice';
 import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
 import { costOf, priceLookup } from '../runs/pricing';
 import { limitReached, money } from '../runs/spending';
 import { generateRunsBase, saveRunRecord } from '../runs/runLog';
 import type { RunRecord } from '../runs/runLog';
-import { addressProblem, getProviderAccess } from '../settings/providerKeys';
-import type { ProviderAccess } from '../settings/providerKeys';
 import { providerName } from '../providers/profiles';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { buildEvalFrontmatter } from '../storage/frontmatterSchema';
@@ -30,11 +33,20 @@ import { readProperty } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import type { VaultStorage } from '../storage/vaultStorage';
 import { versionedType } from '../versions/instructionText';
-import { listSnapshots, readNoteState, restoreSnapshot, sameState, saveSnapshot, versionLabel } from '../versions/snapshots';
+import { listSnapshots, readNoteState, replaceNoteText, restoreSnapshot, sameState, saveSnapshot, versionLabel } from '../versions/snapshots';
+import type { NoteState } from '../versions/snapshots';
 import { VersionsModal } from '../versions/VersionsModal';
+import { casesRequest, comparePlaceholders, improveRequest, readCases, readImproved } from './assistant';
+import type { Request } from './assistant';
+import { ImproveModal } from './ImproveModal';
+import { readLinkedNotes } from './noteContext';
+import { SuggestedCasesModal } from './SuggestedCasesModal';
 
 /** Older versions can still be compared through "View versions". */
 const VERSIONS_OFFERED = 10;
+const RUNS_OFFERED = 30;
+/** The results of one test are recorded one right after the other. */
+const SAME_TEST_MS = 60_000;
 
 export interface LabDeps {
 	app: App;
@@ -86,26 +98,35 @@ export class Lab {
 	}
 
 	async createEval(file: TFile): Promise<void> {
+		const { type, text } = await readNoteState(this.deps.app, file);
+		const isPrompt = type === 'prompt';
+		await this.createEvalNote(file, evalTemplate(!isPrompt, isPrompt ? detectVariables(text) : []));
+	}
+
+	private async createEvalNote(file: TFile, body: string): Promise<void> {
 		const { app, vaultStorage, openNote } = this.deps;
 		const folder = studioFolder();
-		const { type, text } = await readNoteState(app, file);
 		const base = `${file.basename}-${noteLanguage() === 'pt' ? 'teste' : 'test'}`;
 		let name = base;
 		for (let n = 2; app.vault.getAbstractFileByPath(`${folder}/${name}.md`); n++) name = `${base}-${n}`;
-		const isPrompt = type === 'prompt';
-		const body = evalTemplate(!isPrompt, isPrompt ? detectVariables(text) : []);
 		await openNote(await vaultStorage.createNote(folder, name, body, () => buildEvalFrontmatter(file.path)));
 	}
 
-	/** Opens the dialog. Nothing is sent until the user confirms the number of calls. */
-	async openEval(file: TFile): Promise<void> {
-		const { app, pickModel } = this.deps;
+	private async readEval(file: TFile): Promise<{ target: TFile; body: string }> {
+		const { app } = this.deps;
 		const { frontmatter, body } = readNote(await app.vault.read(file));
 		if (frontmatter.type !== 'eval') throw new Error(t('eval.notEval'));
 		const written = readProperty(frontmatter, 'evalTarget');
 		const targetPath = typeof written === 'string' ? written : '';
 		const target = app.vault.getAbstractFileByPath(targetPath);
 		if (!(target instanceof TFile)) throw new Error(t('eval.noTarget', { path: targetPath }));
+		return { target, body };
+	}
+
+	/** Opens the dialog. Nothing is sent until the user confirms the number of calls. */
+	async openEval(file: TFile): Promise<void> {
+		const { app, pickModel } = this.deps;
+		const { target, body } = await this.readEval(file);
 		const { cases, problems } = parseEval(body);
 		if (problems.length > 0) throw new Error(problems.join('\n'));
 
@@ -127,12 +148,18 @@ export class Lab {
 			type,
 			cases,
 			versions,
+			links: (await this.linksOf({ type, versions }, target)).values,
 			model: readModelChoice(targetFrontmatter, this.deps.getSettings()),
 			providerName: (id) => this.nameOf(id),
 			pickModel,
 			describeCost: (plan) => this.describeCost(plan),
 			run: (plan, isStopped, onProgress) => this.runPlan(plan, file, target, isStopped, onProgress),
 		}).open();
+	}
+
+	/** Only a prompt has links to fill in; in the other notes they are plain text. */
+	private linksOf({ type, versions }: Pick<EvalPlan, 'type' | 'versions'>, target: TFile) {
+		return readLinkedNotes(this.deps.app, type === 'prompt' ? versions.map(({ text }) => text) : [], target.path);
 	}
 
 	private describeCost(plan: EvalPlan): string[] {
@@ -147,7 +174,7 @@ export class Lab {
 	}
 
 	private async runPlan(
-		plan: EvalPlan,
+		chosen: EvalPlan,
 		evalFile: TFile,
 		target: TFile,
 		isStopped: () => boolean,
@@ -155,28 +182,27 @@ export class Lab {
 	): Promise<EvalResultRow[] | undefined> {
 		const { app } = this.deps;
 		const settings = { ...this.deps.getSettings() };
-		const access = new Map<string, ProviderAccess & { ok: true }>();
-		for (const { provider } of [...plan.models, ...(plan.judge ? [plan.judge] : [])]) {
-			const found = getProviderAccess(app, settings, provider);
-			if (!found.ok) {
-				throw new Error(addressProblem(found.missing) ?? t('run.noKey', { provider: this.nameOf(provider) }));
-			}
-			access.set(provider, found);
+		// Read again: what is sent, and which private notes it comes from, must match what the notes say now.
+		const linked = await this.linksOf(chosen, target);
+		if (linked.problems.length > 0) throw new Error(linked.problems.join('\n'));
+		const plan = { ...chosen, links: linked.values };
+		const destinations = new Map<ProviderModelChoice, Destination>();
+		for (const choice of [...plan.models, ...(plan.judge ? [plan.judge] : [])]) {
+			destinations.set(choice, destinationFor(app, settings, choice));
 		}
-		const destinationOf = ({ provider, model }: ProviderModelChoice) => {
-			const allowed = access.get(provider);
-			if (!allowed) throw new Error(t('run.noProfile'));
-			return { ...allowed, model };
-		};
 		const permit = await openRun({
 			app,
 			settings,
-			sources: [evalFile, target],
-			destinations: [...plan.models, ...(plan.judge ? [plan.judge] : [])].map(destinationOf),
+			sources: [evalFile, target, ...linked.sources],
+			destinations: [...destinations.values()],
 			texts: plannedTexts(plan),
 		});
 		if (!permit) return undefined;
-		const call: Call = (choice, prompt, systemPrompt) => permit.send(destinationOf(choice), prompt, systemPrompt);
+		const call: Call = (choice, prompt, systemPrompt) => {
+			const destination = destinations.get(choice);
+			if (!destination) throw new Error(t('run.noProfile'));
+			return permit.send(destination, prompt, systemPrompt);
+		};
 
 		const results = await runEval(plan, {
 			call,
@@ -212,6 +238,12 @@ export class Lab {
 		}
 		if (summary.undecided > 0) notes.push(t('eval.undecided', { count: summary.undecided }));
 		const provider = this.nameOf(result.choice.provider);
+		const costOfAttempt = ({ outcome }: Attempt) => (outcome.ok ? costOf(priceOf(result.choice), outcome.usage) : undefined);
+		const report = (metricsOnly?: boolean) => reportBody(result, notes, { metricsOnly, costOf: costOfAttempt });
+		// A test that was stopped, or that has nothing but passes and doubts, must not count as passed.
+		const decided = summary.undecided === 0 || (summary.passRate ?? 100) < 100;
+		const complete = result.attempts.length === plan.cases.length * plan.repetitions && decided;
+		const tested = plan.versions.find(({ label }) => label === result.version)?.text;
 		const record: RunRecord = {
 			...summary,
 			notePath: target.path,
@@ -221,7 +253,9 @@ export class Lab {
 			model: result.choice.model,
 			evalPath: evalFile.path,
 			calls: result.attempts.length,
-			body: permit.forRecord(reportBody(result, notes, settings.metricsOnly)),
+			fingerprint: complete && tested !== undefined ? testFingerprint(tested, plan.cases, plan.links) : undefined,
+			isPrivate: permit.isPrivate,
+			body: permit.forRecord(report(settings.metricsOnly)),
 		};
 		let saved: TFile | undefined;
 		try {
@@ -234,8 +268,132 @@ export class Lab {
 			...summary,
 			version: result.version,
 			model: `${provider} / ${result.choice.model}`,
+			report: report(),
 			open: saved && (() => void this.deps.openNote(saved)),
 		};
+	}
+
+	/** `file` is a test, or a note that has tests. */
+	async openComparison(file: TFile): Promise<void> {
+		const { app } = this.deps;
+		const found = app.vault.getMarkdownFiles().flatMap((run) => {
+			const frontmatter = (app.metadataCache.getFileCache(run)?.frontmatter ?? {}) as Record<string, unknown>;
+			const test = readProperty(frontmatter, 'runTest');
+			const isMine = test === file.path || (test !== undefined && readProperty(frontmatter, 'runTarget') === file.path);
+			return frontmatter.type === 'run' && isMine ? [{ run, frontmatter, test, date: String(readProperty(frontmatter, 'runDate')) }] : [];
+		});
+		found.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.run.path.localeCompare(b.run.path)));
+		const [newest] = found;
+		if (!newest) throw new Error(t('compare.none'));
+		const chosen = new Set<RecordedRun>();
+		const runs = found.slice(0, RUNS_OFFERED).map(({ run, frontmatter, test, date }) => {
+			const text = (key: 'runVersion' | 'runProvider' | 'runModel') => {
+				const value = readProperty(frontmatter, key);
+				return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+			};
+			const number = (key: 'runPassRate' | 'runCost') => {
+				const value = readProperty(frontmatter, key);
+				return typeof value === 'number' ? value : undefined;
+			};
+			const model = `${text('runProvider')} / ${text('runModel')}`;
+			const when = date.replace('T', ' ').slice(0, 16);
+			const recorded: RecordedRun = {
+				date: when,
+				version: text('runVersion'),
+				model,
+				load: async () => ({
+					version: `${text('runVersion')} · ${when}`,
+					model,
+					passRate: number('runPassRate'),
+					costUsd: number('runCost'),
+					attempts: parseReport(readNote(await app.vault.read(run)).body),
+				}),
+			};
+			if (test === newest.test && Date.parse(newest.date) - Date.parse(date) <= SAME_TEST_MS) chosen.add(recorded);
+			return recorded;
+		});
+		new CompareModal(app, file.basename, runs, chosen).open();
+	}
+
+	/** `file` is a note to test, or a test to add cases to. Nothing is saved or run before the user reads the cases. */
+	async suggestCases(file: TFile): Promise<void> {
+		const { app, vaultStorage, openNote } = this.deps;
+		const isEval = readNote(await app.vault.read(file)).frontmatter.type === 'eval';
+		const { target, body } = isEval ? await this.readEval(file) : { target: file, body: '' };
+		const state = await readNoteState(app, target);
+		if (!state.text) throw new Error(t('version.empty'));
+		const known = parseEval(body).cases.map(({ name }) => name);
+		const reply = await this.ask([file, target], casesRequest(state, known));
+		if (!reply) return;
+
+		const { type, text } = state;
+		const versions = [{ label: t('version.current'), text }];
+		const links = (await this.linksOf({ type, versions }, target)).values;
+		const findProblems = (written: string) => {
+			const { cases, problems } = parseEval(written);
+			return [...problems, ...findPlanProblems({ type, cases, versions, links })];
+		};
+		new SuggestedCasesModal(app, readCases(reply.text), findProblems, async (cases) => {
+			if (!isEval) return this.createEvalNote(target, `${t('eval.templateIntro')}\n\n${cases}\n`);
+			await vaultStorage.editContent(file, (raw) => `${raw.trimEnd()}\n\n${cases}\n`);
+			await openNote(file);
+		}).open();
+	}
+
+	async improve(file: TFile): Promise<void> {
+		const { app } = this.deps;
+		const before = await readNoteState(app, file);
+		if (!before.text) throw new Error(t('version.empty'));
+		const options = {
+			heading: t('cmd.improve'),
+			confirm: t('vars.Continue'),
+			description: { name: t('improve.goal'), hint: t('improve.goalHint') },
+		};
+		new ItemFormModal(app, options, ({ description }) => {
+			this.proposeText(file, before, description).catch(
+				(error) => new Notice(t('action.failed', { error: errorText(error) }), 0)
+			);
+		}).open();
+	}
+
+	private async proposeText(file: TFile, before: NoteState, goal: string): Promise<void> {
+		const reply = await this.ask([file], improveRequest(before, goal));
+		if (!reply) return;
+		const after = reply.truncated ? undefined : readImproved(reply.text);
+		if (!after) throw new Error(t('improve.incomplete'));
+		if (after === before.text) {
+			new Notice(t('improve.same'));
+			return;
+		}
+		const { lost, added } = before.type === 'prompt' ? comparePlaceholders(before.text, after) : { lost: [], added: [] };
+		const warnings = [
+			...(lost.length > 0 ? [t('improve.lost', { names: lost.join(', ') })] : []),
+			...(added.length > 0 ? [t('improve.added', { names: added.join(', ') })] : []),
+		];
+		new ImproveModal(this.deps.app, { title: file.basename, before: before.text, after, warnings }, () => {
+			replaceNoteText(this.deps, file, before, after, t('improve.reason')).then(
+				({ number }) => new Notice(t('improve.done', { number })),
+				(error) => new Notice(t('action.failed', { error: errorText(error) }), 0)
+			);
+		}).open();
+	}
+
+	/** One call to the model of the note, or to one the user picks. Undefined when the user cancels. */
+	private async ask(sources: TFile[], { system, prompt }: Request): Promise<{ text: string; truncated: boolean } | undefined> {
+		const { app, getSettings, pickModel } = this.deps;
+		const settings = getSettings();
+		// The last source is the note whose text is being worked on.
+		const note = sources[sources.length - 1];
+		const saved = note && readModelChoice(readNote(await app.vault.read(note)).frontmatter, settings);
+		const choice = saved ?? (await pickModel());
+		if (!choice) return undefined;
+		const destination = destinationFor(app, settings, choice);
+		const permit = await openRun({ app, settings, sources, destinations: [destination], texts: [prompt] });
+		if (!permit) return undefined;
+		const waiting = new Notice(t('assistant.waiting', { model: `${this.nameOf(choice.provider)} / ${choice.model}` }), 0);
+		const outcome = await permit.send(destination, prompt, system).finally(() => waiting.hide());
+		if (!outcome.ok) throw new Error(outcome.error);
+		return outcome;
 	}
 
 	/** Called after "Run prompt" when the user asked to keep every run. The answer is already in the note, so a failure here only warns. */
@@ -255,6 +413,7 @@ export class Lab {
 				...usage,
 				costUsd: costOf(priceLookup(this.deps.app, settings)(choice), usage),
 				seconds,
+				isPrivate: permit.isPrivate,
 				body: settings.metricsOnly ? '' : permit.forRecord(`${outcome.ok ? fenced(text) : text}\n`),
 			});
 		} catch (error) {

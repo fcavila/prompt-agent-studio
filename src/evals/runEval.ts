@@ -30,6 +30,8 @@ export interface EvalPlan {
 	models: ProviderModelChoice[];
 	repetitions: number;
 	judge?: ProviderModelChoice;
+	/** Text of the notes linked in the prompt. */
+	links?: Map<string, string>;
 }
 
 export type Call = (choice: ProviderModelChoice, prompt: string, systemPrompt?: string) => Promise<RunOutcome>;
@@ -57,7 +59,7 @@ export function countCalls(plan: EvalPlan): { answers: number; judge: number } {
 }
 
 /** What would make calls fail or say nothing, found before any money is spent. */
-export function findPlanProblems({ type, cases, versions }: Pick<EvalPlan, 'type' | 'cases' | 'versions'>): string[] {
+export function findPlanProblems({ type, cases, versions, links }: Pick<EvalPlan, 'type' | 'cases' | 'versions' | 'links'>): string[] {
 	const problems: string[] = [];
 	for (const test of cases) {
 		const add = (problem: string) => problems.push(t('eval.inCase', { name: test.name, problem }));
@@ -68,7 +70,7 @@ export function findPlanProblems({ type, cases, versions }: Pick<EvalPlan, 'type
 		if (test.input) add(t('eval.inputUnused'));
 		for (const { label, text } of versions) {
 			const missing = parseVariables(text).filter(
-				(spec) => !test.variables.get(spec.name) && initialValue(spec) === undefined
+				(spec) => !test.variables.get(spec.name) && !links?.has(spec.name) && initialValue(spec) === undefined
 			);
 			if (missing.length > 0) {
 				add(t('eval.missingVariables', { version: label, names: missing.map((spec) => spec.name).join(', ') }));
@@ -83,11 +85,11 @@ export const ASSUMED_ANSWER_TOKENS = 800;
 const ASSUMED_JUDGEMENT_TOKENS = 200;
 
 /** Undefined when the price of any model in the plan is unknown. */
-export function estimateCost({ type, cases, versions, models, judge, repetitions }: EvalPlan, priceOf: PriceOf): number | undefined {
+export function estimateCost({ type, cases, versions, models, judge, repetitions, links }: EvalPlan, priceOf: PriceOf): number | undefined {
 	const costs: Array<number | undefined> = [];
 	for (const { text } of versions) {
 		for (const test of cases) {
-			const sent = type === 'prompt' ? roughTokens(promptFor(text, test)) : roughTokens(text + test.input);
+			const sent = type === 'prompt' ? roughTokens(promptFor(text, test, links)) : roughTokens(text + test.input);
 			for (const model of models) {
 				costs.push(costOf(priceOf(model), { inputTokens: sent, outputTokens: ASSUMED_ANSWER_TOKENS }));
 				for (const criterion of test.criteria) {
@@ -103,16 +105,16 @@ export function estimateCost({ type, cases, versions, models, judge, repetitions
 }
 
 /** Everything the plan sends, except what the models will answer. */
-export function plannedTexts({ type, cases, versions }: EvalPlan): string[] {
+export function plannedTexts({ type, cases, versions, links }: EvalPlan): string[] {
 	const texts = type === 'prompt' ? [] : [...versions.map(({ text }) => text), ...cases.map(({ input }) => input)];
-	if (type === 'prompt') for (const { text } of versions) for (const test of cases) texts.push(promptFor(text, test));
+	if (type === 'prompt') for (const { text } of versions) for (const test of cases) texts.push(promptFor(text, test, links));
 	for (const { criteria } of cases) for (const criterion of criteria) if (criterion.kind === 'judge') texts.push(criterion.question);
 	return texts;
 }
 
 /** A blank value in the test means "not given", so the prompt's own default applies. */
-function promptFor(text: string, test: EvalCase): string {
-	return substituteVariables(text, new Map([...test.variables].filter(([, value]) => value)));
+function promptFor(text: string, test: EvalCase, links: EvalPlan['links'] = new Map()): string {
+	return substituteVariables(text, new Map([...links, ...[...test.variables].filter(([, value]) => value)]));
 }
 
 export interface EvalHooks {
@@ -165,7 +167,7 @@ async function attempt(
 	{ call, isStopped }: Pick<EvalHooks, 'call' | 'isStopped'>
 ): Promise<void> {
 	const isPrompt = plan.type === 'prompt';
-	const prompt = isPrompt ? promptFor(version.text, test) : test.input;
+	const prompt = isPrompt ? promptFor(version.text, test, plan.links) : test.input;
 	const startedAt = Date.now();
 	const outcome = await call(result.choice, prompt, isPrompt ? undefined : version.text);
 	const seconds = (Date.now() - startedAt) / 1000;

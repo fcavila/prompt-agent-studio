@@ -46,6 +46,10 @@ Notes are created in `AI Studio/Studio`; you can choose another main folder in t
 | View versions | Compares two versions and restores an old one |
 | Create test for this note | Creates a `type: eval` note with a first case to fill in |
 | Run test | Compares versions and models with the cases of the open test note |
+| Suggest test cases with AI | Asks the note's model for 3 to 5 cases, which you review before saving |
+| Compare test results | Puts recorded answers side by side: one column per version and model, one row per case |
+| Improve with AI | Asks the note's model for a better text and shows the changes before replacing anything |
+| Run prompt on selection | Runs a prompt on the text selected in any note. Also in the right-click menu |
 
 Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to the model.
 
@@ -58,6 +62,7 @@ Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to t
 | `{{language\|English\|French}}` | List of options. With a default: `{{language=French\|English\|French}}` |
 | `{{note}}` | Text of the open note, or of the last one you opened before the prompt |
 | `{{selection}}` | Text selected in that note, which must be open in a tab |
+| `{{[[Note]]}}` | Text of that note, without its Properties. Links inside it are not followed. If the note does not exist, the prompt does not run |
 
 ## Tests
 
@@ -80,6 +85,8 @@ Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to t
 - In agent, skill and instructions notes, use `### Input` for the user's message.
 - `judge` makes one more call per answer and receives the prompt and the answer.
 - Before a test runs, a window shows how many calls it will make. Nothing is sent until you confirm.
+- The answers appear side by side when the test ends, and later with **Compare test results**. With repetitions, each criterion shows how many times it passed.
+- The panel and the sync preview show whether the current text passed its tests, failed them or was not tested. The result stops counting when the text, the cases or a linked note change. It never prevents a sync.
 - Each combination of version and model becomes a note in `AI Studio/Runs`. Costs appear after you click **Update prices**, or enter your own, in the settings.
 
 ## AI providers

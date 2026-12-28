@@ -841,4 +841,92 @@ export const ptBR: Record<MessageKey, string> = {
 		'e mais {count}',
 	'set.useFolder':
 		'Usar a pasta encontrada',
+
+	// Comparison, test state, help from AI, selection, linked notes (2.1.6)
+	'cmd.runOnSelection':
+		'Rodar prompt na seleção',
+	'cmd.suggestCases':
+		'Sugerir casos de teste com IA',
+	'cmd.compareRuns':
+		'Comparar resultados de testes',
+	'cmd.improve':
+		'Melhorar com IA',
+	'ui.back':
+		'Voltar',
+	'vars.linked':
+		'Texto da nota ligada. O que você mudar aqui vale só para esta execução.',
+	'vars.linkMissing':
+		'a nota ligada {name} não foi encontrada',
+	'vars.linkWhole':
+		'{name} aponta para uma parte da nota. Use o link da nota inteira',
+	'selection.pick':
+		'Escolha um prompt para rodar no texto selecionado',
+	'selection.none':
+		'Selecione um texto em uma nota primeiro.',
+	'selection.replace':
+		'Substituir seleção',
+	'selection.confirm':
+		'Substituir',
+	'selection.below':
+		'Inserir abaixo',
+	'selection.copied':
+		'Resposta copiada.',
+	'selection.changed':
+		'Prompt and Agent Studio: o texto selecionado mudou ou a nota não está mais aberta, então nada foi gravado. Você ainda pode copiar a resposta.',
+	'compare.heading':
+		'Respostas lado a lado',
+	'compare.criterion':
+		'Critério {number}',
+	'compare.passed':
+		'{passed} de {total}',
+	'compare.answer':
+		'Resposta {number}',
+	'compare.choose':
+		'Escolher resultados para comparar ({count})',
+	'compare.none':
+		'ainda não há resultados de teste para esta nota',
+	'test.passed':
+		'Teste: aprovado',
+	'test.failed':
+		'Teste: falhou',
+	'test.untested':
+		'Teste: não feito com este texto',
+	'test.explain':
+		'Resultado dos testes com o texto como está agora',
+	'test.failedSync':
+		'Este texto falhou no último teste.',
+	'test.untestedSync':
+		'Este texto ainda não passou por um teste completo desde a última mudança.',
+	'assistant.waiting':
+		'Prompt and Agent Studio: aguardando {model}...',
+	'cases.heading':
+		'Casos sugeridos',
+	'cases.explain':
+		'Leia e ajuste o que precisar. Salvar não roda nada.',
+	'improve.goal':
+		'O que melhorar (opcional)',
+	'improve.goalHint':
+		'Por exemplo: respostas mais curtas. O texto desta nota é enviado ao modelo dela. Você vê as mudanças antes de qualquer troca.',
+	'improve.heading':
+		'Mudanças sugeridas para {title}',
+	'improve.explain':
+		'Se você aceitar, o texto atual é salvo antes como versão.',
+	'improve.apply':
+		'Aceitar',
+	'improve.lost':
+		'Variáveis ou links que sumiram: {names}',
+	'improve.added':
+		'Variáveis ou links novos: {names}',
+	'improve.incomplete':
+		'o modelo não devolveu um texto completo, então não há o que comparar. Tente de novo ou use outro modelo',
+	'improve.same':
+		'O modelo não sugeriu mudanças.',
+	'improve.reason':
+		'Antes de melhorar com IA',
+	'improve.done':
+		'Texto trocado. O anterior está na v{number}.',
+	'improve.changed':
+		'a nota mudou depois que o texto foi enviado, então nada foi trocado. Tente de novo',
+	'improve.marks':
+		'o texto sugerido tem uma das marcas usadas pelo plugin, então não foi usado',
 };

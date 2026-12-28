@@ -156,6 +156,31 @@ export async function restoreSnapshot(deps: VersionDeps, file: TFile, snapshot: 
 	return saved;
 }
 
+/**
+ * Puts a new text in the note, saving the current one as a version first.
+ * `before` is what the new text was made from: if the note is no longer that,
+ * nothing is replaced.
+ */
+export async function replaceNoteText(
+	deps: VersionDeps,
+	file: TFile,
+	before: NoteState,
+	text: string,
+	reason: string
+): Promise<SaveResult> {
+	if (!sameState(await readNoteState(deps.app, file), before)) throw new Error(t('improve.changed'));
+	const saved = await saveSnapshot(deps, file, reason);
+	await deps.vaultStorage.editContent(file, (raw) => {
+		const { body, bodyStart } = readNote(raw);
+		if (readInstructionText(before.type, body) !== before.text) throw new Error(t('improve.changed'));
+		const next = replaceInstructionText(before.type, body, text);
+		// A text with one of the plugin's own marks would break the note or lose its end.
+		if (readInstructionText(before.type, next) !== text) throw new Error(t('improve.marks'));
+		return raw.slice(0, bodyStart) + next;
+	});
+	return saved;
+}
+
 /** `v3` when the note is exactly its latest version, otherwise the word for "current". */
 export async function versionLabel(app: App, file: TFile): Promise<string> {
 	const [latest] = await listSnapshots(app, file.path);

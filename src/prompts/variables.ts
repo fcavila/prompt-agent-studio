@@ -32,10 +32,14 @@ export interface VariableSpec {
 	defaultValue?: string;
 	/** From `{{name|a|b}}`: the only values offered. */
 	options: string[];
+	/** From `{{[[Note]]}}`: the note whose text goes there. The name keeps the brackets. */
+	link?: string;
 }
 
 /** Parses what sits between the braces: `name`, `name=default`, `name|a|b` or `name=a|a|b`. */
 function parseSpec(inner: string): VariableSpec {
+	const link = /^\s*\[\[([^[\]|]+)(?:\|[^[\]]*)?\]\]\s*$/.exec(inner)?.[1]?.trim();
+	if (link) return { name: `[[${link}]]`, link, options: [] };
 	const [head = '', ...rest] = inner.split('|');
 	const equals = head.indexOf('=');
 	const name = (equals === -1 ? head : head.slice(0, equals)).trim();
@@ -66,8 +70,13 @@ export function parseVariables(promptBody: string): VariableSpec[] {
 	return [...specs.values()];
 }
 
+/** What the user fills in. Linked notes fill themselves; see `linkedNotes`. */
 export function detectVariables(promptBody: string): string[] {
-	return parseVariables(promptBody).map((spec) => spec.name);
+	return parseVariables(promptBody).filter((spec) => !spec.link).map((spec) => spec.name);
+}
+
+export function linkedNotes(promptBody: string): Array<{ name: string; link: string }> {
+	return parseVariables(promptBody).flatMap(({ name, link }) => (link ? [{ name, link }] : []));
 }
 
 /** The value a variable has before the user types anything; undefined when there is none. */

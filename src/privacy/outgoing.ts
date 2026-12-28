@@ -99,7 +99,8 @@ class OpenPermit {
 	constructor(
 		private app: App,
 		private settings: PluginSettings,
-		private isPrivate: boolean,
+		/** Some of the text comes from a private note, so whatever keeps the answer is private too. */
+		readonly isPrivate: boolean,
 		private hides: boolean,
 		private priceOf: PriceOf
 	) {}

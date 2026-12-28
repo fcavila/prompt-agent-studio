@@ -853,6 +853,94 @@ export const en = {
 		'and {count} more',
 	'set.useFolder':
 		'Use the folder found',
+
+	// Comparison, test state, help from AI, selection, linked notes (2.1.6)
+	'cmd.runOnSelection':
+		'Run prompt on selection',
+	'cmd.suggestCases':
+		'Suggest test cases with AI',
+	'cmd.compareRuns':
+		'Compare test results',
+	'cmd.improve':
+		'Improve with AI',
+	'ui.back':
+		'Back',
+	'vars.linked':
+		'Text of the linked note. Changes here apply only to this run.',
+	'vars.linkMissing':
+		'the linked note {name} was not found',
+	'vars.linkWhole':
+		'{name} points to a part of a note. Link the whole note instead',
+	'selection.pick':
+		'Choose a prompt to run on the selected text',
+	'selection.none':
+		'Select some text in a note first.',
+	'selection.replace':
+		'Replace selection',
+	'selection.confirm':
+		'Replace',
+	'selection.below':
+		'Insert below',
+	'selection.copied':
+		'Answer copied.',
+	'selection.changed':
+		'Prompt and Agent Studio: the selected text changed or the note is no longer open, so nothing was written. You can still copy the answer.',
+	'compare.heading':
+		'Answers side by side',
+	'compare.criterion':
+		'Criterion {number}',
+	'compare.passed':
+		'{passed} of {total}',
+	'compare.answer':
+		'Answer {number}',
+	'compare.choose':
+		'Choose results to compare ({count})',
+	'compare.none':
+		'there are no test results for this note yet',
+	'test.passed':
+		'Test: passed',
+	'test.failed':
+		'Test: failed',
+	'test.untested':
+		'Test: not run on this text',
+	'test.explain':
+		'Result of the tests with the text as it is now',
+	'test.failedSync':
+		'This text failed its last test.',
+	'test.untestedSync':
+		'This text has not been fully tested since it last changed.',
+	'assistant.waiting':
+		'Prompt and Agent Studio: waiting for {model}...',
+	'cases.heading':
+		'Suggested cases',
+	'cases.explain':
+		'Read them and change what you need. Nothing runs when you save.',
+	'improve.goal':
+		'What to improve (optional)',
+	'improve.goalHint':
+		'For example: shorter answers. The text of this note is sent to its model. You see the changes before anything is replaced.',
+	'improve.heading':
+		'Changes suggested for {title}',
+	'improve.explain':
+		'If you accept, the current text is saved as a version first.',
+	'improve.apply':
+		'Accept',
+	'improve.lost':
+		'Variables or links that disappeared: {names}',
+	'improve.added':
+		'New variables or links: {names}',
+	'improve.incomplete':
+		'the model did not return a complete text, so there is nothing to compare. Try again or use another model',
+	'improve.same':
+		'The model suggested no changes.',
+	'improve.reason':
+		'Before improving with AI',
+	'improve.done':
+		'Text replaced. The previous one is in v{number}.',
+	'improve.changed':
+		'the note changed after the text was sent, so nothing was replaced. Try again',
+	'improve.marks':
+		"the suggested text has one of the plugin's own marks, so it was not used",
 };
 
 export type MessageKey = keyof typeof en;

@@ -1,8 +1,10 @@
-/** Values for `{{selection}}` and `{{note}}`: what the user has open besides the prompt itself. */
+/** Values taken from notes: `{{selection}}`, `{{note}}` and `{{[[Linked note]]}}`. */
 
+import { getLinkpath } from 'obsidian';
 import type { App, TFile } from 'obsidian';
 import { t } from '../i18n';
-import { CONTEXT_VARIABLES } from '../prompts/variables';
+import { CONTEXT_VARIABLES, linkedNotes } from '../prompts/variables';
+import { extractPromptBody } from '../search/noteParsing';
 import { readNote } from '../storage/readNote';
 
 export type Prefill = Map<string, { value: string; hint: string }>;
@@ -31,4 +33,33 @@ export async function contextValues(app: App, source: TFile | null, names: strin
 		values.set(name, { value, hint: t(key, { note: source.basename }) });
 	}
 	return values;
+}
+
+export interface LinkedText {
+	/** By variable name, brackets included. */
+	values: Map<string, string>;
+	sources: TFile[];
+	/** One sentence for each link that cannot be used. */
+	problems: string[];
+}
+
+/** The text of every note linked with `{{[[Note]]}}`. One level only: a link inside that text stays as written. */
+export async function readLinkedNotes(app: App, texts: string[], sourcePath: string): Promise<LinkedText> {
+	const result: LinkedText = { values: new Map(), sources: [], problems: [] };
+	for (const { name, link } of texts.flatMap(linkedNotes)) {
+		if (result.values.has(name)) continue;
+		if (link.includes('#')) {
+			result.problems.push(t('vars.linkWhole', { name }));
+			continue;
+		}
+		const file = app.metadataCache.getFirstLinkpathDest(getLinkpath(link), sourcePath);
+		if (file?.extension !== 'md') {
+			result.problems.push(t('vars.linkMissing', { name }));
+			continue;
+		}
+		// Saved answers of a prompt note are not part of its text.
+		result.values.set(name, extractPromptBody(await app.vault.read(file)));
+		result.sources.push(file);
+	}
+	return result;
 }

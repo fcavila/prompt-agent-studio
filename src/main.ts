@@ -36,6 +36,10 @@ import { writeProperty } from './storage/properties';
 import { readNote } from './storage/readNote';
 import StudioSettingTab from './settings/StudioSettingTab';
 import { runPrompt } from './commands/runPrompt';
+import { readSelection, runOnSelection } from './commands/runOnSelection';
+import type { TextSelection } from './commands/runOnSelection';
+import { TestIndex } from './evals/testState';
+import type { TestState } from './evals/testState';
 import { ProviderModelModal } from './commands/ProviderModelModal';
 import { PromptIndex } from './search/promptIndex';
 import { PromptSearchModal } from './commands/PromptSearchModal';
@@ -51,7 +55,7 @@ import { SyncPreviewModal } from './sync/SyncPreviewModal';
 import { DestinationsModal, InstructionFilesModal } from './commands/DestinationsModal';
 import { ImportModal } from './commands/ImportModal';
 import { Lab } from './lab/lab';
-import { contextValues } from './lab/noteContext';
+import { contextValues, readLinkedNotes } from './lab/noteContext';
 import { lastValues, moveLastValues, rememberValues } from './prompts/lastValues';
 import { CONTEXT_VARIABLES } from './prompts/variables';
 import { movePrivateFolder } from './privacy/privateNotes';
@@ -211,6 +215,24 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		});
 
 		this.registerLibraryCommands();
+
+		this.addCommand({
+			id: 'run-on-selection',
+			name: t('cmd.runOnSelection'),
+			editorCallback: (editor, view) => this.pickPromptFor(readSelection(editor, view)),
+		});
+		this.registerEvent(
+			this.app.workspace.on('editor-menu', (menu, editor, view) => {
+				const selection = readSelection(editor, view);
+				if (!selection) return;
+				menu.addItem((item) =>
+					item
+						.setTitle(t('cmd.runOnSelection'))
+						.setIcon('play')
+						.onClick(() => this.pickPromptFor(selection))
+				);
+			})
+		);
 
 		this.addRibbonIcon('play', t('cmd.run'), () => {
 			void this.runActivePrompt();
@@ -749,6 +771,15 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		add('run-eval', 'cmd.runEval', () => {
 			void this.withActiveFile('guard.openEval', (file) => this.lab.openEval(file));
 		});
+		add('suggest-cases', 'cmd.suggestCases', () => {
+			void this.withActiveFile('guard.openVersioned', (file) => this.lab.suggestCases(file));
+		});
+		add('compare-runs', 'cmd.compareRuns', () => {
+			void this.withActiveFile('guard.openVersioned', (file) => this.lab.openComparison(file));
+		});
+		add('improve-with-ai', 'cmd.improve', () => {
+			void this.withActiveFile('guard.openVersioned', (file) => this.lab.improve(file));
+		});
 
 		this.registerView(
 			STUDIO_VIEW_TYPE,
@@ -765,6 +796,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 					importFiles: () => this.openImport(),
 					runEval: (file) => {
 						this.lab.openEval(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
+					},
+					compareRuns: (file) => {
+						this.lab.openComparison(file).catch((error) => new Notice(t('action.failed', { error: errorText(error) })));
 					},
 				})
 		);
@@ -833,8 +867,10 @@ export default class PromptAgentStudioPlugin extends Plugin {
 					settings: this.settings,
 					saveSettings: () => this.saveSettings(),
 					history: this.fileHistory,
-					choose: (items, again) =>
-						new Promise((resolve) => new SyncPreviewModal(this.app, items, again, resolve).open()),
+					choose: async (items, again) => {
+						const tests = await this.testStates(items.map((item) => item.file));
+						return new Promise((resolve) => new SyncPreviewModal(this.app, items, again, resolve, tests).open());
+					},
 				},
 				files
 			);
@@ -842,6 +878,17 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			new Notice(t('sync.failed', { error: errorText(error) }));
 		}
 		this.refreshPanel();
+	}
+
+	private async testStates(files: TFile[]): Promise<Map<TFile, TestState>> {
+		const index = new TestIndex(this.app, this.settings);
+		const states = new Map<TFile, TestState>();
+		for (const file of new Set(files)) {
+			// A note that cannot be read is already listed as blocked.
+			const state = await index.stateOf(file).catch(() => undefined);
+			if (state) states.set(file, state);
+		}
+		return states;
 	}
 
 	private async syncAll(): Promise<void> {
@@ -1023,20 +1070,46 @@ export default class PromptAgentStudioPlugin extends Plugin {
 						new Notice(t('guard.openFailed', { error: errorText(error) }))
 					);
 			},
-			(path) => {
-				// WR-04 (04-REVIEW.md): surface failures as a Notice — a bare
-				// `void` would swallow e.g. a corrupted-frontmatter throw from
-				// runPrompt's first processFrontMatter read.
-				this.runPromptFromSearch(path).catch((error) =>
-					new Notice(t('run.unexpected', { error: errorText(error) }))
-				);
-			},
-			(path) => {
-				this.copyPromptBody(path).catch(
-					() => new Notice(t('copy.failed'))
-				);
+			{
+				run: (path) => {
+					// WR-04 (04-REVIEW.md): surface failures as a Notice — a bare
+					// `void` would swallow e.g. a corrupted-frontmatter throw from
+					// runPrompt's first processFrontMatter read.
+					this.runPromptFromSearch(path).catch((error) =>
+						new Notice(t('run.unexpected', { error: errorText(error) }))
+					);
+				},
+				copy: (path) => {
+					this.copyPromptBody(path).catch(
+						() => new Notice(t('copy.failed'))
+					);
+				},
 			}
 		).open();
+	}
+
+	private pickPromptFor(selection: TextSelection | undefined): void {
+		if (!selection) {
+			new Notice(t('selection.none'));
+			return;
+		}
+		new PromptSearchModal(this.app, this.promptIndex, (path) => {
+			const file = this.app.vault.getAbstractFileByPath(path);
+			if (!(file instanceof TFile)) {
+				new Notice(t('guard.noteGone'));
+				return;
+			}
+			runOnSelection({
+				app: this.app,
+				vaultStorage: this.vaultStorage,
+				settings: this.settings,
+				file,
+				selection,
+				openModal: () => this.pickModel(),
+				openFillModal: this.buildOpenFillModal(file, selection),
+				onFinished: (run) => this.lab.recordPromptRun(file, run),
+			}).catch((error) => new Notice(t('action.failed', { error: errorText(error) }), 0));
+		}).open();
 	}
 
 	/**
@@ -1119,15 +1192,25 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	/**
 	 * Wraps `VariableFillModal` in a Promise that resolves the filled values, or
 	 * `undefined` on cancellation (D-17). Fields start with what is open
-	 * (`{{selection}}`, `{{note}}`) or with what was typed last time.
+	 * (`{{selection}}`, `{{note}}`), with the notes the prompt links to, or with
+	 * what was typed last time. A link that leads nowhere stops here.
 	 */
-	private buildOpenFillModal(prompt: TFile): OpenFillModal {
-		return async (names, promptBody, confirmLabel) => {
+	private buildOpenFillModal(prompt: TFile, selection?: TextSelection): OpenFillModal {
+		return async (typedNames, promptBody, confirmLabel) => {
+			const linked = await readLinkedNotes(this.app, [promptBody], prompt.path);
+			if (linked.problems.length > 0) {
+				new Notice(`Prompt and Agent Studio: ${linked.problems.join('\n')}`, 0);
+				return undefined;
+			}
+			const names = [...typedNames, ...linked.values.keys()];
 			const active = this.app.workspace.getActiveFile();
 			const other = active?.extension === 'md' && active.path !== prompt.path ? active : this.lastNote;
 			// The last note may have been deleted since.
-			const source = other && this.app.vault.getAbstractFileByPath(other.path) ? other : null;
+			const source = selection?.file ?? (other && this.app.vault.getAbstractFileByPath(other.path) ? other : null);
 			const prefill = await contextValues(this.app, source, names);
+			// What was selected when the command was used, even if the selection is gone by now.
+			if (selection) prefill.set('selection', { value: selection.text, hint: t('vars.fromNote', { note: selection.file.basename }) });
+			for (const [name, value] of linked.values) prefill.set(name, { value, hint: t('vars.linked') });
 			for (const [name, value] of Object.entries(lastValues(this.app, prompt.path))) {
 				if (!prefill.has(name)) prefill.set(name, { value, hint: t('vars.lastValue') });
 			}
@@ -1135,12 +1218,12 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				new VariableFillModal(this.app, names, promptBody, confirmLabel, resolve, prefill).open();
 			});
 			if (values) {
-				const typed = [...values].filter(([name]) => !(CONTEXT_VARIABLES as readonly string[]).includes(name));
+				const typed = [...values].filter(([name]) => !(CONTEXT_VARIABLES as readonly string[]).includes(name) && !linked.values.has(name));
 				rememberValues(this.app, prompt.path, new Map(typed));
 			}
 			// The value may have been edited in the form; it still came from that note.
 			const used = source && CONTEXT_VARIABLES.some((name) => prefill.get(name)?.value);
-			return values && Object.assign(values, { sources: used ? [source] : [] });
+			return values && Object.assign(values, { sources: [...(used ? [source] : []), ...linked.sources] });
 		};
 	}
 

@@ -28,6 +28,7 @@ const PROPERTIES = {
 	runPassRate: { en: 'run_pass_rate', pt: 'run_aprovacao' },
 	runInputTokens: { en: 'run_input_tokens', pt: 'run_tokens_entrada' },
 	runOutputTokens: { en: 'run_output_tokens', pt: 'run_tokens_saida' },
+	runFingerprint: { en: 'run_fingerprint', pt: 'run_impressao_digital' },
 	runCost: { en: 'run_cost_usd', pt: 'run_custo_usd' },
 } as const;
 

@@ -421,6 +421,11 @@ export class MetadataCache {
 		return this.fileCache.get(file.path) ?? null;
 	}
 
+	/** Set by a test that uses links. */
+	getFirstLinkpathDest(_linkpath: string, _sourcePath: string): TFile | null {
+		return null;
+	}
+
 	on(name: 'changed', handler: (...args: never[]) => void): void {
 		if (!this.listeners[name]) {
 			this.listeners[name] = [];
@@ -963,11 +968,8 @@ export class ElementStub {
 		}
 	}
 
-	createDiv(options?: { cls?: string | string[] }): ElementStub {
-		const el = new ElementStub('div', options?.cls);
-		el.parent = this;
-		this.children.push(el);
-		return el;
+	createDiv(options?: { cls?: string | string[]; text?: string; attr?: Record<string, string> }): ElementStub {
+		return this.createEl('div', options);
 	}
 
 	createEl(
@@ -1231,3 +1233,5 @@ export class ItemView extends Component {
 export function setIcon(el: ElementStub, icon: string): void {
 	el.setAttr('data-icon', icon);
 }
+
+export const getLinkpath = (linktext: string): string => linktext.split('#')[0] ?? '';
