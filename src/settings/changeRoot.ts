@@ -3,7 +3,7 @@
 import { Notice } from 'obsidian';
 import type { App } from 'obsidian';
 import { errorText, t } from '../i18n';
-import { moveProblem, moveRootFolder } from '../storage/moveRoot';
+import { FolderBusyError, moveProblem, moveRootFolder } from '../storage/moveRoot';
 import { movedPath } from '../storage/paths';
 import type { NoteLanguage } from '../storage/paths';
 import type { VaultStorage } from '../storage/vaultStorage';
@@ -35,7 +35,13 @@ export function changeRootFolder(host: SettingsHost, to: string, onChanged: () =
 		await use();
 		new Notice(t('folder.moved', { folder: to }));
 	};
-	const report = (error: unknown) => new Notice(t('folder.failed', { error: errorText(error) }), 0);
+	const report = (error: unknown) =>
+		new Notice(
+			error instanceof FolderBusyError
+				? `Prompt and Agent Studio: ${error.message}`
+				: t('folder.failed', { error: errorText(error) }),
+			0
+		);
 	if (!app.vault.getAbstractFileByPath(from)) {
 		use().catch(report);
 		return;

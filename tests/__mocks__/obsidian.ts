@@ -1277,3 +1277,12 @@ export class Menu {
 		return this;
 	}
 }
+
+/** Desktop only: knows where the vault is on disk. */
+export class FileSystemAdapter {
+	constructor(private basePath = '') {}
+
+	getBasePath(): string {
+		return this.basePath;
+	}
+}

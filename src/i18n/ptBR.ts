@@ -163,6 +163,8 @@ export const ptBR: Record<MessageKey, string> = {
 	'set.keyUnreadable':
 		'Prompt and Agent Studio: não foi possível ler a chave da {provider}. Ela pode ter sido salva em outro dispositivo. Informe-a de novo.',
 	'set.folderFound': 'Pasta encontrada: {folder}',
+	'set.folderInVault':
+		'Esta pasta fica dentro do cofre, então cada arquivo gravado nela também aparece como uma nota de mesmo nome. Prefira a pasta que a sua ferramenta lê.',
 	'set.folderMissing': 'A pasta não existe: {folder}',
 	'set.folderNotDir': 'O caminho existe, mas não é uma pasta: {folder}',
 	'set.maxTokens': 'Tamanho máximo da resposta',
@@ -259,7 +261,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'import.nothing':
 		'Nenhum agente ou skill novo foi encontrado nas pastas configuradas.',
 	'import.risks':
-		'Leia antes de confiar: {risks}',
+		'Leia o arquivo antes de confiar nele. Este item:',
 	'import.unmanaged':
 		'Ficam só no arquivo: {keys}',
 	'import.skipped':
@@ -601,6 +603,8 @@ export const ptBR: Record<MessageKey, string> = {
 		'Mover tudo',
 	'folder.moved':
 		'Prompt and Agent Studio: agora está tudo em "{folder}".',
+	'folder.busy':
+		'Nada foi alterado. O sistema não deixou renomear a pasta, em geral porque outro programa a está usando. Feche as janelas de arquivos e os editores abertos nela, reinicie o Obsidian e tente de novo.',
 	'folder.failed':
 		'Prompt and Agent Studio: não foi possível mudar a pasta ({error}).',
 	'set.providers':
@@ -826,11 +830,11 @@ export const ptBR: Record<MessageKey, string> = {
 	'import.hosts':
 		'Aponta para: {hosts}',
 	'import.riskPrograms':
-		'a pasta tem programas ({files})',
+		'tem programas na pasta ({files})',
 	'import.riskUnread':
-		'arquivos que não puderam ser verificados ({files})',
+		'tem arquivos que não puderam ser verificados ({files})',
 	'import.riskTooMany':
-		'arquivos demais para verificar todos',
+		'tem arquivos demais para verificar todos',
 	'import.riskInvisible':
 		'tem caracteres invisíveis, que podem esconder instruções ({characters})',
 	'import.andMore':

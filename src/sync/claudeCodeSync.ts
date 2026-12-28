@@ -150,6 +150,13 @@ export function relativeTo(folder: string, targetPath: string): string | null {
 	return relative.split(path.sep).join('/');
 }
 
+/** Obsidian does not show what is in a folder whose name starts with a dot, such as `.claude`. */
+export function isVisibleIn(vault: string, folder: string): boolean {
+	const path = lazyPath();
+	const relative = path.relative(path.resolve(vault), path.resolve(folder));
+	return !path.isAbsolute(relative) && !relative.split(path.sep).some((part) => part.startsWith('.'));
+}
+
 /** Compared ignoring case: on Windows and macOS those are one file. */
 export function isSamePath(a: string, b: string): boolean {
 	return a.toLowerCase() === b.toLowerCase();

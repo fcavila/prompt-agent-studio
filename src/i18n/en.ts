@@ -175,6 +175,8 @@ export const en = {
 	'set.keyUnreadable':
 		'Prompt and Agent Studio: could not read the saved {provider} key. It may have been saved on a different device. Please re-enter it.',
 	'set.folderFound': 'Folder found: {folder}',
+	'set.folderInVault':
+		'This folder is inside the vault, so each file written there also shows up as a note with the same name. Prefer the folder your tool reads.',
 	'set.folderMissing': 'Folder does not exist: {folder}',
 	'set.folderNotDir': 'Path exists but is not a folder: {folder}',
 	'set.maxTokens': 'Maximum answer size',
@@ -271,7 +273,7 @@ export const en = {
 	'import.nothing':
 		'No new agents or skills were found in the configured folders.',
 	'import.risks':
-		'Read before trusting: {risks}',
+		'Read the file before trusting it. It:',
 	'import.unmanaged':
 		'Kept only in the file: {keys}',
 	'import.skipped':
@@ -613,6 +615,8 @@ export const en = {
 		'Move everything',
 	'folder.moved':
 		'Prompt and Agent Studio: everything is now in "{folder}".',
+	'folder.busy':
+		'Nothing was changed. The system did not let the folder be renamed, usually because another program is using it. Close the file manager windows and editors that are open in it, restart Obsidian and try again.',
 	'folder.failed':
 		'Prompt and Agent Studio: could not change the folder ({error}).',
 	'set.providers':
@@ -838,11 +842,11 @@ export const en = {
 	'import.hosts':
 		'Points to: {hosts}',
 	'import.riskPrograms':
-		'its folder has programs ({files})',
+		'has programs in its folder ({files})',
 	'import.riskUnread':
-		'files that could not be checked ({files})',
+		'has files that could not be checked ({files})',
 	'import.riskTooMany':
-		'too many files to check them all',
+		'has too many files to check them all',
 	'import.riskInvisible':
 		'has invisible characters, which can hide instructions ({characters})',
 	'import.andMore':

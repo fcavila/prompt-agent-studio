@@ -1,6 +1,6 @@
 /** The text of a note that reaches a model or a file: what a version stores and a test runs. */
 
-import { sectionHeading, parseAgentSections, replaceSectionContent } from '../agents/agentAnchors';
+import { sectionHeading, parseAgentSections, replaceSectionContent, systemPromptText } from '../agents/agentAnchors';
 import { t } from '../i18n';
 import { findResponseBoundary } from '../search/noteParsing';
 
@@ -17,8 +17,7 @@ export function readInstructionText(type: VersionedType, body: string): string {
 	if (type === 'agent') {
 		const parsed = parseAgentSections(text);
 		if (!parsed.ok) throw new Error(t('agent.anchorsBroken', { marker: parsed.marker, problem: parsed.problem }));
-		const region = parsed.sections.find((section) => section.id === 'system-prompt');
-		return (region?.content ?? '').split('\n').slice(1).join('\n').trim();
+		return systemPromptText(parsed.sections);
 	}
 	const boundary = type === 'prompt' ? findResponseBoundary(text) : null;
 	return (boundary ? text.slice(0, boundary.start) : text).trim();

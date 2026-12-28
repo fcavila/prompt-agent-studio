@@ -15,7 +15,7 @@ import type { VaultStorage } from '../storage/vaultStorage';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { providerName } from '../providers/profiles';
 import { addressProblem, getProviderAccess } from '../settings/providerKeys';
-import { parseAgentSections, replaceSectionContent } from '../agents/agentAnchors';
+import { parseAgentSections, replaceSectionContent, systemPromptText } from '../agents/agentAnchors';
 import { errorText, t } from '../i18n';
 import { BlockedError, openRun } from '../privacy/outgoing';
 import type { Permit } from '../privacy/outgoing';
@@ -175,8 +175,7 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 	if (!parsed.ok) {
 		return refuse('anchors-broken', t('agent.anchorsBroken', { marker: parsed.marker, problem: parsed.problem }));
 	}
-	const systemPromptRegion = parsed.sections.find((section) => section.id === 'system-prompt');
-	const systemPrompt = (systemPromptRegion?.content ?? '').split('\n').slice(1).join('\n').trim();
+	const systemPrompt = systemPromptText(parsed.sections);
 	if (!systemPrompt) return refuse('no-system-prompt', t('play.noSystemPrompt'));
 
 	try {

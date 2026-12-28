@@ -70,6 +70,18 @@ export function sectionHeading(id: AgentSectionId): string {
 	}
 }
 
+/**
+ * The System Prompt section without its heading. A blank line typed above the
+ * heading must not send it along, and a heading the user deleted must not cost
+ * the first line of the text.
+ */
+export function systemPromptText(sections: readonly AgentSectionRegion[]): string {
+	const content = sections.find(({ id }) => id === 'system-prompt')?.content ?? '';
+	const [first = '', ...rest] = content.trim().split('\n');
+	const isHeading = /^#{1,6} +system prompt\s*$/i.test(first) || (/^#{1,6} /.test(first) && content.startsWith(first));
+	return isHeading ? rest.join('\n').trim() : content.trim();
+}
+
 /** The examples anchor has an English spelling too; every note is read in either one. */
 const anchorName = (id: AgentSectionId) => (id === 'exemplos' && noteLanguage() === 'en' ? 'examples' : id);
 

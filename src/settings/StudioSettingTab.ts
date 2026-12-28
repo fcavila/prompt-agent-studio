@@ -1,4 +1,4 @@
-import { Notice, Platform, PluginSettingTab, SecretComponent, Setting } from 'obsidian';
+import { FileSystemAdapter, Notice, Platform, PluginSettingTab, SecretComponent, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { errorText, t } from '../i18n';
 import type { LanguageChoice } from '../i18n';
@@ -8,7 +8,7 @@ import type { ProviderProfile } from '../providers/profiles';
 import { parsePrices, readPriceList, updatePriceList } from '../runs/pricing';
 import { money, spent } from '../runs/spending';
 import { changelogsFolder, cleanRootFolder, runsFolder } from '../storage/paths';
-import { checkSyncFolder } from '../sync/claudeCodeSync';
+import { checkSyncFolder, isVisibleIn } from '../sync/claudeCodeSync';
 import { TARGETS } from '../targets/registry';
 import { folderOf, setFolder, suggestFolder } from '../targets/targetState';
 import { ChoiceModal } from '../views/ChoiceModal';
@@ -471,8 +471,11 @@ export default class StudioSettingTab extends PluginSettingTab {
 			const renderStatus = (folder: string): void => {
 				const check = checkSyncFolder(folder);
 				const key = check.ok ? 'folderFound' : FOLDER_PROBLEM_KEYS[check.reason];
-				statusEl.setText(t(`set.${key}`, { folder: check.folder }));
-				statusEl.toggleClass('is-error', !check.ok && check.reason !== 'not-configured');
+				const { adapter } = this.app.vault;
+				const inVault = check.ok && adapter instanceof FileSystemAdapter && isVisibleIn(adapter.getBasePath(), check.folder);
+				const status = t(`set.${key}`, { folder: check.folder });
+				statusEl.setText(inVault ? `${status}. ${t('set.folderInVault')}` : status);
+				statusEl.toggleClass('is-error', inVault || (!check.ok && check.reason !== 'not-configured'));
 			};
 			renderStatus(folderOf(settings, id));
 		}

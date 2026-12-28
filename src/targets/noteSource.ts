@@ -1,5 +1,5 @@
 import type { App, TFile } from 'obsidian';
-import { parseAgentSections } from '../agents/agentAnchors';
+import { parseAgentSections, systemPromptText } from '../agents/agentAnchors';
 import { t } from '../i18n';
 import { readProperty } from '../storage/properties';
 import { readNote } from '../storage/readNote';
@@ -30,8 +30,7 @@ export function toNoteSource(
 			const message = t('agent.anchorsBroken', { marker: parsed.marker, problem: parsed.problem });
 			return { ok: false, reason: 'anchors-broken', message };
 		}
-		const region = parsed.sections.find((section) => section.id === 'system-prompt');
-		instructions = (region?.content ?? '').split('\n').slice(1).join('\n').trim();
+		instructions = systemPromptText(parsed.sections);
 	}
 	if (!instructions) {
 		return {

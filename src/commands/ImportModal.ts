@@ -24,21 +24,26 @@ export class ImportModal extends Modal {
 		contentEl.createEl('p', { text: t(scan.candidates.length > 0 ? 'import.explain' : 'import.nothing') });
 		if (scan.candidates.length > 0) contentEl.createEl('p', { cls: 'studio-hint', text: t('import.notGuaranteed') });
 		for (const candidate of scan.candidates) {
-			const lines = [candidate.path];
-			if (candidate.risks.length > 0) lines.push(t('import.risks', { risks: candidate.risks.join('; ') }));
-			if (candidate.parsed.unmanaged.length > 0) {
-				lines.push(t('import.unmanaged', { keys: candidate.parsed.unmanaged.join(', ') }));
-			}
-			if (candidate.hosts.length > 0) lines.push(t('import.hosts', { hosts: shorten(candidate.hosts) }));
 			new Setting(contentEl)
 				.setName(`${candidate.baseName} (${getTarget(candidate.targetId).label})`)
-				.setDesc(lines.join(' — '))
+				.setDesc(candidate.path)
 				.addToggle((toggle) =>
 					toggle.setValue(this.chosen.has(candidate)).onChange((on) => {
 						if (on) this.chosen.add(candidate);
 						else this.chosen.delete(candidate);
 					})
 				);
+			if (candidate.risks.length > 0) {
+				contentEl.createEl('p', { cls: 'studio-warning', text: t('import.risks') });
+				const list = contentEl.createEl('ul', { cls: 'studio-warning' });
+				for (const risk of candidate.risks) list.createEl('li', { text: risk });
+			}
+			const { unmanaged } = candidate.parsed;
+			const facts = [
+				...(unmanaged.length > 0 ? [t('import.unmanaged', { keys: unmanaged.join(', ') })] : []),
+				...(candidate.hosts.length > 0 ? [t('import.hosts', { hosts: shorten(candidate.hosts) })] : []),
+			];
+			for (const text of facts) contentEl.createEl('p', { cls: 'studio-hint', text });
 			const details = contentEl.createEl('details', { cls: 'studio-preview-details' });
 			details.createEl('summary', { text: t('import.show') });
 			details.addEventListener(

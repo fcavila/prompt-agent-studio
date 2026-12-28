@@ -2,7 +2,7 @@
 
 import { TFolder } from 'obsidian';
 import type { App } from 'obsidian';
-import { t } from '../i18n';
+import { errorText, t } from '../i18n';
 import { movePathReferences } from '../versions/snapshots';
 import { movedPath } from './paths';
 import type { VaultStorage } from './vaultStorage';
@@ -22,10 +22,26 @@ export async function moveRootFolder(app: App, vaultStorage: VaultStorage, from:
 	const parent = to.split('/').slice(0, -1).join('/');
 	if (parent) await vaultStorage.ensureFolder(parent);
 	// Unlike `vault.rename`, this also updates the links that point to the moved notes.
-	await app.fileManager.renameFile(folder, to);
+	await renameWhenFree(() => app.fileManager.renameFile(folder, to));
 	await movePathReferences({ app, vaultStorage }, (path) => movedPath(path, from, to));
 	await updateBases(app, from, to);
 }
+
+/** On Windows a folder in use by any program cannot be renamed, often only for a moment: an antivirus, a sync, a file window. */
+async function renameWhenFree(rename: () => Promise<void>): Promise<void> {
+	for (const wait of [500, 1000, 2000, 0]) {
+		try {
+			return await rename();
+		} catch (error) {
+			if (!/\b(?:EPERM|EBUSY|EACCES)\b/.test(errorText(error))) throw error;
+			if (wait === 0) throw new FolderBusyError(t('folder.busy'));
+			await new Promise((resolve) => window.setTimeout(resolve, wait));
+		}
+	}
+}
+
+/** Thrown before anything was changed. */
+export class FolderBusyError extends Error {}
 
 /** The Bases filter by folder. Only quoted paths inside the old folder change; the rest of the file is the user's. */
 async function updateBases(app: App, from: string, to: string): Promise<void> {
