@@ -1,13 +1,13 @@
 /** Source-of-truth dictionary: every key lives here, and `ptBR.ts` must cover exactly the same keys. */
 export const en = {
 	// Commands and ribbon
-	'cmd.createPrompt': 'Create Prompt Note',
-	'cmd.createAgent': 'Create Agent Note',
-	'cmd.adopt': 'Adopt Agent Note Structure',
-	'cmd.run': 'Run Prompt',
-	'cmd.search': 'Search Prompts',
-	'cmd.copy': 'Copy Prompt',
-	'cmd.changeModel': 'Change Model',
+	'cmd.createPrompt': 'Create prompt note',
+	'cmd.createAgent': 'Create agent note',
+	'cmd.adopt': 'Adopt agent note structure',
+	'cmd.run': 'Run prompt',
+	'cmd.search': 'Search prompts',
+	'cmd.copy': 'Copy prompt',
+	'cmd.changeModel': 'Change model',
 
 	// Shared controls
 	'ui.title': 'Title',
@@ -34,15 +34,15 @@ export const en = {
 
 	// Adopt
 	'adopt.failed': 'Prompt and Agent Studio: adopt failed ({error}).',
-	'adopt.notAgent': 'Adopt Agent Note Structure only works on a note with type: agent.',
+	'adopt.notAgent': 'Adopt agent note structure only works on a note with type: agent.',
 	'adopt.nothing': 'This agent note already has every optional section applicable to its platform — nothing to adopt.',
 	'adopt.writeFailed': 'Failed to adopt agent note: {error}',
-	'adopt.appended': 'Adopt Agent Note Structure: appended {sections} at the end — everything else was left untouched.',
+	'adopt.appended': 'Adopt agent note structure: appended {sections} at the end — everything else was left untouched.',
 	'adopt.and': ' and ',
 	'adopt.partial':
 		'This agent note has loose/partial structure markers that could not be parsed — please remove or fix them by hand before adopting.',
 	'adopt.full':
-		'Adopt Agent Note Structure: four sections inserted ({sections}) — existing content was preserved inside System Prompt.',
+		'Adopt agent note structure: four sections inserted ({sections}) — existing content was preserved inside System Prompt.',
 
 	// Provider + model picker
 	'model.heading': 'Choose provider & model',
@@ -101,7 +101,7 @@ export const en = {
 	'search.runAria': 'Run prompt',
 	'search.copyAria': 'Copy prompt to clipboard',
 	'search.noMatch': 'No prompts match this search.',
-	'search.none': 'No prompts yet — create one with the "Create Prompt Note" command.',
+	'search.none': 'No prompts yet — create one with the "Create prompt note" command.',
 	'search.clear': 'Clear filters',
 
 	// Playground
@@ -116,7 +116,7 @@ export const en = {
 		'this test input has a line starting with the code-block delimiter (```), which would break the playground block — use a tilde fence (~~~) instead, or remove that line.',
 	'play.noSystemPrompt':
 		"this agent has no System Prompt yet — add one above before running a test. If you already typed something and still see this, check you didn't paste it below an invisible marker; try Source Mode to see the full structure.",
-	'play.noSection': 'this agent note has no Playground section yet — run "Adopt Agent Note Structure" first.',
+	'play.noSection': 'this agent note has no Playground section yet — run "Adopt agent note structure" first.',
 	'play.fenceMalformed': "this agent note's playground fence is malformed ({problem}) — fix it by hand before running a test.",
 	'play.saveFailed': 'could not save your test input ({error}).',
 	'play.modelFailed': 'could not resolve a provider/model ({error}).',
@@ -127,7 +127,7 @@ export const en = {
 
 	// Agent structure and changelog
 	'agent.anchorsBroken':
-		'This agent note\'s section structure is broken (marker {marker}, {problem}) — fix it, or run "Adopt Agent Note Structure" first.',
+		'This agent note\'s section structure is broken (marker {marker}, {problem}) — fix it, or run "Adopt agent note structure" first.',
 	'changelog.noFolder':
 		'Prompt and Agent Studio: changelog not recorded — "Changelog folder" is empty in the plugin settings.',
 	'changelog.notIndexed':
@@ -187,9 +187,9 @@ export const en = {
 	'cmd.sync':
 		'Sync note with its destinations',
 	'cmd.createSkill':
-		'Create Skill Note',
+		'Create skill note',
 	'cmd.createInstructions':
-		'Create Instructions Note',
+		'Create instructions note',
 	'cmd.destinations':
 		'Choose destinations',
 	'cmd.import':
@@ -345,7 +345,7 @@ export const en = {
 	'panel.refresh':
 		'Refresh',
 	'panel.empty':
-		'No notes yet. Create one from the command palette.',
+		'No notes yet. Create one, or let the setup guide make some examples.',
 	'panel.noMatch':
 		'No note with this name.',
 	'panel.prompt':
@@ -389,8 +389,6 @@ export const en = {
 		'Run test',
 	'guard.openVersioned':
 		'Open a prompt, agent, skill or instructions note first.',
-	'guard.openEval':
-		'Open a test note first. To make one, use "Create test for this note".',
 	'model.empty':
 		'Type or choose a model ID first.',
 	'run.noUrl':
@@ -941,6 +939,52 @@ export const en = {
 		'the note changed after the text was sent, so nothing was replaced. Try again',
 	'improve.marks':
 		"the suggested text has one of the plugin's own marks, so it was not used",
+
+	// Setup guide and panel (2.2.0)
+	'cmd.setup': 'Open setup guide',
+	'guard.openTestable': 'Open a prompt, agent, skill, instructions or test note first.',
+	'set.setup': 'Setup guide',
+	'set.setupDesc': 'Language, folder, AI provider, tools and examples, step by step.',
+	'set.setupOpen': 'Open',
+	'setup.step': 'Step {number} of {total}',
+	'setup.next': 'Next',
+	'setup.finish': 'Finish',
+	'setup.leave': 'Set up later',
+	'setup.closed': 'Prompt and Agent Studio: you can open the setup guide again from the settings or the command palette.',
+	'setup.language': 'Welcome to Prompt and Agent Studio',
+	'setup.languageText': 'Write your prompts, agents and skills as notes, test them on different AI models and use them in your tools. First, choose the language.',
+	'setup.folder': 'Where should your notes go?',
+	'setup.folderText': 'Everything the plugin creates in the vault stays in this folder. You can change it later.',
+	'setup.provider': 'Connect an AI model',
+	'setup.providerText': 'Needed only to run prompts and tests. The provider may charge for each use.',
+	'setup.later': 'Not now',
+	'setup.address': 'Your prompts are sent to {address}.',
+	'setup.local': '{provider} runs on this computer and needs no key. Open it before testing.',
+	'setup.key': 'API key',
+	'setup.keyDesc': 'Create it on the {provider} website. It stays in the keychain of Obsidian, on this device.',
+	'setup.tools': 'Tools on this computer',
+	'setup.toolsText': 'The plugin can write your agents and skills to these folders. Nothing is written until you sync and confirm.',
+	'setup.noTools': 'No known tool folder was found. You can add folders later, in the settings.',
+	'setup.examples': 'Start with examples',
+	'setup.examplesText': 'Ready-made notes to try, change or delete.',
+	'setup.examplesToggle': 'Create the examples',
+	'setup.examplesDesc': 'Each one comes with a test. Notes that already exist are not changed.',
+	'test.none': 'This note has no test',
+	'test.noneBody': 'A test runs "{note}" on example cases and checks each answer.',
+	'test.write': 'Write it myself',
+	'test.which': 'Which test?',
+	'test.whichBody': '"{note}" has more than one.',
+	'panel.create': 'Create',
+	'panel.run': 'Run',
+	'panel.runHint': 'Run the open prompt, or look for one',
+	'panel.test': 'Test',
+	'panel.testHint': 'Test the open note',
+	'panel.sync': 'Sync',
+	'panel.all': 'All',
+	'panel.attention': 'To review',
+	'panel.recent': 'Recent',
+	'panel.more': 'Show {count} more',
+	'panel.first': 'Create your first prompt',
 };
 
 export type MessageKey = keyof typeof en;

@@ -1,17 +1,33 @@
+<img src="docs/icon.svg" alt="" width="96">
+
 # Prompt and Agent Studio
 
 [English](README.md)
 
-Plugin do Obsidian para criar, organizar, testar e reutilizar prompts, agentes e skills de IA. Tudo fica em notas Markdown no seu cofre, e o plugin grava os arquivos que cada ferramenta lê.
+**Saiba qual prompt funciona, e em qual modelo, antes de depender dele.** Escreva prompts, agentes e skills como notas, salve versões, teste em vários modelos de IA lado a lado e use nas ferramentas que você já tem.
 
-Requer Obsidian 1.11.4 ou mais recente. Só para computador. A interface está em português ou inglês: segue o Obsidian ou o idioma que você escolher nas configurações.
+- **Compare:** rode os mesmos casos em duas versões ou em vários modelos e veja respostas, critérios, custo e tempo em uma tabela.
+- **Melhore sem perder nada:** as versões que você salva ficam guardadas, e as sugestões da IA aparecem como mudanças que você aceita ou recusa.
+- **Use onde você trabalha:** no texto selecionado em qualquer nota, ou no Claude Code, Codex, GitHub Copilot, Gemini CLI, Cursor, OpenCode, Goose e Cline.
+- **Use qualquer IA:** OpenAI, Anthropic, Google, OpenRouter, Mistral, DeepSeek, Groq, xAI, ou modelos no seu computador com Ollama e LM Studio.
+- **Mantenha o controle:** as chaves ficam no Chaveiro do Obsidian, dados sensíveis podem ser trocados antes do envio, notas privadas só vão para modelos no seu próprio computador e você pode limitar os gastos.
+
+Só para computador. Requer Obsidian 1.11.4 ou mais recente. A interface está em português ou inglês.
+
+## Primeiros passos
+
+1. O guia inicial abre na primeira vez: escolha o idioma, a pasta, um provedor de IA, as ferramentas encontradas no computador e se quer notas de exemplo.
+2. Clique no ícone de livros, à esquerda, para abrir o **painel Studio**.
+3. Abra um prompt de exemplo e clique em **Rodar**. Depois clique em **Testar** e escolha dois modelos para comparar.
+
+Você pode pular o guia e abri-lo depois com o comando **Abrir guia inicial**.
 
 ## Instalação
 
 1. Baixe `main.js`, `manifest.json` e `styles.css` da [release mais recente](https://github.com/fcavila/prompt-agent-studio/releases/latest), ou gere o `main.js` com `npm ci` e `npm run build`.
 2. Coloque os três arquivos em `<seu cofre>/.obsidian/plugins/prompt-agent-studio/`.
 3. No Obsidian, ative o plugin em **Configurações → Plugins da comunidade**.
-4. Em **Configurações → Prompt and Agent Studio**, escolha ou crie uma chave para cada provedor que for usar, e clique em **Testar conexão**.
+4. Siga o guia inicial, ou escolha suas chaves em **Configurações → Prompt and Agent Studio**.
 
 ## Uso
 
@@ -34,11 +50,12 @@ As notas ficam em `AI Studio/Studio`, e você pode escolher outra pasta principa
 | Verificar qualidade da nota | Aponta descrição vaga, nome inválido, texto longo demais e possível chave de acesso |
 | Exportar prompt como arquivo | Copia só o texto do prompt para `AI Studio/Exportados` |
 | Exportar prompt como skill | Cria uma nota de skill a partir do prompt |
-| Abrir painel Studio | Lista tudo ao lado do editor, com o estado de cada destino |
+| Abrir painel Studio | Criar, rodar, testar e sincronizar em um só lugar, com filtros, notas recentes e o estado de cada teste e destino |
+| Abrir guia inicial | Idioma, pasta, provedor de IA, ferramentas e notas de exemplo, passo a passo |
 | Salvar versão | Guarda uma cópia do texto e do modelo da nota aberta |
 | Ver versões | Compara duas versões e restaura uma antiga |
 | Criar teste para esta nota | Cria uma nota `type: eval` com o primeiro caso para preencher |
-| Rodar teste | Compara versões e modelos com os casos da nota de teste aberta |
+| Rodar teste | Compara versões e modelos, a partir da nota de teste ou da nota testada |
 | Sugerir casos de teste com IA | Pede ao modelo da nota de 3 a 5 casos, que você revisa antes de salvar |
 | Comparar resultados de testes | Põe as respostas registradas lado a lado: uma coluna por versão e modelo, uma linha por caso |
 | Melhorar com IA | Pede ao modelo da nota um texto melhor e mostra as mudanças antes de trocar |

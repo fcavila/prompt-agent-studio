@@ -3,19 +3,20 @@ import type { App } from 'obsidian';
 import { errorText, setLanguage, t } from '../i18n';
 import type { LanguageChoice } from '../i18n';
 import type PromptAgentStudioPlugin from '../main';
-import { freeProfileId, listProfiles } from '../providers/profiles';
+import { listProfiles } from '../providers/profiles';
 import type { ProviderProfile } from '../providers/profiles';
 import { parsePrices, readPriceList, updatePriceList } from '../runs/pricing';
 import { money, spent } from '../runs/spending';
-import { moveProblem, moveRootFolder } from '../storage/moveRoot';
-import { changelogsFolder, cleanRootFolder, movedPath, runsFolder } from '../storage/paths';
+import { changelogsFolder, cleanRootFolder, runsFolder } from '../storage/paths';
 import { checkSyncFolder } from '../sync/claudeCodeSync';
 import { TARGETS } from '../targets/registry';
 import { folderOf, setFolder, suggestFolder } from '../targets/targetState';
 import { ChoiceModal } from '../views/ChoiceModal';
+import { changeRootFolder } from './changeRoot';
 import { ProviderFormModal } from './ProviderFormModal';
 import type { ProviderForm } from './ProviderFormModal';
-import { addressProblem, approveServer, bind, getProviderAccess, isApproved, peekProviderKey, secretNameOf } from './providerKeys';
+import { approveServer, bind, isApproved, peekProviderKey, secretNameOf } from './providerKeys';
+import { addProfile, testProfile } from './providerSetup';
 import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_TIMEOUT_MINUTES, SENSITIVE_DATA_MODES } from './settingsSchema';
 
 const FOLDER_PROBLEM_KEYS = {
@@ -47,6 +48,10 @@ export default class StudioSettingTab extends PluginSettingTab {
 	private renderGeneral(containerEl: HTMLElement): void {
 		const { settings } = this.plugin;
 		new Setting(containerEl)
+			.setName(t('set.setup'))
+			.setDesc(t('set.setupDesc'))
+			.addButton((btn) => btn.setButtonText(t('set.setupOpen')).onClick(() => this.plugin.openSetup()));
+		new Setting(containerEl)
 			.setName(t('set.language'))
 			.setDesc(t('set.languageDesc'))
 			.addDropdown((dropdown) => {
@@ -76,38 +81,10 @@ export default class StudioSettingTab extends PluginSettingTab {
 					}
 					// The new name is only shown once it is in use.
 					text.setValue(settings.rootFolder);
-					if (typed.trim() && folder) this.askAboutFolder(folder);
+					if (typed.trim() && folder) changeRootFolder(this.plugin, folder, () => this.display());
 					else if (typed.trim()) new Notice(t('folder.invalid'));
 				});
 			});
-	}
-
-	private askAboutFolder(to: string): void {
-		const { settings } = this.plugin;
-		const from = settings.rootFolder;
-		const use = async (): Promise<void> => {
-			settings.rootFolder = to;
-			settings.changelogFolder = movedPath(settings.changelogFolder, from, to) ?? settings.changelogFolder;
-			this.plugin.applyNoteFormat(settings);
-			await this.plugin.saveSettings();
-			this.display();
-		};
-		const move = async (): Promise<void> => {
-			await moveRootFolder(this.app, this.plugin.vaultStorage, from, to);
-			await use();
-			new Notice(t('folder.moved', { folder: to }));
-		};
-		const report = (error: unknown) => new Notice(t('folder.failed', { error: errorText(error) }), 0);
-		if (!this.app.vault.getAbstractFileByPath(from)) {
-			use().catch(report);
-			return;
-		}
-		const problem = moveProblem(this.app, from, to);
-		const body = t('folder.body', { from, to });
-		new ChoiceModal(this.app, { heading: t('folder.heading'), body: problem ? `${body} ${problem}` : body }, [
-			{ label: t('folder.keep'), run: () => void use().catch(report) },
-			...(problem ? [] : [{ label: t('folder.move'), main: true, run: () => void move().catch(report) }]),
-		]).open();
 	}
 
 	private renderProviders(containerEl: HTMLElement): void {
@@ -151,7 +128,7 @@ export default class StudioSettingTab extends PluginSettingTab {
 					btn.setDisabled(true);
 					status.removeClass('is-error');
 					status.setText(t('provider.testing'));
-					const result = await this.testProvider(profile);
+					const result = await testProfile(this.app, settings, this.plugin.modelCatalog, profile);
 					status.setText(result.text);
 					status.toggleClass('is-error', !result.ok);
 					btn.setDisabled(false);
@@ -192,26 +169,8 @@ export default class StudioSettingTab extends PluginSettingTab {
 		);
 	}
 
-	private async testProvider(profile: ProviderProfile): Promise<{ ok: boolean; text: string }> {
-		const access = getProviderAccess(this.app, this.plugin.settings, profile.id);
-		if (!access.ok) {
-			const text = addressProblem(access.missing) ?? t('provider.chooseKey');
-			return { ok: false, text: text.replace(/^Prompt and Agent Studio: /, '') };
-		}
-		const result = await this.plugin.modelCatalog.test(access.profile, access.apiKey);
-		return result.ok
-			? { ok: true, text: t('provider.connected', { count: result.models }) }
-			: { ok: false, text: t('provider.failed', { error: result.error }) };
-	}
-
-	private async addProvider({ preset, name, baseUrl }: ProviderForm): Promise<void> {
-		const { settings } = this.plugin;
-		const providers = settings.providers ?? [];
-		const profile: ProviderProfile = { id: freeProfileId(providers, preset ?? name), name, format: 'compatible', baseUrl };
-		settings.providers = [...providers, profile];
-		// A new server starts without a key, even if an old one with the same id left a choice behind.
-		bind(settings, profile.id, { secret: '' });
-		approveServer(settings, profile);
+	private async addProvider(form: ProviderForm): Promise<void> {
+		addProfile(this.plugin.settings, form);
 		await this.plugin.saveSettings();
 		this.display();
 	}

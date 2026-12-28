@@ -24,6 +24,13 @@ import { PromptIndex } from '../src/search/promptIndex';
 const BASES_FOLDER = 'AI Studio';
 const EXAMPLE_BASE_PATH = 'AI Studio/prompt-agent-studio.base';
 
+/** Since 2.2 the Base waits for the setup guide in a new vault; here the guide was already seen. */
+async function buildReadyPlugin(app: App): Promise<PromptAgentStudioPlugin> {
+	const plugin = buildPlugin(app);
+	await plugin.saveData({ rootFolder: BASES_FOLDER, noteLanguage: 'en', setupDone: true });
+	return plugin;
+}
+
 /** Flushes a handful of microtask ticks — same helper/convention as tests/mainChangelogWiring.test.ts. */
 async function flushMicrotasks(): Promise<void> {
 	for (let i = 0; i < 5; i++) {
@@ -54,7 +61,7 @@ afterEach(() => {
 describe('main.ts — shipExampleBase() deferred to onLayoutReady() (04-08 gap closure, G-04-1)', () => {
 	it('case 1 — deferência: null right after onload(), a TFile after triggerLayoutReady() + flush', async () => {
 		const app = new App();
-		const plugin = buildPlugin(app);
+		const plugin = await buildReadyPlugin(app);
 
 		await plugin.onload();
 		expect(app.vault.getAbstractFileByPath(EXAMPLE_BASE_PATH)).toBeNull();
@@ -75,7 +82,7 @@ describe('main.ts — shipExampleBase() deferred to onLayoutReady() (04-08 gap c
 		await app.vault.createFolder(BASES_FOLDER);
 		app.vault.hideFromIndex(BASES_FOLDER);
 
-		const plugin = buildPlugin(app);
+		const plugin = await buildReadyPlugin(app);
 
 		await expect(plugin.onload()).resolves.toBeUndefined();
 		expect(app.vault.getAbstractFileByPath(EXAMPLE_BASE_PATH)).toBeNull();
@@ -90,7 +97,7 @@ describe('main.ts — shipExampleBase() deferred to onLayoutReady() (04-08 gap c
 
 	it('case 3 — containment: a createFolder failure the adapter cannot justify never escapes onload(), and surfaces via console.error after layout-ready', async () => {
 		const app = new App();
-		const plugin = buildPlugin(app);
+		const plugin = await buildReadyPlugin(app);
 
 		const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 		const createFolderSpy = jest
@@ -210,9 +217,7 @@ describe('main.ts — bootstrap ordering guarantees (L-04-1, Pitfalls 3 and 4)',
  * Plan 08-01 must still be registered after this plan's changes to
  * `main.ts`/`syncClaudeCodeAgent.ts`, and this plan must not have added any
  * vault/workspace listener anywhere under `src/sync/` (ROADMAP criterion 2 —
- * sync stays command-only). The ribbon count staying at 3 (Run/Search/Copy —
- * D-14 deliberately adds no ribbon for sync) is verified separately via a
- * static grep, not here.
+ * sync stays command-only).
  */
 describe('main.ts — sync-claude-code-agent command registration (08-04)', () => {
 	it('registers the sync-claude-code-agent command, and does not register any new vault/workspace listener beyond onload()s existing ones', async () => {

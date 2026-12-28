@@ -289,7 +289,7 @@ describe('1.0.0 defects', () => {
 			return (await plugin.loadData()) as unknown;
 		};
 		const BASE = 'AI Studio/prompt-agent-studio.base';
-		const data = await start(null);
+		const data = await start({ rootFolder: 'AI Studio', noteLanguage: 'en', setupDone: true });
 		const base = app.vault.getAbstractFileByPath(BASE);
 		expect(base).not.toBeNull();
 		await app.vault.delete(base as never);

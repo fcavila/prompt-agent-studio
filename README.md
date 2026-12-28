@@ -1,16 +1,32 @@
+<img src="docs/icon.svg" alt="" width="96">
+
 # Prompt and Agent Studio
 
 [Português](README.pt-BR.md)
 
-Create, organize, test and reuse AI prompts, agents and skills in Obsidian. Everything is stored as Markdown notes in your vault, and the plugin writes the files each AI tool reads.
+**Know which prompt works, on which model, before you rely on it.** Write prompts, agents and skills as notes, save versions, test them on several AI models side by side, and send them to the tools you already use.
 
-Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or Portuguese: it follows Obsidian, or the language you choose in the settings.
+- **Compare:** run the same cases on two versions or on several models, and see answers, checks, cost and time in one table.
+- **Improve without losing anything:** the versions you save are kept, and AI suggestions are shown as changes you accept or refuse.
+- **Use them where you work:** on the text selected in any note, or in Claude Code, Codex, GitHub Copilot, Gemini CLI, Cursor, OpenCode, Goose and Cline.
+- **Use any AI:** OpenAI, Anthropic, Google, OpenRouter, Mistral, DeepSeek, Groq, xAI, or models on your own computer with Ollama and LM Studio.
+- **Stay in control:** keys stay in Obsidian's keychain, sensitive data can be replaced before it is sent, private notes are only sent to models on your own computer, and you can limit spending.
+
+Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or Portuguese.
+
+## First steps
+
+1. The setup guide opens the first time: choose the language, the folder, an AI provider, the tools found on this computer, and whether you want example notes.
+2. Click the books icon on the left to open the **Studio panel**.
+3. Open an example prompt and click **Run**. Then click **Test** and choose two models to compare them.
+
+You can skip the guide and open it later with the command **Open setup guide**.
 
 ## Network use, accounts and external files
 
 - **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. When you click **Update prices**, it also downloads the public price list of the LiteLLM project (`raw.githubusercontent.com`); nothing about you or your vault is sent. There is no telemetry.
 - **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
-- **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders. The settings also check whether each tool's usual folder exists in your home folder, and importing a skill reads the other files in its folder to warn about programs and hidden text.
+- **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders. The settings and the setup guide also check whether each tool's usual folder exists in your home folder, and importing a skill reads the other files in its folder to warn about programs and hidden text.
 - **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
 
 ## Installation
@@ -18,7 +34,7 @@ Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or 
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/fcavila/prompt-agent-studio/releases/latest).
 2. Put the three files in `<your vault>/.obsidian/plugins/prompt-agent-studio/`.
 3. In Obsidian, turn the plugin on in **Settings → Community plugins**.
-4. In **Settings → Prompt and Agent Studio**, choose or create a key for each provider you want to use, and use **Test connection**.
+4. Follow the setup guide, or choose your keys in **Settings → Prompt and Agent Studio**.
 
 ## Commands
 
@@ -26,26 +42,27 @@ Notes are created in `AI Studio/Studio`; you can choose another main folder in t
 
 | Command | What it does |
 |---|---|
-| Create Prompt Note | Creates a `type: prompt` note. Write the prompt in the body; `{{name}}` becomes a field to fill in |
-| Run Prompt | Fills in the variables, sends the prompt to the model and writes the answer at the end of the note |
-| Copy Prompt | Fills in the variables and copies the text |
-| Search Prompts | Searches by text, `#tag` or `cat:Category` |
-| Change Model | Changes the provider and model saved in the open note |
-| Create Agent Note | Creates a `type: agent` note with system prompt, examples, changelog and playground |
-| Adopt Agent Note Structure | Gives an older agent note that structure |
-| Create Skill Note | Creates a `type: skill` note. The whole body is the instructions |
-| Create Instructions Note | Creates a `type: instructions` note, for `AGENTS.md` and `CLAUDE.md` |
+| Create prompt note | Creates a `type: prompt` note. Write the prompt in the body; `{{name}}` becomes a field to fill in |
+| Run prompt | Fills in the variables, sends the prompt to the model and writes the answer at the end of the note |
+| Copy prompt | Fills in the variables and copies the text |
+| Search prompts | Searches by text, `#tag` or `cat:Category` |
+| Change model | Changes the provider and model saved in the open note |
+| Create agent note | Creates a `type: agent` note with system prompt, examples, changelog and playground |
+| Adopt agent note structure | Gives an older agent note that structure |
+| Create skill note | Creates a `type: skill` note. The whole body is the instructions |
+| Create instructions note | Creates a `type: instructions` note, for `AGENTS.md` and `CLAUDE.md` |
 | Choose destinations | Sets which tools the note is written to |
 | Sync note with its destinations | Writes the files |
 | Import agents and skills from disk | Turns files that already exist in the configured folders into notes |
 | Check note quality | Points out a vague description, an invalid name, text that is too long and a possible access key |
 | Export prompt as file | Copies only the prompt text to `AI Studio/Exports` |
 | Export prompt as skill | Creates a skill note from the prompt |
-| Open Studio panel | Lists everything beside the editor, with the state of each destination |
+| Open Studio panel | Create, run, test and sync from one place, with filters, recent notes, and the state of each test and destination |
+| Open setup guide | Language, folder, AI provider, tools and example notes, step by step |
 | Save version | Keeps a copy of the text and model of the open note |
 | View versions | Compares two versions and restores an old one |
 | Create test for this note | Creates a `type: eval` note with a first case to fill in |
-| Run test | Compares versions and models with the cases of the open test note |
+| Run test | Compares versions and models, starting from a test note or from the note it tests |
 | Suggest test cases with AI | Asks the note's model for 3 to 5 cases, which you review before saving |
 | Compare test results | Puts recorded answers side by side: one column per version and model, one row per case |
 | Improve with AI | Asks the note's model for a better text and shows the changes before replacing anything |

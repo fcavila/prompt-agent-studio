@@ -32,8 +32,8 @@ describe('i18n', () => {
 	it.each([
 		['pt-BR', 'Rodar prompt'],
 		['pt', 'Rodar prompt'],
-		['en', 'Run Prompt'],
-		['fr', 'Run Prompt'],
+		['en', 'Run prompt'],
+		['fr', 'Run prompt'],
 	])('Obsidian in %s shows "%s"', (code, expected) => {
 		language.current = code;
 		expect(t('cmd.run')).toBe(expected);

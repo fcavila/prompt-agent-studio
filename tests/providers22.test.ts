@@ -298,7 +298,7 @@ describe('settings tab', () => {
 		expect(t('cmd.run')).toBe('Rodar prompt');
 		language.current = 'pt-BR';
 		setLanguage('en');
-		expect(t('cmd.run')).toBe('Run Prompt');
+		expect(t('cmd.run')).toBe('Run prompt');
 	});
 });
 

@@ -454,6 +454,13 @@ export class Workspace {
 		return this.activeFile;
 	}
 
+	/** Paths; set by a test. */
+	lastOpen: string[] = [];
+
+	getLastOpenFiles(): string[] {
+		return this.lastOpen;
+	}
+
 	/** v2.0 addition — no leaf is ever open unless a test says so. */
 	getLeavesOfType(_type: string): Array<{ view: unknown }> {
 		return [];
@@ -968,6 +975,12 @@ export class ElementStub {
 		}
 	}
 
+	ownerDocument = {};
+
+	getBoundingClientRect(): { left: number; bottom: number } {
+		return { left: 0, bottom: 0 };
+	}
+
 	createDiv(options?: { cls?: string | string[]; text?: string; attr?: Record<string, string> }): ElementStub {
 		return this.createEl('div', options);
 	}
@@ -1173,15 +1186,6 @@ export interface RequestUrlResponseStub {
 export const requestUrl = jest.fn<Promise<RequestUrlResponseStub>, [RequestUrlParamStub]>();
 
 /**
- * Phase 4 addition (Wave 0 gap, RESEARCH.md "Wave 0 Gaps"): no-op stand-in
- * for `obsidian`'s `setIcon(el, iconId)` — the mock never renders a real
- * icon glyph, it just needs to exist so `PromptSearchModal.ts` can import it.
- */
-export function setIcon(_parent: unknown, _iconId: string): void {
-	/* no-op */
-}
-
-/**
  * Phase 4 addition (Wave 0 gap, RESEARCH.md "Wave 0 Gaps" + Validation
  * Architecture): minimal base-class stand-in for the real `SuggestModal<T>`
  * — constructor + the handful of methods `PromptSearchModal` calls
@@ -1235,3 +1239,30 @@ export function setIcon(el: ElementStub, icon: string): void {
 }
 
 export const getLinkpath = (linktext: string): string => linktext.split('#')[0] ?? '';
+
+/** Records its items; the last menu shown is kept for the test to click. */
+export class Menu {
+	static last?: Menu;
+	items: Array<{ title: string; run?: () => void }> = [];
+
+	addItem(build: (item: unknown) => void): this {
+		const entry: { title: string; run?: () => void } = { title: '' };
+		const item = {
+			setTitle: (title: string) => ((entry.title = title), item),
+			setIcon: () => item,
+			onClick: (run: () => void) => ((entry.run = run), item),
+		};
+		build(item);
+		this.items.push(entry);
+		return this;
+	}
+
+	addSeparator(): this {
+		return this;
+	}
+
+	showAtPosition(): this {
+		Menu.last = this;
+		return this;
+	}
+}

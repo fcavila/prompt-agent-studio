@@ -333,7 +333,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'panel.refresh':
 		'Atualizar',
 	'panel.empty':
-		'Nenhuma nota ainda. Crie uma pela paleta de comandos.',
+		'Nenhuma nota ainda. Crie uma, ou use o guia inicial para criar exemplos.',
 	'panel.noMatch':
 		'Nenhuma nota com esse nome.',
 	'panel.prompt':
@@ -377,8 +377,6 @@ export const ptBR: Record<MessageKey, string> = {
 		'Rodar teste',
 	'guard.openVersioned':
 		'Abra primeiro uma nota de prompt, agente, skill ou instruções.',
-	'guard.openEval':
-		'Abra uma nota de teste primeiro. Para criar uma, use "Criar teste para esta nota".',
 	'model.empty':
 		'Digite ou escolha o ID de um modelo primeiro.',
 	'run.noUrl':
@@ -929,4 +927,50 @@ export const ptBR: Record<MessageKey, string> = {
 		'a nota mudou depois que o texto foi enviado, então nada foi trocado. Tente de novo',
 	'improve.marks':
 		'o texto sugerido tem uma das marcas usadas pelo plugin, então não foi usado',
+
+	// Setup guide and panel (2.2.0)
+	'cmd.setup': 'Abrir guia inicial',
+	'guard.openTestable': 'Abra primeiro uma nota de prompt, agente, skill, instruções ou teste.',
+	'set.setup': 'Guia inicial',
+	'set.setupDesc': 'Idioma, pasta, provedor de IA, ferramentas e exemplos, passo a passo.',
+	'set.setupOpen': 'Abrir',
+	'setup.step': 'Passo {number} de {total}',
+	'setup.next': 'Continuar',
+	'setup.finish': 'Concluir',
+	'setup.leave': 'Configurar depois',
+	'setup.closed': 'Prompt and Agent Studio: você pode reabrir o guia inicial pelas configurações ou pela paleta de comandos.',
+	'setup.language': 'Boas-vindas ao Prompt and Agent Studio',
+	'setup.languageText': 'Escreva seus prompts, agentes e skills como notas, teste em diferentes modelos de IA e use nas suas ferramentas. Primeiro, escolha o idioma.',
+	'setup.folder': 'Onde guardar suas notas?',
+	'setup.folderText': 'Tudo o que o plugin cria no cofre fica nesta pasta. Você pode mudar depois.',
+	'setup.provider': 'Conecte uma IA',
+	'setup.providerText': 'Necessário só para rodar prompts e testes. O provedor pode cobrar por cada uso.',
+	'setup.later': 'Agora não',
+	'setup.address': 'Seus prompts são enviados para {address}.',
+	'setup.local': 'O {provider} roda neste computador e não precisa de chave. Abra-o antes de testar.',
+	'setup.key': 'Chave de API',
+	'setup.keyDesc': 'Crie a chave no site de {provider}. Ela fica no Chaveiro do Obsidian, neste dispositivo.',
+	'setup.tools': 'Ferramentas neste computador',
+	'setup.toolsText': 'O plugin pode gravar seus agentes e skills nestas pastas. Nada é gravado até você sincronizar e confirmar.',
+	'setup.noTools': 'Nenhuma pasta conhecida foi encontrada. Você pode adicionar pastas depois, nas configurações.',
+	'setup.examples': 'Comece com exemplos',
+	'setup.examplesText': 'Notas prontas para experimentar, mudar ou apagar.',
+	'setup.examplesToggle': 'Criar os exemplos',
+	'setup.examplesDesc': 'Cada um vem com um teste. Notas que já existem não são alteradas.',
+	'test.none': 'Esta nota ainda não tem teste',
+	'test.noneBody': 'Um teste roda "{note}" com casos de exemplo e confere cada resposta.',
+	'test.write': 'Escrever eu mesmo',
+	'test.which': 'Qual teste?',
+	'test.whichBody': '"{note}" tem mais de um.',
+	'panel.create': 'Criar',
+	'panel.run': 'Rodar',
+	'panel.runHint': 'Rodar o prompt aberto ou buscar um',
+	'panel.test': 'Testar',
+	'panel.testHint': 'Testar a nota aberta',
+	'panel.sync': 'Sincronizar',
+	'panel.all': 'Tudo',
+	'panel.attention': 'Para revisar',
+	'panel.recent': 'Recentes',
+	'panel.more': 'Mostrar mais {count}',
+	'panel.first': 'Criar o primeiro prompt',
 };

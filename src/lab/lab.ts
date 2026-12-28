@@ -35,6 +35,7 @@ import type { VaultStorage } from '../storage/vaultStorage';
 import { versionedType } from '../versions/instructionText';
 import { listSnapshots, readNoteState, replaceNoteText, restoreSnapshot, sameState, saveSnapshot, versionLabel } from '../versions/snapshots';
 import type { NoteState } from '../versions/snapshots';
+import { askChoice } from '../views/ChoiceModal';
 import { VersionsModal } from '../versions/VersionsModal';
 import { casesRequest, comparePlaceholders, improveRequest, readCases, readImproved } from './assistant';
 import type { Request } from './assistant';
@@ -110,6 +111,35 @@ export class Lab {
 		let name = base;
 		for (let n = 2; app.vault.getAbstractFileByPath(`${folder}/${name}.md`); n++) name = `${base}-${n}`;
 		await openNote(await vaultStorage.createNote(folder, name, body, () => buildEvalFrontmatter(file.path)));
+	}
+
+	/** `file` is a test, or a note to test: then its test opens, or the user picks one or makes the first. */
+	async testNote(file: TFile): Promise<void> {
+		const { app } = this.deps;
+		if (readNote(await app.vault.read(file)).frontmatter.type === 'eval') return this.openEval(file);
+		await readNoteState(app, file);
+		const tests = app.vault.getMarkdownFiles().filter((test) => {
+			const frontmatter = app.metadataCache.getFileCache(test)?.frontmatter;
+			return frontmatter?.type === 'eval' && readProperty(frontmatter, 'evalTarget') === file.path;
+		});
+		const [first] = tests;
+		if (!first) {
+			const answer = await askChoice(app, { heading: t('test.none'), body: t('test.noneBody', { note: file.basename }) }, [
+				{ id: 'write', label: t('test.write') },
+				{ id: 'suggest', label: t('cmd.suggestCases'), main: true },
+			]);
+			if (answer === 'write') await this.createEval(file);
+			if (answer === 'suggest') await this.suggestCases(file);
+			return;
+		}
+		if (tests.length === 1) return this.openEval(first);
+		const path = await askChoice(
+			app,
+			{ heading: t('test.which'), body: t('test.whichBody', { note: file.basename }) },
+			tests.map((test) => ({ id: test.path, label: test.basename }))
+		);
+		const chosen = tests.find((test) => test.path === path);
+		if (chosen) await this.openEval(chosen);
 	}
 
 	private async readEval(file: TFile): Promise<{ target: TFile; body: string }> {

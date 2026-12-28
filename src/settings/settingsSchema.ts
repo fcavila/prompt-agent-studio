@@ -111,6 +111,8 @@ export interface PluginSettings {
 	modelPrices?: string;
 	/** Also keeps a `type: run` note for each "Run prompt". Tests always keep theirs. */
 	recordRuns?: boolean;
+	/** False until the setup guide was finished or closed in this vault. An install older than 2.2 never sees it by itself. */
+	setupDone?: boolean;
 	/** Set once the runs Base was offered, so deleting it is final. */
 	runsBaseShipped?: boolean;
 	/** Set once the example Base was offered, so deleting it is final. */
