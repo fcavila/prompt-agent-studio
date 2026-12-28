@@ -3,6 +3,8 @@
 import path from 'path';
 import { generateAgentBody, replaceSectionContent } from '../src/agents/agentAnchors';
 import { ImportModal } from '../src/commands/ImportModal';
+import { starterItems } from '../src/library/starter';
+import { setNoteFormat } from '../src/storage/paths';
 import { FolderBusyError, moveRootFolder } from '../src/storage/moveRoot';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { isVisibleIn } from '../src/sync/claudeCodeSync';
@@ -94,4 +96,9 @@ it('the import shows each warning on a line of its own', () => {
 	expect(lines(modal.contentEl as unknown as ElementStub)).toEqual(
 		expect.arrayContaining(['risk one', 'risk two', 'Points to: example.com'])
 	);
+});
+
+it.each(['en', 'pt'] as const)('no example has a line of text that Markdown turns into a heading (%s)', (language) => {
+	setNoteFormat({ root: 'AI Studio', language });
+	for (const { text } of starterItems()) expect(text).not.toMatch(/\S\n(?:-{2,}|=+)(?:\n|$)/);
 });

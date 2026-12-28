@@ -20,25 +20,25 @@ const EN: StarterItem[] = [
 	{
 		type: 'prompt',
 		name: 'summarize-note',
-		text: 'Summarize the text between the lines in {{length=5 bullet points|one sentence|5 bullet points|one page}}.\nKeep names, dates and numbers exactly as written. Do not add anything that is not in the text.\n\n---\n{{note}}\n---',
+		text: 'Summarize the text between the lines in {{length=5 bullet points|one sentence|5 bullet points|one page}}.\nKeep names, dates and numbers exactly as written. Do not add anything that is not in the text.\n\n---\n\n{{note}}\n\n---',
 		test: '## Case keeps the facts\n\n### Variables\n\n- length: one sentence\n- note: The team met on May 12 and approved a budget of 40,000 for the new website. Launch is planned for September.\n\n### Criteria\n\n- contains: 40,000\n- contains: September\n',
 	},
 	{
 		type: 'prompt',
 		name: 'improve-writing',
-		text: 'Rewrite the text between the lines in a {{tone=clear and direct|clear and direct|friendly|formal}} tone.\nCorrect the grammar, keep the meaning and the language, and answer only with the new text.\n\n---\n{{selection}}\n---',
+		text: 'Rewrite the text between the lines in a {{tone=clear and direct|clear and direct|friendly|formal}} tone.\nCorrect the grammar, keep the meaning and the language, and answer only with the new text.\n\n---\n\n{{selection}}\n\n---',
 		test: '## Case corrects the grammar\n\n### Variables\n\n- tone: formal\n- selection: we was hoping you could sent the report until friday\n\n### Criteria\n\n- contains: Friday\n- not contains: we was\n- judge: Is the text formal and free of grammar mistakes?\n',
 	},
 	{
 		type: 'prompt',
 		name: 'meeting-actions',
-		text: 'List the actions agreed in the meeting notes between the lines.\nAnswer with a table: Action, Owner, Deadline. Write "not set" when the notes do not say who or when. Never guess.\n\n---\n{{note}}\n---',
+		text: 'List the actions agreed in the meeting notes between the lines.\nAnswer with a table: Action, Owner, Deadline. Write "not set" when the notes do not say who or when. Never guess.\n\n---\n\n{{note}}\n\n---',
 		test: '## Case missing deadline\n\n### Variables\n\n- note: Ana will send the contract by Friday. Someone needs to call the supplier.\n\n### Criteria\n\n- contains: Ana\n- contains: not set\n',
 	},
 	{
 		type: 'prompt',
 		name: 'reply-to-message',
-		text: 'Write a reply to the message between the lines.\n\nWhat I want to say: {{goal}}\nTone: {{tone=friendly|friendly|formal|firm}}\n\nUse at most {{limit=120}} words. Do not promise anything I did not mention.\n\n---\n{{message}}\n---',
+		text: 'Write a reply to the message between the lines.\n\nWhat I want to say: {{goal}}\nTone: {{tone=friendly|friendly|formal|firm}}\n\nUse at most {{limit=120}} words. Do not promise anything I did not mention.\n\n---\n\n{{message}}\n\n---',
 		test: '## Case politely declines\n\n### Variables\n\n- goal: decline the invitation, I am traveling that week\n- tone: friendly\n- limit: 80\n- message: Hi! Would you like to speak at our event on June 3?\n\n### Criteria\n\n- judge: Does the reply decline the invitation politely?\n- judge: Is the reply free of promises, such as attending another date?\n',
 	},
 	{
@@ -50,7 +50,7 @@ const EN: StarterItem[] = [
 	{
 		type: 'prompt',
 		name: 'extract-data',
-		text: 'Extract these fields from the text between the lines: {{fields=name, email, company}}\nAnswer only with a JSON object, without a code block. Use null for what is not in the text.\n\n---\n{{text}}\n---',
+		text: 'Extract these fields from the text between the lines: {{fields=name, email, company}}\nAnswer only with a JSON object, without a code block. Use null for what is not in the text.\n\n---\n\n{{text}}\n\n---',
 		test: '## Case missing field\n\n### Variables\n\n- fields: name, city, company\n- text: This is Ana, from Example Ltd.\n\n### Criteria\n\n- json\n- contains: Ana\n- contains: null\n',
 	},
 	{
@@ -80,25 +80,25 @@ const PT: StarterItem[] = [
 	{
 		type: 'prompt',
 		name: 'resumir-nota',
-		text: 'Resuma o texto entre as linhas em {{tamanho=5 tópicos|uma frase|5 tópicos|uma página}}.\nMantenha nomes, datas e números exatamente como estão. Não acrescente nada que não esteja no texto.\n\n---\n{{note}}\n---',
+		text: 'Resuma o texto entre as linhas em {{tamanho=5 tópicos|uma frase|5 tópicos|uma página}}.\nMantenha nomes, datas e números exatamente como estão. Não acrescente nada que não esteja no texto.\n\n---\n\n{{note}}\n\n---',
 		test: '## Caso mantém os fatos\n\n### Variáveis\n\n- tamanho: uma frase\n- note: A equipe se reuniu em 12 de maio e aprovou um orçamento de 40 mil para o novo site. O lançamento está previsto para setembro.\n\n### Critérios\n\n- contém: 40 mil\n- contém: setembro\n',
 	},
 	{
 		type: 'prompt',
 		name: 'melhorar-texto',
-		text: 'Reescreva o texto entre as linhas em tom {{tom=claro e direto|claro e direto|amigável|formal}}.\nCorrija a gramática, mantenha o sentido e o idioma, e responda só com o novo texto.\n\n---\n{{selection}}\n---',
+		text: 'Reescreva o texto entre as linhas em tom {{tom=claro e direto|claro e direto|amigável|formal}}.\nCorrija a gramática, mantenha o sentido e o idioma, e responda só com o novo texto.\n\n---\n\n{{selection}}\n\n---',
 		test: '## Caso corrige a gramática\n\n### Variáveis\n\n- tom: formal\n- selection: nós vai precisar do relatório até sexta\n\n### Critérios\n\n- contém: sexta\n- não contém: nós vai\n- juiz: O texto está formal e sem erros de gramática?\n',
 	},
 	{
 		type: 'prompt',
 		name: 'acoes-da-reuniao',
-		text: 'Liste as ações combinadas nas anotações de reunião entre as linhas.\nResponda com uma tabela: Ação, Responsável, Prazo. Escreva "não definido" quando as anotações não disserem quem ou quando. Nunca adivinhe.\n\n---\n{{note}}\n---',
+		text: 'Liste as ações combinadas nas anotações de reunião entre as linhas.\nResponda com uma tabela: Ação, Responsável, Prazo. Escreva "não definido" quando as anotações não disserem quem ou quando. Nunca adivinhe.\n\n---\n\n{{note}}\n\n---',
 		test: '## Caso prazo ausente\n\n### Variáveis\n\n- note: Ana vai enviar o contrato até sexta. Alguém precisa ligar para o fornecedor.\n\n### Critérios\n\n- contém: Ana\n- contém: não definido\n',
 	},
 	{
 		type: 'prompt',
 		name: 'responder-mensagem',
-		text: 'Escreva uma resposta para a mensagem entre as linhas.\n\nO que quero dizer: {{objetivo}}\nTom: {{tom=amigável|amigável|formal|firme}}\n\nUse no máximo {{limite=120}} palavras. Não prometa nada que eu não tenha mencionado.\n\n---\n{{mensagem}}\n---',
+		text: 'Escreva uma resposta para a mensagem entre as linhas.\n\nO que quero dizer: {{objetivo}}\nTom: {{tom=amigável|amigável|formal|firme}}\n\nUse no máximo {{limite=120}} palavras. Não prometa nada que eu não tenha mencionado.\n\n---\n\n{{mensagem}}\n\n---',
 		test: '## Caso recusa com educação\n\n### Variáveis\n\n- objetivo: recusar o convite, estarei viajando nessa semana\n- tom: amigável\n- limite: 80\n- mensagem: Oi! Você aceita palestrar no nosso evento em 3 de junho?\n\n### Critérios\n\n- juiz: A resposta recusa o convite com educação?\n- juiz: A resposta evita promessas, como participar em outra data?\n',
 	},
 	{
@@ -110,7 +110,7 @@ const PT: StarterItem[] = [
 	{
 		type: 'prompt',
 		name: 'extrair-dados',
-		text: 'Extraia estes campos do texto entre as linhas: {{campos=nome, e-mail, empresa}}\nResponda só com um objeto JSON, sem bloco de código. Use null para o que não estiver no texto.\n\n---\n{{texto}}\n---',
+		text: 'Extraia estes campos do texto entre as linhas: {{campos=nome, e-mail, empresa}}\nResponda só com um objeto JSON, sem bloco de código. Use null para o que não estiver no texto.\n\n---\n\n{{texto}}\n\n---',
 		test: '## Caso campo ausente\n\n### Variáveis\n\n- campos: nome, cidade, empresa\n- texto: Aqui é a Ana, da Exemplo Ltda.\n\n### Critérios\n\n- json\n- contém: Ana\n- contém: null\n',
 	},
 	{
