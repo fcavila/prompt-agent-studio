@@ -1,0 +1,609 @@
+import type { MessageKey } from './en';
+
+export const ptBR: Record<MessageKey, string> = {
+	'cmd.createPrompt': 'Criar nota de prompt',
+	'cmd.createAgent': 'Criar nota de agente',
+	'cmd.adopt': 'Adotar estrutura de nota de agente',
+	'cmd.run': 'Rodar prompt',
+	'cmd.search': 'Buscar prompts',
+	'cmd.copy': 'Copiar prompt',
+	'cmd.changeModel': 'Trocar modelo',
+
+	'ui.title': 'Título',
+	'ui.create': 'Criar',
+	'ui.cancel': 'Cancelar',
+
+	'create.promptEmptySlug': 'O título gerou um nome de arquivo vazio. Tente outro título.',
+	'create.promptFailed': 'Não foi possível criar a nota de prompt: {error}',
+	'create.openFailed': 'Nota criada, mas não foi possível abri-la: {error}',
+	'create.agentEmptySlug': 'O título gerou um nome de arquivo vazio. Tente outro título.',
+	'create.collision': 'Já existe uma nota em {path}',
+	'create.agentFailed': 'Não foi possível criar a nota de agente: {error}',
+	'create.platform': 'Plataforma',
+	'create.description': 'Descrição',
+	'create.agentUnexpected': 'Prompt and Agent Studio: não foi possível criar o agente ({error}).',
+
+	'guard.openAgent': 'Abra uma nota de agente primeiro.',
+	'guard.openPrompt': 'Abra uma nota de prompt primeiro.',
+	'guard.openPromptOrAgent': 'Abra uma nota de prompt ou de agente primeiro.',
+	'guard.noteGone': 'Prompt and Agent Studio: esta nota não existe mais.',
+	'guard.openFailed': 'Prompt and Agent Studio: não foi possível abrir a nota ({error}).',
+
+	'adopt.failed': 'Prompt and Agent Studio: não foi possível adotar a estrutura ({error}).',
+	'adopt.notAgent': 'Este comando só funciona em notas com type: agent.',
+	'adopt.nothing': 'Esta nota já tem todas as seções opcionais da plataforma dela. Nada a fazer.',
+	'adopt.writeFailed': 'Não foi possível adotar a estrutura: {error}',
+	'adopt.appended': 'Estrutura adotada: {sections} no fim da nota. O resto não foi alterado.',
+	'adopt.and': ' e ',
+	'adopt.partial':
+		'Esta nota tem marcadores de estrutura soltos ou incompletos. Remova ou corrija esses marcadores antes de adotar a estrutura.',
+	'adopt.full':
+		'Estrutura adotada: quatro seções criadas (System Prompt, Exemplos, Changelog, Playground). O conteúdo que já existia ficou em System Prompt.',
+
+	'model.heading': 'Escolha o provedor e o modelo',
+	'model.provider': 'Provedor',
+	'model.model': 'Modelo',
+	'model.custom': 'Outro ID de modelo',
+	'model.customDesc': 'Opcional. Vale no lugar da lista acima, para um modelo que não aparece nela.',
+	'model.confirm': 'Usar este modelo',
+	'model.changed': 'Prompt and Agent Studio: esta nota agora usa {provider} / {model}.',
+
+	'run.notPrompt': 'Rodar prompt só funciona em notas com type: prompt.',
+	'run.busy': 'Já há uma execução em andamento nesta nota. Espere ela terminar.',
+	'run.empty': 'Prompt and Agent Studio: nada para rodar. Escreva o prompt acima da seção Response.',
+	'run.headingKept':
+		'Prompt and Agent Studio: o título "Response" desta nota não tem execução registrada abaixo dele, então foi tratado como parte do prompt.',
+	'run.noKey': 'Prompt and Agent Studio: falta a chave da {provider}. Informe-a em Configurações > Prompt and Agent Studio.',
+	'run.noKeyInline': '_Falta a chave de API da {provider}. Informe-a em Configurações > Prompt and Agent Studio._',
+	'run.running': 'Rodando...',
+	'run.failedNotice': 'Prompt and Agent Studio: a execução na {provider} falhou ({error}).',
+	'run.failedInline': '_A execução falhou: {error}_',
+	'run.unexpected': 'Prompt and Agent Studio: a execução falhou ({error}).',
+	'run.truncated':
+		'Esta resposta foi cortada pelo limite de tokens.',
+	'run.raiseLimit': 'Aumente "Tamanho máximo da resposta" nas configurações do plugin.',
+	'run.timeout': 'sem resposta após {minutes} min. O provedor ainda pode concluir e cobrar esta chamada',
+	'run.interrupted': 'Execução interrompida antes de a resposta chegar.',
+
+	'provider.noText': 'A resposta da {provider} veio sem texto.',
+	'provider.noTextReason': 'A resposta da {provider} veio sem texto (motivo: {reason}).',
+	'provider.onlyThinking':
+		'A {provider} gastou todo o limite de tokens antes de escrever a resposta.',
+	'provider.googleBlocked': 'O Google não devolveu conteúdo (possível bloqueio pelos filtros de segurança).',
+
+	'copy.notPrompt': 'Copiar prompt só funciona em notas com type: prompt.',
+	'copy.busy': 'Já há uma cópia em andamento nesta nota. Espere ela terminar.',
+	'copy.done': 'Prompt and Agent Studio: prompt copiado.',
+	'copy.failed': 'Prompt and Agent Studio: não foi possível copiar o prompt.',
+	'copy.unexpected': 'Prompt and Agent Studio: a cópia falhou ({error}).',
+
+	'vars.heading': 'Preencha as variáveis do prompt',
+	'vars.none': 'Este prompt não tem variáveis.',
+	'vars.placeholder': 'Deixe em branco para omitir',
+	'vars.showPreview': 'Mostrar prévia',
+	'vars.hidePreview': 'Ocultar prévia',
+	'vars.cancelled': 'Prompt and Agent Studio: cancelado. Nada foi alterado.',
+	'vars.Continue': 'Continuar',
+	'vars.Copy': 'Copiar',
+
+	'search.placeholder': 'Busque prompts por título, tag, categoria ou texto…',
+	'search.toOpen': 'para abrir',
+	'search.toRun': 'para rodar',
+	'search.toCopy': 'para copiar',
+	'search.runAria': 'Rodar prompt',
+	'search.copyAria': 'Copiar prompt',
+	'search.noMatch': 'Nenhum prompt corresponde à busca.',
+	'search.none': 'Ainda não há prompts. Crie um com o comando "Criar nota de prompt".',
+	'search.clear': 'Limpar filtros',
+
+	'play.placeholder': 'Digite uma entrada de teste para este agente…',
+	'play.idle': 'A resposta aparece aqui.',
+	'play.run': 'Rodar',
+	'play.stop': 'Parar de esperar',
+	'play.notAgent': 'O playground só funciona em notas com type: agent.',
+	'play.busy': 'Já há um teste em andamento para este agente. Espere ele terminar.',
+	'play.empty': 'digite uma entrada de teste antes de rodar.',
+	'play.fenceConflict':
+		'a entrada tem uma linha que começa com o delimitador de bloco de código (```), o que quebraria o playground. Use til (~~~) ou remova essa linha.',
+	'play.noSystemPrompt':
+		'este agente ainda não tem System Prompt. Escreva um acima antes de testar. Se você já escreveu, veja no Modo Fonte se o texto não ficou fora dos marcadores da seção.',
+	'play.noSection': 'esta nota não tem a seção Playground. Rode "Adotar estrutura de nota de agente" primeiro.',
+	'play.fenceMalformed': 'o bloco do playground desta nota está malformado ({problem}). Corrija-o antes de testar.',
+	'play.saveFailed': 'não foi possível salvar a entrada de teste ({error}).',
+	'play.modelFailed': 'não foi possível definir o provedor e o modelo ({error}).',
+	'play.cancelled': 'Teste cancelado: nenhum modelo foi escolhido.',
+	'play.noKey': 'Falta a chave da {provider}. Informe-a em Configurações > Prompt and Agent Studio.',
+	'play.failed': 'O teste falhou ({error}).',
+	'play.failedNotice': 'Prompt and Agent Studio: o teste na {provider} falhou ({error}).',
+
+	'agent.anchorsBroken':
+		'A estrutura de seções desta nota está quebrada (marcador {marker}, {problem}). Corrija-a ou rode "Adotar estrutura de nota de agente" primeiro.',
+	'changelog.noFolder':
+		'Prompt and Agent Studio: o changelog não foi registrado. A "Pasta do changelog" está vazia nas configurações.',
+	'changelog.notIndexed':
+		'Prompt and Agent Studio: o changelog {target} existe no disco, mas o Obsidian ainda não o indexou. O carimbo será gravado na próxima edição.',
+	'changelog.failed':
+		'Prompt and Agent Studio: o changelog não foi registrado em {target}: {error}',
+	'changelog.renameToo':
+		'Prompt and Agent Studio: a nota do agente foi renomeada. Renomeie também o changelog: {oldTarget} → {newTarget}. Sem isso, o próximo carimbo cria outro changelog.',
+	'changelog.folderInTheWay':
+		'Existe uma pasta em {path}, onde deveria haver uma nota.',
+	'set.changelogTarget':
+		'Destino do changelog',
+	'set.changelogTargetDesc':
+		'Onde gravar cada carimbo automático das notas de agente. Em "Nota separada", os carimbos vão para <pasta>/<nome da nota>-changelog.md e o changelog não altera a nota do agente.',
+	'set.changelogNote':
+		'Na própria nota do agente (região pas:changelog)',
+	'set.changelogExternal':
+		'Nota separada, uma por agente',
+	'set.changelogFolder':
+		'Pasta do changelog',
+	'set.changelogFolderDesc':
+		'Pasta do cofre para os changelogs separados. Vazio usa o padrão.',
+	'set.changelogFolderFound':
+		'Pasta encontrada: {folder}',
+	'set.changelogFolderNew':
+		'A pasta será criada no primeiro carimbo: {folder}',
+	'changelog.anchorsBroken':
+		'Prompt and Agent Studio: o changelog não foi registrado. O marcador "{marker}" está ausente ou malformado nesta nota.',
+
+	'sync.failed': 'Prompt and Agent Studio: a sincronização falhou ({error}).',
+	'sync.desktopOnly': 'A sincronização de arquivos só existe no computador.',
+	'sync.emptySlug': 'O título desta nota gera um nome de arquivo vazio. Renomeie a nota antes de sincronizar.',
+	'sync.noSystemPrompt': 'A seção System Prompt está vazia. Escreva o system prompt antes de sincronizar.',
+	'sync.outsideFolder':
+		'O nome desta nota levaria o arquivo para fora da pasta configurada ({folder}). Renomeie a nota antes de sincronizar.',
+	'sync.readFailed': 'Não foi possível ler {path} ({error}).',
+	'sync.writeFailed': 'Não foi possível gravar {path} ({error}).',
+	'sync.cancelled': 'Sincronização cancelada. {path} não foi alterado.',
+	'sync.done': 'Sincronizado: {path}',
+	'sync.oldRemoved': 'Arquivo anterior removido: {path}',
+	'sync.overwriteHeading': 'O arquivo mudou desde a última sincronização',
+	'sync.overwrite': 'Sobrescrever',
+	'sync.removeHeading': 'Remover o arquivo anterior?',
+	'sync.remove': 'Remover arquivo',
+	'sync.keep': 'Manter arquivo',
+
+	'set.keysHeading': 'As chaves de API ficam neste dispositivo.',
+	'set.keysBody':
+		'Elas são guardadas no armazenamento de segredos do Obsidian, fora dos arquivos do cofre, e por isso não são sincronizadas com ele. Informe-as uma vez em cada dispositivo.',
+	'set.legacyKey':
+		'Uma chave antiga da {provider} ainda está salva neste cofre por outro dispositivo. Ela sai quando o plugin abrir naquele dispositivo, ou você pode apagá-la com o botão da lixeira.',
+	'set.apiKey': 'Chave de API da {provider}',
+	'set.notConfigured': 'Não configurada',
+	'set.showKey': 'Mostrar chave',
+	'set.removeKey': 'Remover chave',
+	'set.keyRemoved': 'Chave da {provider} removida.',
+	'set.keyUnreadable':
+		'Prompt and Agent Studio: não foi possível ler a chave da {provider}. Ela pode ter sido salva em outro dispositivo. Informe-a de novo.',
+	'set.keyMasked':
+		'A chave da {provider} não foi salva: o valor parece ser a máscara, não uma chave. Limpe o campo e cole a chave inteira.',
+	'set.keySaveFailed': 'Prompt and Agent Studio: não foi possível salvar a chave da {provider} ({error}).',
+	'set.folderFound': 'Pasta encontrada: {folder}',
+	'set.folderMissing': 'A pasta não existe: {folder}',
+	'set.folderNotDir': 'O caminho existe, mas não é uma pasta: {folder}',
+	'set.maxTokens': 'Tamanho máximo da resposta',
+	'set.maxTokensDesc':
+		'Em tokens, incluindo o raciocínio do modelo. Enviado à Anthropic, que exige um limite. Padrão: {default}.',
+	'set.timeout': 'Tempo limite',
+	'set.timeoutDesc': 'Quantos minutos esperar por uma resposta. Padrão: {default}.',
+
+	// Destinations, import, panel (2.0)
+	'cmd.sync':
+		'Sincronizar nota com os destinos',
+	'cmd.createSkill':
+		'Criar nota de skill',
+	'cmd.createInstructions':
+		'Criar nota de instruções',
+	'cmd.destinations':
+		'Escolher destinos',
+	'cmd.import':
+		'Importar agentes e skills do disco',
+	'cmd.check':
+		'Verificar qualidade da nota',
+	'cmd.exportFile':
+		'Exportar prompt como arquivo',
+	'cmd.exportSkill':
+		'Exportar prompt como skill',
+	'cmd.panel':
+		'Abrir painel Studio',
+	'ui.save':
+		'Salvar',
+	'ui.add':
+		'Adicionar',
+	'create.skillHint':
+		'O que a skill faz e quando usá-la. É só isto que as ferramentas leem para decidir se a carregam.',
+	'create.failed':
+		'Prompt and Agent Studio: não foi possível criar a nota ({error}).',
+	'guard.openSyncable':
+		'Abra primeiro uma nota de agente, skill ou instruções.',
+	'guard.openCheckable':
+		'Abra primeiro uma nota de agente ou de skill.',
+	'sync.notSyncable':
+		'A sincronização só funciona em notas com type: agent ou type: skill, em um destino do mesmo tipo.',
+	'sync.notConfigured':
+		'A pasta de {target} não está definida. Informe-a em Configurações → Prompt and Agent Studio.',
+	'sync.wrongPlatform':
+		'A plataforma deste agente é "{platform}" e ele não tem um destino em arquivo. Escolha um com o comando "Escolher destinos".',
+	'sync.noDestination':
+		'Esta nota ainda não tem destino. Escolha um com o comando "Escolher destinos".',
+	'sync.noSkillBody':
+		'Esta nota está vazia. Escreva as instruções antes de sincronizar.',
+	'sync.noDescription':
+		'{target} exige uma descrição. Preencha a Property "descricao": sem ela, a ferramenta não sabe quando usar este item.',
+	'sync.tooLong':
+		'{target} aceita no máximo {max} caracteres de instruções, e esta nota tem mais.',
+	'sync.checkFailed':
+		'Não foi possível verificar a pasta de {target} ({error}).',
+	'sync.folderMissing':
+		'A pasta de {target} não existe: {folder}. Crie-a ou corrija o caminho nas configurações.',
+	'sync.notDirectory':
+		'O caminho de {target} não é uma pasta: {folder}.',
+	'sync.doneNoDescription':
+		'Sincronizado: {path}. Atenção: a Property "descricao" está vazia, então a ferramenta não sabe quando usar este agente.',
+	'sync.oldKept':
+		'O arquivo anterior continua em {path}. A ferramenta vai carregar os dois até você apagá-lo.',
+	'sync.overwriteBody':
+		'{path} foi criado ou alterado fora do Prompt and Agent Studio desde a última sincronização. Estas são as linhas que mudariam:',
+	'sync.removeBody':
+		'Esta nota foi renomeada. O arquivo com o nome antigo ainda está em {path}, sem alterações desde que o plugin o gravou. Se ele ficar, a ferramenta vai carregar os dois.',
+	'sync.secretHeading':
+		'Há uma chave neste texto?',
+	'sync.secretBody':
+		'O texto contém algo parecido com uma chave de acesso ({sample}). Ela seria gravada em {path}, fora do cofre, e pode acabar em um repositório.',
+	'sync.secret':
+		'Gravar mesmo assim',
+	'instructions.heading':
+		'Arquivos destas instruções',
+	'instructions.explain':
+		'A nota é gravada como um trecho marcado dentro de cada arquivo, por exemplo AGENTS.md ou CLAUDE.md. O resto do arquivo nunca é alterado. A lista vale só para este dispositivo.',
+	'instructions.add':
+		'Adicionar arquivo',
+	'instructions.unlink':
+		'Desvincular (o trecho continua no arquivo)',
+	'instructions.noFiles':
+		'Estas instruções ainda não têm arquivo. Adicione um com o comando "Escolher destinos".',
+	'instructions.broken':
+		'O trecho marcado em {path} está danificado ({problem}). Corrija ou apague à mão as linhas pas:instructions.',
+	'instructions.markerInside':
+		'Esta nota contém um marcador pas:instructions, que quebraria o trecho. Remova-o primeiro.',
+	'instructions.notAbsolute':
+		'Use o caminho completo do arquivo, desde a unidade ou a raiz: {path}',
+	'instructions.notMarkdown':
+		'Só arquivos .md ou .mdc podem ser usados: {path}',
+	'instructions.noFolder':
+		'A pasta deste arquivo não existe: {path}',
+	'instructions.isFolder':
+		'Isto é uma pasta, não um arquivo: {path}',
+	'destinations.noFolder':
+		'Pasta ainda não definida. Informe-a nas configurações do plugin.',
+	'destinations.hint':
+		'Desligar um destino não apaga o arquivo já gravado.',
+	'destinations.saveFailed':
+		'Prompt and Agent Studio: não foi possível salvar os destinos ({error}).',
+	'import.explain':
+		'Estes arquivos não estão ligados a nenhuma nota. Cada um que ficar ligado vira uma nota, e o arquivo continua onde está.',
+	'import.nothing':
+		'Nenhum agente ou skill novo foi encontrado nas pastas configuradas.',
+	'import.risks':
+		'Leia antes de confiar: {risks}',
+	'import.unmanaged':
+		'Ficam só no arquivo: {keys}',
+	'import.skipped':
+		'Não foi possível ler:',
+	'import.confirm':
+		'Importar',
+	'import.done':
+		'Prompt and Agent Studio: notas criadas: {count}.',
+	'import.failed':
+		'Prompt and Agent Studio: não importados: {items}',
+	'import.hasAnchors':
+		'contém marcadores pas:, reservados à estrutura das notas de agente',
+	'import.riskHooks':
+		'executa comandos por hooks',
+	'import.riskMcp':
+		'inicia servidores MCP próprios',
+	'import.riskCommands':
+		'executa comandos ao ser carregado (!`…`)',
+	'import.riskPermissions':
+		'dispensa pedidos de permissão ({mode})',
+	'import.riskBash':
+		'pode usar o terminal sem perguntar',
+	'export.empty':
+		'esta nota não tem texto de prompt',
+	'export.askVariables':
+		'Antes de começar, pergunte o valor de cada um destes itens, se ainda não foi informado: {names}. No texto abaixo eles aparecem entre chaves duplas.',
+	'export.done':
+		'Prompt and Agent Studio: exportado para {path}',
+	'export.failed':
+		'Prompt and Agent Studio: a exportação falhou ({error}).',
+	'export.confirm':
+		'Exportar',
+	'quality.heading':
+		'Qualidade de {title}',
+	'quality.clean':
+		'Nenhum problema encontrado.',
+	'quality.error':
+		'Erro',
+	'quality.warning':
+		'Aviso',
+	'quality.noDescription':
+		'A Property "descricao" está vazia, então as ferramentas não sabem quando usar este item.',
+	'quality.shortDescription':
+		'A descrição é muito curta. Diga o que faz e quando usar.',
+	'quality.longDescription':
+		'A descrição tem {length} caracteres; o limite é {max}.',
+	'quality.longCompatibility':
+		'skill_compatibility passa de {max} caracteres.',
+	'quality.longSkill':
+		'A skill tem {lines} linhas. Acima de {max}, leve os detalhes para arquivos separados na pasta dela.',
+	'quality.noName':
+		'O título não gera um nome válido. Use letras de a a z ou números.',
+	'quality.renamed':
+		'A skill vai se chamar "{name}": nomes só aceitam letras minúsculas, números e hífens.',
+	'quality.secret':
+		'O texto contém algo parecido com uma chave de acesso ({sample}).',
+	'quality.noDestination':
+		'Nenhum destino escolhido ainda.',
+	'quality.cursorTwice':
+		'O Cursor já lê a pasta do Claude Code de um projeto, então este agente pode aparecer duas vezes nele.',
+	'quality.wrongType':
+		'{property} foi ignorada: o valor não é do tipo {type}.',
+	'quality.unknownValue':
+		'{property}: "{value}" não é um valor conhecido ({values}).',
+	'diff.summary':
+		'Linhas adicionadas: {added}; removidas: {removed}',
+	'diff.gap':
+		'… linhas sem mudança: {count}',
+	'panel.filter':
+		'Filtrar por nome…',
+	'panel.refresh':
+		'Atualizar',
+	'panel.empty':
+		'Nenhuma nota ainda. Crie uma pela paleta de comandos.',
+	'panel.noMatch':
+		'Nenhuma nota com esse nome.',
+	'panel.prompt':
+		'Prompts',
+	'panel.agent':
+		'Agentes',
+	'panel.skill':
+		'Skills',
+	'panel.instructions':
+		'Instruções',
+	'panel.issues':
+		'Pontos a revisar: {count}',
+	'state.synced':
+		'em dia',
+	'state.missing':
+		'ainda não gravado',
+	'state.vault-changed':
+		'mudou no cofre',
+	'state.disk-changed':
+		'mudou no disco',
+	'state.blocked':
+		'requer atenção',
+	'set.foldersHeading':
+		'Pastas de destino',
+	'set.foldersDesc':
+		'Uma pasta por ferramenta, onde ela já lê os próprios arquivos. Deixe vazias as que não usa. Valem só para este dispositivo. O plugin nunca cria essas pastas.',
+	'set.folderDesc':
+		'Exemplo: {example}',
+	'set.folderNone':
+		'Nenhuma pasta definida.',
+
+	'action.failed':
+		'Prompt and Agent Studio: {error}',
+	'cmd.saveVersion':
+		'Salvar versão',
+	'cmd.versions':
+		'Ver versões',
+	'cmd.createEval':
+		'Criar teste para esta nota',
+	'cmd.runEval':
+		'Rodar teste',
+	'guard.openVersioned':
+		'Abra primeiro uma nota de prompt, agente, skill ou instruções.',
+	'guard.openEval':
+		'Abra uma nota de teste primeiro. Para criar uma, use "Criar teste para esta nota".',
+	'model.empty':
+		'Digite ou escolha o ID de um modelo primeiro.',
+	'run.noUrl':
+		'Prompt and Agent Studio: falta o endereço do servidor compatível com OpenAI. Informe-o em Configurações > Prompt and Agent Studio.',
+	'vars.lastValue':
+		'Valor usado da última vez',
+	'vars.fromNote':
+		'Da nota "{note}"',
+	'vars.noSelection':
+		'Nenhum texto selecionado em "{note}"',
+	'vars.emptyNote':
+		'A nota "{note}" está vazia',
+	'vars.noNote':
+		'Nenhuma outra nota foi aberta ainda',
+	'version.reason':
+		'O que mudou (opcional)',
+	'version.reasonHint':
+		'Ajuda a reconhecer esta versão depois.',
+	'version.saved':
+		'Versão v{number} salva.',
+	'version.unchanged':
+		'Nada mudou desde a v{number}, então nenhuma versão foi salva.',
+	'version.failed':
+		'Prompt and Agent Studio: não foi possível concluir a operação com a versão ({error}).',
+	'version.wrongType':
+		'Só notas de prompt, agente, skill e instruções têm versões e testes.',
+	'version.empty':
+		'Esta nota ainda não tem texto.',
+	'version.none':
+		'Esta nota não tem versões salvas. Use "Salvar versão" para criar a primeira.',
+	'version.heading':
+		'Versões de {title}',
+	'version.from':
+		'Comparar',
+	'version.to':
+		'Com',
+	'version.current':
+		'atual',
+	'version.currentNote':
+		'A nota como está agora',
+	'version.same':
+		'Não há diferença entre as duas.',
+	'version.open':
+		'Abrir versão',
+	'version.restore':
+		'Restaurar esta versão',
+	'version.restoreHint':
+		'Os dois botões usam a versão escolhida em "Comparar". Antes de restaurar, a nota atual é salva como versão.',
+	'version.pickOne':
+		'Escolha uma versão salva em "Comparar".',
+	'version.beforeRestore':
+		'Antes de restaurar a v{number}',
+	'version.restored':
+		'v{number} restaurada. O texto anterior está na v{saved}.',
+	'eval.case':
+		'Caso',
+	'eval.input':
+		'Entrada',
+	'eval.variables':
+		'Variáveis',
+	'eval.criteria':
+		'Critérios',
+	'eval.contains':
+		'contém',
+	'eval.notContains':
+		'não contém',
+	'eval.judge':
+		'juiz',
+	'eval.templateIntro':
+		'Cada caso é enviado ao modelo, e a resposta é conferida pelos critérios. Copie o caso inteiro para criar outro. Critérios possíveis: `contém: texto`, `não contém: texto`, `regex: /padrão/i`, `json` (a resposta precisa ser um JSON válido) e `juiz: pergunta` (uma IA decide, com uma chamada a mais).',
+	'eval.inCase':
+		'Caso {name}: {problem}',
+	'eval.noCases':
+		'Nenhum caso encontrado. Cada caso começa com um título "## Caso".',
+	'eval.unknownRule':
+		'critério desconhecido "{rule}"',
+	'eval.emptyRule':
+		'o critério "{rule}" está vazio',
+	'eval.badRegex':
+		'expressão regular inválida: {value}',
+	'eval.needsInput':
+		'a seção "### Entrada" está vazia',
+	'eval.inputUnused':
+		'um prompt recebe variáveis, não uma entrada. Passe o texto para "### Variáveis"',
+	'eval.missingVariables':
+		'falta o valor de {names} ({version})',
+	'eval.notEval':
+		'esta não é uma nota de teste',
+	'eval.noTarget':
+		'a nota testada não foi encontrada ({path}). Confira a propriedade eval_alvo',
+	'eval.heading':
+		'Testar {title}',
+	'eval.versions':
+		'Versões',
+	'eval.models':
+		'Modelos',
+	'eval.addModel':
+		'Adicionar modelo',
+	'eval.removeModel':
+		'Remover modelo',
+	'eval.repetitions':
+		'Repetições',
+	'eval.repetitionsDesc':
+		'As respostas variam, e repetir cada caso dá um resultado mais confiável.',
+	'eval.judgeModel':
+		'Modelo do juiz',
+	'eval.choose':
+		'Escolher',
+	'eval.none':
+		'Nenhum escolhido',
+	'eval.pickVersion':
+		'Escolha pelo menos uma versão.',
+	'eval.pickModel':
+		'Adicione pelo menos um modelo.',
+	'eval.pickJudge':
+		'Escolha o modelo do juiz.',
+	'eval.calls':
+		'Isto fará {total} chamadas aos modelos. Cada uma pode ser cobrada pelo provedor.',
+	'eval.callsWithJudge':
+		'Isto fará até {total} chamadas: {answers} para as respostas e {judge} para o juiz. Cada uma pode ser cobrada pelo provedor.',
+	'eval.start':
+		'Rodar',
+	'eval.stop':
+		'Parar',
+	'eval.progress':
+		'{done} de {total} respostas prontas',
+	'eval.background':
+		'Você pode fechar esta janela. O teste continua, e os resultados são salvos no cofre.',
+	'eval.finished':
+		'Teste de {title} concluído. Os resultados estão em "Agentes de IA/Runs".',
+	'eval.failed':
+		'Prompt and Agent Studio: o teste falhou: {error}',
+	'eval.results':
+		'Resultados de {title}',
+	'eval.nothingRan':
+		'O teste foi parado antes de chegar alguma resposta.',
+	'eval.col.version':
+		'Versão',
+	'eval.col.model':
+		'Modelo',
+	'eval.col.passRate':
+		'Aprovação',
+	'eval.col.cost':
+		'Custo',
+	'eval.col.seconds':
+		'Tempo por resposta',
+	'eval.col.failures':
+		'Falhas',
+	'eval.undecided':
+		'{count} sem decisão',
+	'eval.openRun':
+		'Abrir',
+	'eval.noCost':
+		'Custo "—" significa que falta o preço do modelo nas configurações, ou que o provedor não informou os tokens.',
+	'eval.judgeUnclear':
+		'o juiz não deu uma resposta clara',
+	'eval.judgeNote':
+		'Juiz: {model}, {calls} chamadas, custo {cost} (não incluído no custo desta execução)',
+	'eval.unknownCost':
+		'desconhecido',
+	'eval.resultNotSaved':
+		'Prompt and Agent Studio: não foi possível salvar um resultado do teste no cofre ({error}).',
+	'eval.recordFailed':
+		'Prompt and Agent Studio: a resposta está na nota, mas não foi possível registrar a execução ({error}).',
+	'set.customUrl':
+		'Endereço do servidor compatível com OpenAI',
+	'set.customUrlDesc':
+		'Para modelos locais ou serviços como o OpenRouter. Exemplos: http://localhost:11434/v1 (Ollama) e https://openrouter.ai/api/v1. A chave acima é opcional e é enviada a esse endereço. Vale só para este dispositivo.',
+	'set.customUrlInvalid':
+		'Use um endereço completo, que comece com http:// ou https://, sem usuário nem senha.',
+	'set.recordRuns':
+		'Registrar cada execução',
+	'set.recordRunsDesc':
+		'Salva uma nota em "Agentes de IA/Runs" a cada "Rodar prompt", com versão, modelo, tokens, tempo e custo. Os testes são sempre registrados.',
+	'set.prices':
+		'Preços dos modelos',
+	'set.pricesDesc':
+		'Opcional, usado para calcular o custo. Um modelo por linha, em US$ por milhão de tokens: modelo: entrada / saída. Copie os valores da página de preços do provedor.',
+	'set.pricesInvalid':
+		'Estas linhas de preço não foram entendidas e serão ignoradas:\n{lines}',
+	'panel.eval':
+		'Testes',
+	'sync.taken':
+		'{path} já é gravado pela nota {note}. Renomeie uma das duas notas.',
+	'import.changed':
+		'o arquivo mudou depois que a lista foi aberta. Abra a importação de novo',
+	'changelog.taken':
+		'Prompt and Agent Studio: {target} já guarda o histórico de {note}, então esta mudança não foi registrada. Renomeie uma das duas notas.',
+	'run.needsHttps':
+		'Prompt and Agent Studio: para usar uma chave, o endereço do servidor precisa começar com https://, a menos que ele esteja neste computador. Mude o endereço ou remova a chave em Configurações > Prompt and Agent Studio.',
+	'set.customKeyRemoved':
+		'Prompt and Agent Studio: o servidor mudou, então a chave dele foi removida. Se o novo servidor pedir uma chave, informe-a agora.',
+	'eval.judgeReceives':
+		'Ele recebe o prompt e a resposta de cada caso.',
+	'eval.regexTooSlow':
+		'a expressão demorou demais ou não pôde ser executada',
+	'eval.stopped':
+		'não verificado: o teste foi parado',
+	'version.changedMeanwhile':
+		'a nota mudou enquanto a versão atual era salva, então nada foi restaurado. Tente de novo',
+};

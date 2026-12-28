@@ -1,0 +1,623 @@
+/** Source-of-truth dictionary: every key lives here, and `ptBR.ts` must cover exactly the same keys. */
+export const en = {
+	// Commands and ribbon
+	'cmd.createPrompt': 'Create Prompt Note',
+	'cmd.createAgent': 'Create Agent Note',
+	'cmd.adopt': 'Adopt Agent Note Structure',
+	'cmd.run': 'Run Prompt',
+	'cmd.search': 'Search Prompts',
+	'cmd.copy': 'Copy Prompt',
+	'cmd.changeModel': 'Change Model',
+
+	// Shared controls
+	'ui.title': 'Title',
+	'ui.create': 'Create',
+	'ui.cancel': 'Cancel',
+
+	// Note creation
+	'create.promptEmptySlug': 'Prompt title produced an empty filename — please try a different title.',
+	'create.promptFailed': 'Failed to create prompt note: {error}',
+	'create.openFailed': 'Note created, but failed to open it: {error}',
+	'create.agentEmptySlug': 'Agent title produced an empty filename — please try a different title.',
+	'create.collision': 'A note already exists at {path}',
+	'create.agentFailed': 'Failed to create agent note: {error}',
+	'create.platform': 'Platform',
+	'create.description': 'Description',
+	'create.agentUnexpected': 'Prompt and Agent Studio: could not create the agent ({error}).',
+
+	// Active-note guards
+	'guard.openAgent': 'Open an agent note first.',
+	'guard.openPrompt': 'Open a prompt note first.',
+	'guard.openPromptOrAgent': 'Open a prompt or agent note first.',
+	'guard.noteGone': 'Prompt and Agent Studio: this note no longer exists.',
+	'guard.openFailed': 'Prompt and Agent Studio: failed to open note ({error}).',
+
+	// Adopt
+	'adopt.failed': 'Prompt and Agent Studio: adopt failed ({error}).',
+	'adopt.notAgent': 'Adopt Agent Note Structure only works on a note with type: agent.',
+	'adopt.nothing': 'This agent note already has every optional section applicable to its platform — nothing to adopt.',
+	'adopt.writeFailed': 'Failed to adopt agent note: {error}',
+	'adopt.appended': 'Adopt Agent Note Structure: appended {sections} at the end — everything else was left untouched.',
+	'adopt.and': ' and ',
+	'adopt.partial':
+		'This agent note has loose/partial structure markers that could not be parsed — please remove or fix them by hand before adopting.',
+	'adopt.full':
+		'Adopt Agent Note Structure: four sections inserted (System Prompt, Exemplos, Changelog, Playground) — existing content was preserved inside System Prompt.',
+
+	// Provider + model picker
+	'model.heading': 'Choose provider & model',
+	'model.provider': 'Provider',
+	'model.model': 'Model',
+	'model.custom': 'Other model ID',
+	'model.customDesc': 'Optional. Overrides the list above — use it for a model that is not listed.',
+	'model.confirm': 'Use this model',
+	'model.changed': 'Prompt and Agent Studio: this note now uses {provider} / {model}.',
+
+	// Running
+	'run.notPrompt': 'Run Prompt only works on a note with type: prompt.',
+	'run.busy': 'A run is already in progress for this note — please wait for it to finish.',
+	'run.empty': 'Prompt and Agent Studio: nothing to run — add prompt text above the Response section first.',
+	'run.headingKept':
+		'Prompt and Agent Studio: the "Response" heading in this note has no recorded run below it, so it was treated as part of the prompt.',
+	'run.noKey': 'Prompt and Agent Studio: no {provider} key configured. Add one in Settings > Prompt and Agent Studio.',
+	'run.noKeyInline': '_No {provider} API key configured — add one in Settings > Prompt and Agent Studio._',
+	'run.running': 'Running...',
+	'run.failedNotice': 'Prompt and Agent Studio: {provider} run failed ({error}).',
+	'run.failedInline': '_Run failed: {error}_',
+	'run.unexpected': 'Prompt and Agent Studio: run failed ({error}).',
+	'run.truncated': 'This answer was cut short by the token limit.',
+	'run.raiseLimit': 'Raise "Maximum answer size" in the plugin settings.',
+	'run.timeout': 'no answer after {minutes} min. The provider may still finish and charge for this call',
+	'run.interrupted': 'Run interrupted before an answer arrived.',
+
+	// Provider parsing
+	'provider.noText': '{provider} response contained no text.',
+	'provider.noTextReason': '{provider} response contained no text (reason: {reason}).',
+	'provider.onlyThinking': '{provider} used the whole token limit before writing an answer.',
+	'provider.googleBlocked': 'Google returned no content (possibly blocked by safety filters).',
+
+	// Copy
+	'copy.notPrompt': 'Copy Prompt only works on a note with type: prompt.',
+	'copy.busy': 'A copy is already in progress for this note — please wait for it to finish.',
+	'copy.done': 'Prompt and Agent Studio: prompt copied to clipboard.',
+	'copy.failed': 'Prompt and Agent Studio: failed to copy prompt to clipboard.',
+	'copy.unexpected': 'Prompt and Agent Studio: copy failed ({error}).',
+
+	// Variable form
+	'vars.heading': 'Fill prompt variables',
+	'vars.none': 'No variables detected in this prompt.',
+	'vars.placeholder': 'Leave blank to omit',
+	'vars.showPreview': 'Show preview',
+	'vars.hidePreview': 'Hide preview',
+	'vars.cancelled': 'Prompt and Agent Studio: cancelled — no changes made.',
+	'vars.Continue': 'Continue',
+	'vars.Copy': 'Copy',
+
+	// Search
+	'search.placeholder': 'Search prompts by title, tag, category, or text…',
+	'search.toOpen': 'to open',
+	'search.toRun': 'to run',
+	'search.toCopy': 'to copy',
+	'search.runAria': 'Run prompt',
+	'search.copyAria': 'Copy prompt to clipboard',
+	'search.noMatch': 'No prompts match this search.',
+	'search.none': 'No prompts yet — create one with the "Create Prompt Note" command.',
+	'search.clear': 'Clear filters',
+
+	// Playground
+	'play.placeholder': 'Enter a test input for this agent…',
+	'play.idle': 'Response will appear here.',
+	'play.run': 'Run',
+	'play.stop': 'Stop waiting',
+	'play.notAgent': 'The playground only works on a note with type: agent.',
+	'play.busy': 'A test is already running for this agent — wait for it to finish or discard it first.',
+	'play.empty': 'enter a test input before running.',
+	'play.fenceConflict':
+		'this test input has a line starting with the code-block delimiter (```), which would break the playground block — use a tilde fence (~~~) instead, or remove that line.',
+	'play.noSystemPrompt':
+		"this agent has no System Prompt yet — add one above before running a test. If you already typed something and still see this, check you didn't paste it below an invisible marker; try Source Mode to see the full structure.",
+	'play.noSection': 'this agent note has no Playground section yet — run "Adopt Agent Note Structure" first.',
+	'play.fenceMalformed': "this agent note's playground fence is malformed ({problem}) — fix it by hand before running a test.",
+	'play.saveFailed': 'could not save your test input ({error}).',
+	'play.modelFailed': 'could not resolve a provider/model ({error}).',
+	'play.cancelled': 'Test cancelled — no model was chosen.',
+	'play.noKey': 'No {provider} key configured. Add one in Settings > Prompt and Agent Studio.',
+	'play.failed': 'Test failed ({error}).',
+	'play.failedNotice': 'Prompt and Agent Studio: {provider} test failed ({error}).',
+
+	// Agent structure and changelog
+	'agent.anchorsBroken':
+		'This agent note\'s section structure is broken (marker {marker}, {problem}) — fix it, or run "Adopt Agent Note Structure" first.',
+	'changelog.noFolder':
+		'Prompt and Agent Studio: changelog not recorded — "Changelog folder" is empty in the plugin settings.',
+	'changelog.notIndexed':
+		'Prompt and Agent Studio: changelog {target} exists on disk but is not indexed yet — the stamp will be written on the next edit.',
+	'changelog.failed':
+		'Prompt and Agent Studio: changelog not recorded in {target} — {error}',
+	'changelog.renameToo':
+		'Prompt and Agent Studio: agent note renamed — rename its changelog too: {oldTarget} → {newTarget}. Otherwise the next stamp starts a new changelog.',
+	'changelog.folderInTheWay':
+		'A folder exists at {path}, where a note was expected.',
+	'set.changelogTarget':
+		'Changelog destination',
+	'set.changelogTargetDesc':
+		'Where each automatic changelog stamp of an agent note is written. "External" keeps the agent note free of history: stamps go to <folder>/<note name>-changelog.md and the changelog never writes to the agent note.',
+	'set.changelogNote':
+		'Inside the agent note (pas:changelog region)',
+	'set.changelogExternal':
+		'External note, one per agent',
+	'set.changelogFolder':
+		'Changelog folder',
+	'set.changelogFolderDesc':
+		'Vault-relative folder for external changelogs. Empty means the default.',
+	'set.changelogFolderFound':
+		'Folder found: {folder}',
+	'set.changelogFolderNew':
+		'Folder will be created on the first external stamp: {folder}',
+	'changelog.anchorsBroken':
+		'Prompt and Agent Studio: changelog could not be recorded — anchor marker "{marker}" is missing or malformed in this agent note.',
+
+	// Claude Code sync
+	'sync.failed': 'Prompt and Agent Studio: sync failed ({error}).',
+	'sync.desktopOnly': 'File sync is only available on desktop.',
+	'sync.emptySlug': "This note's title produced an empty filename — rename the note before syncing.",
+	'sync.noSystemPrompt': "This agent note's System Prompt section is empty — write the system prompt before syncing.",
+	'sync.outsideFolder':
+		"This note's filename would resolve outside the configured folder ({folder}) — rename the note before syncing.",
+	'sync.readFailed': 'Could not read {path} ({error}).',
+	'sync.writeFailed': 'Could not write {path} ({error}).',
+	'sync.cancelled': 'Sync cancelled — {path} was left untouched.',
+	'sync.done': 'Synchronized: {path}',
+	'sync.oldRemoved': 'Removed the previous file: {path}',
+	'sync.overwriteHeading': 'File changed since the last sync',
+	'sync.overwrite': 'Overwrite',
+	'sync.removeHeading': 'Remove the previous file?',
+	'sync.remove': 'Remove file',
+	'sync.keep': 'Keep file',
+
+	// Settings
+	'set.keysHeading': 'API keys are stored on this device.',
+	'set.keysBody':
+		"Keys are kept in Obsidian's secret storage, outside your vault's files, so they are not synced with the vault. Enter them once on each device.",
+	'set.legacyKey':
+		'An older {provider} key is still saved in this vault by another device. It moves out the next time the plugin opens on that device, or you can delete it with the trash button.',
+	'set.apiKey': '{provider} API key',
+	'set.notConfigured': 'Not configured',
+	'set.showKey': 'Show key',
+	'set.removeKey': 'Remove key',
+	'set.keyRemoved': '{provider} key removed.',
+	'set.keyUnreadable':
+		'Prompt and Agent Studio: could not read the saved {provider} key. It may have been saved on a different device. Please re-enter it.',
+	'set.keyMasked':
+		'{provider} key not saved — that looked like the masked placeholder, not a real key. Clear the field and paste the full key.',
+	'set.keySaveFailed': 'Prompt and Agent Studio: could not save the {provider} key ({error}).',
+	'set.folderFound': 'Folder found: {folder}',
+	'set.folderMissing': 'Folder does not exist: {folder}',
+	'set.folderNotDir': 'Path exists but is not a folder: {folder}',
+	'set.maxTokens': 'Maximum answer size',
+	'set.maxTokensDesc':
+		'In tokens, including the model\'s reasoning. Sent to Anthropic, which requires a limit. Default: {default}.',
+	'set.timeout': 'Time limit',
+	'set.timeoutDesc': 'How many minutes to wait for an answer. Default: {default}.',
+
+	// Destinations, import, panel (2.0)
+	'cmd.sync':
+		'Sync note with its destinations',
+	'cmd.createSkill':
+		'Create Skill Note',
+	'cmd.createInstructions':
+		'Create Instructions Note',
+	'cmd.destinations':
+		'Choose destinations',
+	'cmd.import':
+		'Import agents and skills from disk',
+	'cmd.check':
+		'Check note quality',
+	'cmd.exportFile':
+		'Export prompt as file',
+	'cmd.exportSkill':
+		'Export prompt as skill',
+	'cmd.panel':
+		'Open Studio panel',
+	'ui.save':
+		'Save',
+	'ui.add':
+		'Add',
+	'create.skillHint':
+		'What the skill does and when to use it. Tools read only this to decide whether to load it.',
+	'create.failed':
+		'Prompt and Agent Studio: could not create the note ({error}).',
+	'guard.openSyncable':
+		'Open an agent, skill or instructions note first.',
+	'guard.openCheckable':
+		'Open an agent or skill note first.',
+	'sync.notSyncable':
+		'Sync only works on a note with type: agent or type: skill, in a destination of the same kind.',
+	'sync.notConfigured':
+		'No folder is configured for {target} — set it in Settings → Prompt and Agent Studio.',
+	'sync.wrongPlatform':
+		'This agent\'s platform is "{platform}" and it has no file destination. Choose one with the "Choose destinations" command.',
+	'sync.noDestination':
+		'This note has no destination yet. Choose one with the "Choose destinations" command.',
+	'sync.noSkillBody':
+		'This note is empty — write the instructions before syncing.',
+	'sync.noDescription':
+		'{target} requires a description. Fill in the "descricao" Property: without it, the tool does not know when to use this item.',
+	'sync.tooLong':
+		'{target} accepts at most {max} characters of instructions, and this note has more.',
+	'sync.checkFailed':
+		'Could not check the {target} folder ({error}).',
+	'sync.folderMissing':
+		'The {target} folder does not exist: {folder}. Create it yourself or fix the path in Settings.',
+	'sync.notDirectory':
+		'The {target} path is not a folder: {folder}.',
+	'sync.doneNoDescription':
+		'Synchronized: {path} — heads up: the "descricao" Property is empty, so the tool cannot tell when to use this agent.',
+	'sync.oldKept':
+		'The previous file is still there: {path}. The tool will load both until you delete it.',
+	'sync.overwriteBody':
+		'{path} was created or modified outside Prompt and Agent Studio since the last sync. These are the lines that would change:',
+	'sync.removeBody':
+		'This note was renamed. The file from its previous name is still at {path}, unchanged since the plugin wrote it. If you keep it, the tool will load both.',
+	'sync.secretHeading':
+		'Is there a key in this text?',
+	'sync.secretBody':
+		'The text contains something that looks like an access key ({sample}). It would be written to {path}, outside the vault, where it may end up in a repository.',
+	'sync.secret':
+		'Write anyway',
+	'instructions.heading':
+		'Files for these instructions',
+	'instructions.explain':
+		'The note is written as a marked block inside each file, for example AGENTS.md or CLAUDE.md. The rest of the file is never touched. The list is saved on this device only.',
+	'instructions.add':
+		'Add a file',
+	'instructions.unlink':
+		'Unlink (the file keeps the block)',
+	'instructions.noFiles':
+		'These instructions have no file yet. Add one with the "Choose destinations" command.',
+	'instructions.broken':
+		'The marked block in {path} is damaged ({problem}). Fix or delete the pas:instructions lines by hand.',
+	'instructions.markerInside':
+		'This note contains a pas:instructions marker, which would break the block. Remove it first.',
+	'instructions.notAbsolute':
+		'Use the full path of the file, starting at the drive or root: {path}',
+	'instructions.notMarkdown':
+		'Only .md or .mdc files can be used: {path}',
+	'instructions.noFolder':
+		'The folder of this file does not exist: {path}',
+	'instructions.isFolder':
+		'This is a folder, not a file: {path}',
+	'destinations.noFolder':
+		'No folder set yet. Set it in the plugin settings.',
+	'destinations.hint':
+		'Turning a destination off does not delete a file already written.',
+	'destinations.saveFailed':
+		'Prompt and Agent Studio: could not save the destinations ({error}).',
+	'import.explain':
+		'These files are not linked to any note. Each one you leave on becomes a note, and the file stays where it is.',
+	'import.nothing':
+		'No new agents or skills were found in the configured folders.',
+	'import.risks':
+		'Read before trusting: {risks}',
+	'import.unmanaged':
+		'Kept only in the file: {keys}',
+	'import.skipped':
+		'Could not be read:',
+	'import.confirm':
+		'Import',
+	'import.done':
+		'Prompt and Agent Studio: {count} note(s) created.',
+	'import.failed':
+		'Prompt and Agent Studio: not imported — {items}',
+	'import.hasAnchors':
+		'contains pas: markers, reserved for the structure of agent notes',
+	'import.riskHooks':
+		'runs commands through hooks',
+	'import.riskMcp':
+		'starts its own MCP servers',
+	'import.riskCommands':
+		'runs commands when loaded (!`…`)',
+	'import.riskPermissions':
+		'skips permission prompts ({mode})',
+	'import.riskBash':
+		'may use the terminal without asking',
+	'export.empty':
+		'this note has no prompt text',
+	'export.askVariables':
+		'Before starting, ask for the value of each of these items if it was not given: {names}. In the text below they appear between double braces.',
+	'export.done':
+		'Prompt and Agent Studio: exported to {path}',
+	'export.failed':
+		'Prompt and Agent Studio: export failed ({error}).',
+	'export.confirm':
+		'Export',
+	'quality.heading':
+		'Quality of {title}',
+	'quality.clean':
+		'No problems found.',
+	'quality.error':
+		'Error',
+	'quality.warning':
+		'Warning',
+	'quality.noDescription':
+		'The "descricao" Property is empty, so tools cannot tell when to use this item.',
+	'quality.shortDescription':
+		'The description is very short. Say what it does and when to use it.',
+	'quality.longDescription':
+		'The description has {length} characters; the limit is {max}.',
+	'quality.longCompatibility':
+		'skill_compatibility is longer than {max} characters.',
+	'quality.longSkill':
+		'The skill has {lines} lines. Above {max}, move details to separate files in its folder.',
+	'quality.noName':
+		'The title leaves no valid name. Use letters from a to z or numbers.',
+	'quality.renamed':
+		'The skill will be called "{name}": names accept only lowercase letters, numbers and hyphens.',
+	'quality.secret':
+		'The text contains something that looks like an access key ({sample}).',
+	'quality.noDestination':
+		'No destination chosen yet.',
+	'quality.cursorTwice':
+		'Cursor already reads the Claude Code folder of a project, so this agent may appear twice there.',
+	'quality.wrongType':
+		'{property} was ignored: the value is not of type {type}.',
+	'quality.unknownValue':
+		'{property}: "{value}" is not a known value ({values}).',
+	'diff.summary':
+		'{added} line(s) added, {removed} removed',
+	'diff.gap':
+		'… {count} unchanged line(s)',
+	'panel.filter':
+		'Filter by name…',
+	'panel.refresh':
+		'Refresh',
+	'panel.empty':
+		'No notes yet. Create one from the command palette.',
+	'panel.noMatch':
+		'No note with this name.',
+	'panel.prompt':
+		'Prompts',
+	'panel.agent':
+		'Agents',
+	'panel.skill':
+		'Skills',
+	'panel.instructions':
+		'Instructions',
+	'panel.issues':
+		'{count} issue(s) to review',
+	'state.synced':
+		'up to date',
+	'state.missing':
+		'not written yet',
+	'state.vault-changed':
+		'changed in the vault',
+	'state.disk-changed':
+		'changed on disk',
+	'state.blocked':
+		'needs attention',
+	'set.foldersHeading':
+		'Destination folders',
+	'set.foldersDesc':
+		'One folder per tool, where that tool already reads its files. Leave empty the ones you do not use. Saved on this device only. The plugin never creates these folders.',
+	'set.folderDesc':
+		'Example: {example}',
+	'set.folderNone':
+		'No folder set.',
+
+	'action.failed':
+		'Prompt and Agent Studio: {error}',
+	'cmd.saveVersion':
+		'Save version',
+	'cmd.versions':
+		'View versions',
+	'cmd.createEval':
+		'Create test for this note',
+	'cmd.runEval':
+		'Run test',
+	'guard.openVersioned':
+		'Open a prompt, agent, skill or instructions note first.',
+	'guard.openEval':
+		'Open a test note first. To make one, use "Create test for this note".',
+	'model.empty':
+		'Type or choose a model ID first.',
+	'run.noUrl':
+		'Prompt and Agent Studio: the address of the OpenAI-compatible server is missing. Add it in Settings > Prompt and Agent Studio.',
+	'vars.lastValue':
+		'Value used last time',
+	'vars.fromNote':
+		'From the note "{note}"',
+	'vars.noSelection':
+		'No text is selected in "{note}"',
+	'vars.emptyNote':
+		'The note "{note}" is empty',
+	'vars.noNote':
+		'No other note was opened yet',
+	'version.reason':
+		'What changed (optional)',
+	'version.reasonHint':
+		'Helps you recognise this version later.',
+	'version.saved':
+		'Version v{number} saved.',
+	'version.unchanged':
+		'Nothing changed since v{number}, so no version was saved.',
+	'version.failed':
+		'Prompt and Agent Studio: could not finish with the version ({error}).',
+	'version.wrongType':
+		'Only prompt, agent, skill and instructions notes have versions and tests.',
+	'version.empty':
+		'This note has no text yet.',
+	'version.none':
+		'This note has no saved versions. Use "Save version" to create the first one.',
+	'version.heading':
+		'Versions of {title}',
+	'version.from':
+		'Compare',
+	'version.to':
+		'With',
+	'version.current':
+		'current',
+	'version.currentNote':
+		'The note as it is now',
+	'version.same':
+		'These two are identical.',
+	'version.open':
+		'Open version',
+	'version.restore':
+		'Restore this version',
+	'version.restoreHint':
+		'Both buttons use the version chosen in "Compare". Before restoring, the current note is saved as a version.',
+	'version.pickOne':
+		'Choose a saved version in "Compare".',
+	'version.beforeRestore':
+		'Before restoring v{number}',
+	'version.restored':
+		'v{number} restored. The previous text is in v{saved}.',
+	'eval.case':
+		'Case',
+	'eval.input':
+		'Input',
+	'eval.variables':
+		'Variables',
+	'eval.criteria':
+		'Criteria',
+	'eval.contains':
+		'contains',
+	'eval.notContains':
+		'not contains',
+	'eval.judge':
+		'judge',
+	'eval.templateIntro':
+		'Each case is sent to the model and its answer is checked against the criteria. Copy the whole case to add another. Criteria you can use: `contains: text`, `not contains: text`, `regex: /pattern/i`, `json` (the answer must be valid JSON) and `judge: question` (an AI decides, with one extra call).',
+	'eval.inCase':
+		'Case {name}: {problem}',
+	'eval.noCases':
+		'No case found. Each case starts with a "## Case" heading.',
+	'eval.unknownRule':
+		'unknown criterion "{rule}"',
+	'eval.emptyRule':
+		'the criterion "{rule}" is empty',
+	'eval.badRegex':
+		'invalid regular expression: {value}',
+	'eval.needsInput':
+		'the "### Input" section is empty',
+	'eval.inputUnused':
+		'a prompt takes variables, not an input. Move the text to "### Variables"',
+	'eval.missingVariables':
+		'no value for {names} ({version})',
+	'eval.notEval':
+		'this is not a test note',
+	'eval.noTarget':
+		'the note under test was not found ({path}). Check the eval_alvo property',
+	'eval.heading':
+		'Test {title}',
+	'eval.versions':
+		'Versions',
+	'eval.models':
+		'Models',
+	'eval.addModel':
+		'Add model',
+	'eval.removeModel':
+		'Remove model',
+	'eval.repetitions':
+		'Repetitions',
+	'eval.repetitionsDesc':
+		'Answers vary, so repeating each case gives a more reliable result.',
+	'eval.judgeModel':
+		'Judge model',
+	'eval.choose':
+		'Choose',
+	'eval.none':
+		'None chosen',
+	'eval.pickVersion':
+		'Choose at least one version.',
+	'eval.pickModel':
+		'Add at least one model.',
+	'eval.pickJudge':
+		'Choose the judge model.',
+	'eval.calls':
+		'This will make {total} calls to the models. Each one may be charged by the provider.',
+	'eval.callsWithJudge':
+		'This will make up to {total} calls: {answers} for the answers and {judge} for the judge. Each one may be charged by the provider.',
+	'eval.start':
+		'Run',
+	'eval.stop':
+		'Stop',
+	'eval.progress':
+		'{done} of {total} answers ready',
+	'eval.background':
+		'You can close this window. The run continues, and its results are saved in the vault.',
+	'eval.finished':
+		'Test of {title} finished. The results are in "Agentes de IA/Runs".',
+	'eval.failed':
+		'Prompt and Agent Studio: the test failed: {error}',
+	'eval.results':
+		'Results of {title}',
+	'eval.nothingRan':
+		'The test was stopped before any answer arrived.',
+	'eval.col.version':
+		'Version',
+	'eval.col.model':
+		'Model',
+	'eval.col.passRate':
+		'Passed',
+	'eval.col.cost':
+		'Cost',
+	'eval.col.seconds':
+		'Time per answer',
+	'eval.col.failures':
+		'Failed calls',
+	'eval.undecided':
+		'{count} undecided',
+	'eval.openRun':
+		'Open',
+	'eval.noCost':
+		'A cost of "—" means the model\'s price is missing in the settings, or the provider did not report the tokens.',
+	'eval.judgeUnclear':
+		'the judge gave no clear answer',
+	'eval.judgeNote':
+		'Judge: {model}, {calls} calls, cost {cost} (not included in this run\'s cost)',
+	'eval.unknownCost':
+		'unknown',
+	'eval.resultNotSaved':
+		'Prompt and Agent Studio: a test result could not be saved in the vault ({error}).',
+	'eval.recordFailed':
+		'Prompt and Agent Studio: the answer is in the note, but the run could not be recorded ({error}).',
+	'set.customUrl':
+		'Address of the OpenAI-compatible server',
+	'set.customUrlDesc':
+		'For local models or services such as OpenRouter. Examples: http://localhost:11434/v1 (Ollama) and https://openrouter.ai/api/v1. The key above is optional and is sent to this address. Applies to this device only.',
+	'set.customUrlInvalid':
+		'Use a complete address that starts with http:// or https://, without a user or password in it.',
+	'set.recordRuns':
+		'Record every run',
+	'set.recordRunsDesc':
+		'Saves a note in "Agentes de IA/Runs" for each "Run prompt", with version, model, tokens, time and cost. Tests are always recorded.',
+	'set.prices':
+		'Model prices',
+	'set.pricesDesc':
+		'Optional, used to calculate the cost. One model per line, in US$ per million tokens: model: input / output. Copy the values from the provider\'s price page.',
+	'set.pricesInvalid':
+		'These price lines were not understood and will be ignored:\n{lines}',
+	'panel.eval':
+		'Tests',
+	'sync.taken':
+		'{path} is already written by the note {note}. Rename one of the two notes.',
+	'import.changed':
+		'the file changed after the list was opened. Open the import again',
+	'changelog.taken':
+		'Prompt and Agent Studio: {target} already holds the history of {note}, so this change was not recorded. Rename one of the two notes.',
+	'run.needsHttps':
+		'Prompt and Agent Studio: to use a key, the server address must start with https://, unless it is on this computer. Change the address or remove the key in Settings > Prompt and Agent Studio.',
+	'set.customKeyRemoved':
+		'Prompt and Agent Studio: the server changed, so its key was removed. If the new server needs a key, enter it now.',
+	'eval.judgeReceives':
+		'It receives the prompt and the answer of each case.',
+	'eval.regexTooSlow':
+		'the expression took too long or could not run',
+	'eval.stopped':
+		'not checked: the test was stopped',
+	'version.changedMeanwhile':
+		'the note changed while the current version was being saved, so nothing was restored. Try again',
+};
+
+export type MessageKey = keyof typeof en;

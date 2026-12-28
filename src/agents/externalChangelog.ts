@@ -1,0 +1,132 @@
+/**
+ * External changelog note (`changelogTarget: 'external'`). When the vault keeps
+ * an agent note's history outside the note itself, the recorder writes each
+ * stamp line into `<changelogFolder>/<basename>-changelog.md`, inside a
+ * machine-owned block delimited by `<!-- pas:carimbos -->` /
+ * `<!-- /pas:carimbos -->`. Everything outside that block (the human-written
+ * `## Histórico`, the frontmatter) belongs to people and is never touched.
+ *
+ * Deliberately has NO `obsidian` import — same purity discipline as
+ * `changelogDiff.ts` / `changelogEntry.ts`: the caller passes `today` and the
+ * already-normalized folder, so this module is unit-testable without a
+ * renderer.
+ *
+ * Marker matching mirrors `agentAnchors.ts` (D-08): a marker is recognized
+ * only when a line's full trimmed content equals it exactly, and a malformed
+ * block is never repaired by inference — duplicate or out-of-order markers
+ * throw, so the recorder surfaces a Notice and writes nothing.
+ */
+
+import { insertEntryAtTop } from './changelogEntry';
+
+export const CARIMBOS_OPEN = '<!-- pas:carimbos -->';
+export const CARIMBOS_CLOSE = '<!-- /pas:carimbos -->';
+export const CARIMBOS_HEADING = '## Carimbos automáticos';
+
+/** `<folder>/<basename>-changelog.md`. The caller normalizes `folder` (needs `obsidian.normalizePath`). */
+export function externalChangelogPath(folder: string, basename: string): string {
+	return `${folder}/${basename}-changelog.md`;
+}
+
+export interface ExternalChangelogSkeletonInput {
+	/** Basename of the agent note (no `.md`). */
+	basename: string;
+	/** Vault-relative path of the agent note WITHOUT `.md`, used for the wikilinks. */
+	sourcePathNoExt: string;
+	/** `YYYY-MM-DD`. */
+	today: string;
+}
+
+/** Escapes a value for a double-quoted YAML scalar. */
+function yamlQuote(value: string): string {
+	return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/**
+ * The single skeleton defined by the vault's `Agentes de IA/CLAUDE.md`:
+ * Portuguese date keys (`criado`/`atualizado`, never `created`/`updated`),
+ * `type: changelog`, `alvo` wikilink with full path, H1, pointer paragraph,
+ * empty `## Histórico`, and the stamp block holding one blank line — the
+ * shape `insertEntryAtTop()` converges to, so the first stamp does not
+ * reshape the file.
+ */
+export function buildExternalChangelogSkeleton(input: ExternalChangelogSkeletonInput): string {
+	const { basename, sourcePathNoExt, today } = input;
+	const link = `[[${sourcePathNoExt}|${basename}]]`;
+	return [
+		'---',
+		`title: ${yamlQuote(`${basename} — changelog`)}`,
+		'type: changelog',
+		'tags:',
+		'  - agente-ia',
+		'  - gestao-do-cofre',
+		`alvo: ${yamlQuote(link)}`,
+		`criado: ${today}`,
+		`atualizado: ${today}`,
+		'status: ativo',
+		'---',
+		'',
+		`# ${basename} — changelog`,
+		'',
+		`Histórico de ${link}.`,
+		'',
+		'## Histórico',
+		'',
+		CARIMBOS_HEADING,
+		'',
+		CARIMBOS_OPEN,
+		'',
+		CARIMBOS_CLOSE,
+		'',
+	].join('\n');
+}
+
+export type ParseCarimbosResult =
+	| { ok: true; openLine: number; closeLine: number }
+	| { ok: false; problem: 'missing' | 'duplicate' | 'out-of-order' };
+
+/** Locates the stamp block by exact trimmed-line match. */
+export function parseCarimbosRegion(content: string): ParseCarimbosResult {
+	const lines = content.split('\n');
+	const opens: number[] = [];
+	const closes: number[] = [];
+	lines.forEach((line, index) => {
+		const trimmed = line.trim();
+		if (trimmed === CARIMBOS_OPEN) opens.push(index);
+		else if (trimmed === CARIMBOS_CLOSE) closes.push(index);
+	});
+	if (opens.length === 0 && closes.length === 0) return { ok: false, problem: 'missing' };
+	if (opens.length !== 1 || closes.length !== 1) {
+		return { ok: false, problem: opens.length > 1 || closes.length > 1 ? 'duplicate' : 'out-of-order' };
+	}
+	const openLine = opens[0] as number;
+	const closeLine = closes[0] as number;
+	if (closeLine < openLine) return { ok: false, problem: 'out-of-order' };
+	return { ok: true, openLine, closeLine };
+}
+
+/**
+ * Inserts `entryLine` at the top of the stamp block.
+ * - Block present: newest on top, same shape rules as the in-note changelog.
+ * - Block absent (a changelog created by hand without it): appends the
+ *   heading and the block at the end of the file — purely additive, every
+ *   existing byte above stays as it was.
+ * - Duplicate / out-of-order markers: throws. Never repaired by inference.
+ */
+export function insertExternalChangelogEntry(content: string, entryLine: string): string {
+	const parsed = parseCarimbosRegion(content);
+	if (!parsed.ok) {
+		if (parsed.problem === 'missing') {
+			const base = content.replace(/\s+$/, '');
+			return [base, '', CARIMBOS_HEADING, '', CARIMBOS_OPEN, entryLine, '', CARIMBOS_CLOSE, ''].join('\n');
+		}
+		throw new Error(`Cannot insert changelog stamp: the ${CARIMBOS_OPEN} block is ${parsed.problem} in this changelog note.`);
+	}
+	const lines = content.split('\n');
+	const before = lines.slice(0, parsed.openLine + 1);
+	const after = lines.slice(parsed.closeLine);
+	const region = lines.slice(parsed.openLine + 1, parsed.closeLine).join('\n');
+	const newRegion = insertEntryAtTop(region, entryLine);
+	const newLines = newRegion === '' ? [] : newRegion.split('\n');
+	return [...before, ...newLines, ...after].join('\n');
+}

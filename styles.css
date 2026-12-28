@@ -1,0 +1,394 @@
+/*
+ * Prompt and Agent Studio — first CSS delivery for this plugin (closes G-04-1).
+ *
+ * Every rule below that needs to touch `.suggestion-item` is prefixed with
+ * `.prompt-search-modal` (applied to this modal's `modalEl` only, in
+ * PromptSearchModal's constructor). `.suggestion-item` is Obsidian's SHARED
+ * class for every suggestion row across the entire app — the command
+ * palette, the native quick switcher, tag/link autocomplete, and every other
+ * plugin's SuggestModal/EditorSuggest. An unscoped rule here would leak this
+ * plugin's layout into all of those surfaces, not just this one.
+ */
+
+.prompt-search-modal .prompt-search-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	width: 100%;
+	min-width: 0;
+}
+
+.prompt-search-modal .prompt-search-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-normal);
+	color: var(--text-normal);
+	line-height: 1.3;
+}
+
+.prompt-search-modal .prompt-search-meta {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-normal);
+	color: var(--text-muted);
+	line-height: 1.3;
+}
+
+.prompt-search-modal .prompt-search-actions {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin-left: auto;
+}
+
+.prompt-search-modal .prompt-search-action {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--size-4-8);
+	height: var(--size-4-8);
+	border-radius: var(--radius-s);
+	color: var(--text-faint);
+	background: transparent;
+	border: none;
+	cursor: pointer;
+}
+
+.prompt-search-modal .suggestion-item:hover .prompt-search-action,
+.prompt-search-modal .suggestion-item.is-selected .prompt-search-action {
+	color: var(--text-muted);
+}
+
+.prompt-search-modal .prompt-search-action:hover,
+.prompt-search-modal .prompt-search-action:focus-visible {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.prompt-search-modal .prompt-search-action:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.prompt-search-modal .prompt-search-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--size-4-4);
+	padding: var(--size-4-6) var(--size-4-4);
+	text-align: center;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+/* WR-03 (04-REVIEW.md): the "Clear filters" button (D-10 empty-state) had no
+ * rule at all and inherited the browser/Electron default button appearance. */
+.prompt-search-modal .prompt-search-clear {
+	padding: var(--size-4-1) var(--size-4-3);
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.prompt-search-modal .prompt-search-clear:hover,
+.prompt-search-modal .prompt-search-clear:focus-visible {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.prompt-search-modal .prompt-search-clear:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/*
+ * Phase 5, Plan 05-04 — VariableFillModal (`.variable-fill-modal`, applied to
+ * this modal's `modalEl` only, in its constructor).
+ *
+ * Every rule below that touches `.setting-item`/`.setting-item-control` is
+ * prefixed with `.variable-fill-modal`. Both classes are SHARED across every
+ * Obsidian Settings screen and every Modal in the app — including this
+ * plugin's own StudioSettingTab. An unscoped rule here would leak the
+ * stacked field layout into all of those surfaces, not just this one.
+ */
+
+.variable-fill-modal {
+	width: min(640px, 90vw);
+}
+
+.variable-fill-modal .setting-item {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--size-4-1);
+	padding-top: var(--size-4-2);
+	padding-bottom: var(--size-4-2);
+}
+
+.variable-fill-modal .setting-item-control textarea {
+	width: 100%;
+	resize: vertical;
+}
+
+.variable-fill-modal .variable-fill-fields {
+	max-height: 50vh;
+	overflow-y: auto;
+	padding: var(--size-4-1);
+}
+
+.variable-fill-modal .variable-fill-preview {
+	margin-top: var(--size-4-2);
+	padding: var(--size-4-3);
+	max-height: 40vh;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-word;
+	background-color: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-normal);
+	line-height: 1.5;
+}
+
+.variable-fill-modal .variable-fill-empty {
+	padding: var(--size-4-6) var(--size-4-4);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-normal);
+	line-height: 1.4;
+}
+
+.variable-fill-modal button:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/*
+ * Phase 7, Plan 07-05 — PlaygroundWidget (`.pas-playground`, the code-block
+ * card rendered by `registerMarkdownCodeBlockProcessor('pas-playground', ...)`
+ * in main.ts). Same scoping discipline as `.prompt-search-modal` and
+ * `.variable-fill-modal` above: every rule below is nested under the root
+ * class, and no color/typography value is hardcoded — only Obsidian theme
+ * custom properties, per 07-UI-SPEC.md Color/Typography/Spacing Scale.
+ */
+
+.pas-playground {
+	width: 100%;
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-4);
+}
+
+.pas-playground .pas-playground-input {
+	width: 100%;
+	resize: vertical;
+	word-break: break-word;
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-normal);
+	line-height: 1.5;
+	margin-bottom: var(--size-4-2);
+}
+
+.pas-playground .pas-playground-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: var(--size-4-6);
+}
+
+.pas-playground .pas-playground-response {
+	word-break: break-word;
+	overflow-wrap: anywhere;
+}
+
+.pas-playground .pas-playground-status,
+.pas-playground .pas-playground-empty {
+	color: var(--text-muted);
+}
+
+.pas-playground .pas-playground-status {
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-normal);
+}
+
+.pas-playground .pas-playground-empty {
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-normal);
+}
+
+.pas-playground .pas-playground-error {
+	color: var(--text-error);
+	background-color: var(--background-modifier-error);
+	padding: var(--size-4-2);
+	border-radius: var(--radius-m);
+}
+
+.pas-playground .pas-playground-input:focus-visible,
+.pas-playground button:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/*
+ * Phase 8, Plan 08-03 — Claude Code agents folder status (`.studio-sync-
+ * folder-status`), the D-04 in-place validation line rendered below the
+ * folder field in StudioSettingTab. Purely additive, same token-only
+ * discipline as every block above: no hardcoded color, only Obsidian theme
+ * custom properties.
+ */
+
+.studio-sync-folder-status {
+	margin-top: var(--size-4-1);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.studio-sync-folder-status.is-error {
+	color: var(--text-error);
+}
+
+/* Studio panel, destination badges and diffs (2.0). */
+
+.studio-wide-modal {
+	width: min(900px, 90vw);
+}
+
+.studio-hint,
+.studio-diff-summary,
+.studio-panel-empty {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.studio-diff {
+	max-height: 50vh;
+	overflow: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+}
+
+.studio-diff-line {
+	padding: 0 var(--size-4-2);
+	min-height: 1.5em;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.studio-diff-line.is-added {
+	background-color: rgba(var(--color-green-rgb), 0.15);
+}
+
+.studio-diff-line.is-removed {
+	background-color: rgba(var(--color-red-rgb), 0.15);
+}
+
+.studio-diff-line.is-gap {
+	color: var(--text-faint);
+}
+
+.studio-issue.is-error {
+	color: var(--text-error);
+}
+
+.studio-panel-toolbar {
+	display: flex;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+
+.studio-panel-toolbar input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.studio-panel-heading {
+	margin: var(--size-4-3) 0 var(--size-4-1);
+	color: var(--text-muted);
+}
+
+.studio-panel-item {
+	padding: var(--size-4-1) 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.studio-panel-item-head,
+.studio-panel-badges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+
+.studio-panel-item-head {
+	flex-wrap: nowrap;
+}
+
+.studio-panel button.studio-panel-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	justify-content: flex-start;
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+}
+
+.studio-panel button.studio-badge {
+	height: auto;
+	padding: 1px var(--size-4-2);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	background-color: var(--background-modifier-border);
+	white-space: normal;
+}
+
+.studio-panel button.studio-badge.is-synced {
+	color: var(--text-success);
+}
+
+.studio-panel button.studio-badge.is-vault-changed,
+.studio-panel button.studio-badge.is-disk-changed {
+	color: var(--text-warning);
+}
+
+.studio-panel button.studio-badge.is-blocked {
+	color: var(--text-error);
+}
+
+/* Lab: versions and tests */
+.studio-eval-cost {
+	font-weight: var(--font-semibold);
+}
+
+.studio-eval-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.studio-eval-table th,
+.studio-eval-table td {
+	padding: var(--size-4-1) var(--size-4-2);
+	border-bottom: 1px solid var(--background-modifier-border);
+	text-align: left;
+}
+
+.studio-eval-table tr.is-best td {
+	font-weight: var(--font-semibold);
+}

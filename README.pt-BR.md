@@ -1,0 +1,153 @@
+# Prompt and Agent Studio
+
+[English](README.md)
+
+Plugin do Obsidian para criar, organizar, testar e reutilizar prompts, agentes e skills de IA. Tudo fica em notas Markdown no seu cofre, e o plugin grava os arquivos que cada ferramenta lê.
+
+Requer Obsidian 1.11.4 ou mais recente. Só para computador. A interface segue o idioma do Obsidian (português ou inglês).
+
+## Instalação
+
+1. Baixe `main.js`, `manifest.json` e `styles.css` da [release mais recente](https://github.com/fcavila/prompt-agent-studio/releases/latest), ou gere o `main.js` com `npm ci` e `npm run build`.
+2. Coloque os três arquivos em `<seu cofre>/.obsidian/plugins/prompt-agent-studio/`.
+3. No Obsidian, ative o plugin em **Configurações → Plugins da comunidade**.
+4. Em **Configurações → Prompt and Agent Studio**, informe a chave de cada provedor que for usar.
+
+## Uso
+
+As notas ficam em `Agentes de IA/Studio`. Todos os comandos estão na paleta (Ctrl/Cmd+P).
+
+| Comando | O que faz |
+|---|---|
+| Criar nota de prompt | Cria uma nota `type: prompt`. Escreva o prompt no corpo; `{{nome}}` vira um campo a preencher |
+| Rodar prompt | Preenche as variáveis, envia ao modelo e grava a resposta no fim da nota |
+| Copiar prompt | Preenche as variáveis e copia o texto |
+| Buscar prompts | Busca por texto, `#tag` ou `cat:Categoria` |
+| Trocar modelo | Muda o provedor e o modelo salvos na nota aberta |
+| Criar nota de agente | Cria uma nota `type: agent` com System Prompt, Exemplos, Changelog e Playground |
+| Adotar estrutura de nota de agente | Põe uma nota de agente antiga nessa estrutura |
+| Criar nota de skill | Cria uma nota `type: skill`. O corpo inteiro da nota são as instruções |
+| Criar nota de instruções | Cria uma nota `type: instructions`, para `AGENTS.md` e `CLAUDE.md` |
+| Escolher destinos | Define em quais ferramentas a nota é gravada |
+| Sincronizar nota com os destinos | Grava os arquivos |
+| Importar agentes e skills do disco | Transforma em notas os arquivos que já existem nas pastas configuradas |
+| Verificar qualidade da nota | Aponta descrição vaga, nome inválido, texto longo demais e possível chave de acesso |
+| Exportar prompt como arquivo | Copia só o texto do prompt para `Agentes de IA/Exportados` |
+| Exportar prompt como skill | Cria uma nota de skill a partir do prompt |
+| Abrir painel Studio | Lista tudo ao lado do editor, com o estado de cada destino |
+| Salvar versão | Guarda uma cópia do texto e do modelo da nota aberta |
+| Ver versões | Compara duas versões e restaura uma antiga |
+| Criar teste para esta nota | Cria uma nota `type: eval` com o primeiro caso para preencher |
+| Rodar teste | Compara versões e modelos com os casos da nota de teste aberta |
+
+O changelog de um agente pode ficar na própria nota ou em uma nota separada por agente (`<pasta>/<nome>-changelog.md`). Escolha em **Destino do changelog**, nas configurações.
+
+O plugin separa o prompt das respostas pela linha `<!-- pas:response -->`. Tudo abaixo dela fica fora do que é enviado ao modelo.
+
+## Variáveis
+
+| Escreva | O que acontece |
+|---|---|
+| `{{nome}}` | Campo em branco, ou com o valor usado da última vez neste dispositivo |
+| `{{tom=formal}}` | Campo já preenchido com `formal` |
+| `{{idioma\|português\|inglês}}` | Lista de opções. Com padrão: `{{idioma=inglês\|português\|inglês}}` |
+| `{{note}}` | Texto da nota aberta, ou da última que você abriu antes do prompt |
+| `{{selection}}` | Texto selecionado nessa nota. Ela precisa estar aberta em alguma aba |
+
+Tudo aparece no formulário antes do envio e pode ser alterado. O `|` e o `=` agora têm esse significado: um nome de variável antigo que use um deles precisa ser trocado.
+
+## Versões
+
+Cada versão é uma nota em `Agentes de IA/Snapshots`, com o texto que vai ao modelo, a descrição, o modelo e as Properties próprias de cada ferramenta. De um agente, guarda só o System Prompt. Restaurar salva antes a nota atual, e não altera respostas, exemplos, changelog, tags nem destinos.
+
+## Testes
+
+```markdown
+## Caso cliente novo
+
+### Variáveis
+
+- nome: Ana
+
+### Critérios
+
+- contém: Ana
+- não contém: desconto
+- regex: /^ol[aá]/i
+- json
+- juiz: O tom é cordial?
+```
+
+- Em notas de agente, skill e instruções, use `### Entrada` com a mensagem de quem usa. O texto da nota vai como instrução de sistema.
+- "Contém" ignora maiúsculas, mas não acentos. `json` aceita a resposta dentro de um bloco de código.
+- `regex` que demora mais de 2 segundos fica sem decisão.
+- `juiz` faz uma chamada a mais por resposta e recebe o prompt e a resposta. Se ele não responder com clareza, o critério fica sem decisão e não entra na nota.
+- Antes de rodar, a janela mostra quantas chamadas serão feitas. Nada é enviado antes de você confirmar.
+- Cada combinação de versão e modelo vira uma nota em `Agentes de IA/Runs`, com as respostas completas. A Base `Agentes de IA/execucoes.base` mostra todas em uma tabela.
+- O custo só aparece se você informar os preços em **Preços dos modelos**, nas configurações.
+
+## Modelos locais e OpenRouter
+
+Em **Endereço do servidor compatível com OpenAI**, informe por exemplo `http://localhost:11434/v1` (Ollama) ou `https://openrouter.ai/api/v1`. A chave é opcional e só é enviada por `https://` ou para este mesmo computador. Trocar de servidor apaga a chave. Ao escolher o modelo, use o provedor "OpenAI-compatible". O tamanho máximo da resposta não se aplica a ele: vale o limite do servidor.
+
+## Destinos
+
+Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas pastas.
+
+| Destino | Arquivo gravado | Properties próprias |
+|---|---|---|
+| Claude Code | `<nome>.md` | `cc_tools`, `cc_model`, `cc_color`, `cc_disallowed_tools`, `cc_permission_mode`, `cc_max_turns`, `cc_skills`, `cc_memory`, `cc_effort`, `cc_isolation`, `cc_background` |
+| Codex | `<nome>.toml` | `codex_model`, `codex_reasoning_effort`, `codex_reasoning_summary`, `codex_verbosity` |
+| GitHub Copilot | `<nome>.agent.md` | `copilot_tools`, `copilot_model`, `copilot_target`, `copilot_disable_model_invocation`, `copilot_user_invocable` |
+| Gemini CLI | `<nome>.md` | `gemini_tools`, `gemini_model`, `gemini_temperature`, `gemini_max_turns`, `gemini_timeout_mins` |
+| Cursor | `<nome>.md` | `cursor_model`, `cursor_readonly`, `cursor_background` |
+| Skills (Claude Code e `.agents`) | `<nome>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; só no Claude Code: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
+
+- A Property `descricao` vira a descrição em todos os destinos. Uma Property própria vazia fica fora do arquivo, e vale o padrão da ferramenta. Modelos e ferramentas nunca são convertidos de uma plataforma para outra.
+- A Property `destinos` guarda a escolha. Sem ela, um agente vai para a ferramenta indicada em `platform`.
+- Campos e comentários TOML que o plugin não gerencia são mantidos quando ele regrava um arquivo. Comentários no cabeçalho YAML se perdem.
+- Se o arquivo mudou fora do plugin, você vê a diferença antes de sobrescrever. Se ele mudar de novo com a janela aberta, ela reaparece com o conteúdo novo.
+- Duas notas com o mesmo nome não gravam no mesmo arquivo: o plugin bloqueia a segunda e diz qual é a primeira.
+- Depois de renomear uma nota, o plugin pergunta se pode apagar o arquivo antigo, e só se ele não foi alterado.
+- Instruções ocupam um trecho marcado do arquivo. O resto do arquivo não é tocado.
+- Ao importar, itens que executam comandos ou dispensam permissões vêm desmarcados. Leia o arquivo antes de marcar.
+
+## Rede, contas e arquivos externos
+
+- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou o servidor cujo endereço você informar. Não há telemetria.
+- **Contas:** os três provedores exigem uma conta e uma chave de API suas, e cobram pelo uso conforme as regras deles. Organizar notas, versões e destinos não exige conta.
+- **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills.
+
+## Chaves e dados
+
+- **Chaves de API** ficam no armazenamento de segredos do Obsidian, em cada dispositivo, fora dos arquivos do cofre.
+- **Pastas dos destinos** e estado da sincronização também valem só para o dispositivo.
+- **Últimos valores das variáveis** e endereço do servidor compatível também ficam só no dispositivo.
+- O texto do prompt é enviado ao provedor escolhido na nota. Se houver chave, a lista de modelos é consultada no provedor uma vez por dia, ao abrir o seletor.
+
+## Atualização para a 2.1.2
+
+O nome mudou de "Prompt & Agent Studio" para "Prompt and Agent Studio". Notas, chaves e configurações continuam valendo. O plugin agora é só para computador.
+
+## Atualização para a 2.1
+
+Nada a fazer. Se um nome de variável seu contém `=` ou `|`, veja [Variáveis](#variáveis).
+
+## Atualização para a 2.0
+
+Notas, pasta do Claude Code e atalho de sincronização da 1.2 continuam funcionando. O comando agora se chama "Sincronizar nota com os destinos".
+
+## Atualização para a 1.2
+
+- As chaves salvas no `data.json` são movidas sozinhas no primeiro uso, no computador em que foram gravadas. Nos outros dispositivos, informe-as de novo.
+- Depois de atualizar, **troque as chaves nos provedores**: o histórico da sincronização do cofre pode guardar o `data.json` antigo.
+- Defina a pasta do Claude Code em cada computador.
+- Um título "Response" sem nenhuma execução registrada abaixo dele passa a fazer parte do prompt. O plugin avisa quando isso acontece.
+
+## Desenvolvimento
+
+`npm test`, `npm run lint` e `npm run build` rodam também na CI. `npm run dev` recompila a cada alteração. Use um cofre de teste.
+
+## Licença
+
+[MIT](LICENSE). Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
