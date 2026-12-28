@@ -161,6 +161,8 @@ With its own license, separate from the plugin, it answers who is responsible fo
 | History | One note for each decision and block. **Check decision history** finds changed or missing ones |
 | Report | A note and a CSV with the inventory, approvals, exceptions, blocks and costs of a period, without the text of prompts or answers |
 
+The license will be sold through Hotmart, for a year or without an end date. To check it when you activate, and then at most once a day, the plugin connects to a license server kept by the author on Supabase. It sends the purchase code, a fingerprint of the purchase email (not the email itself) and a random id of the computer. None of your notes are sent. Without internet, the last check is worth 14 days. Without a license, there is no connection.
+
 If the license ends, your notes stay readable, the lock only warns, and the data rules go on protecting until you turn them off.
 
 **Limits**

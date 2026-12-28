@@ -2,8 +2,9 @@
 
 import { Notice, Setting } from 'obsidian';
 import { errorText, t } from '../i18n';
+import type { MessageKey } from '../i18n';
 import type { Governance } from './index';
-import type { License } from './licenseKey';
+import type { ActivationProblem, License } from './licenseKey';
 
 export function renderGovernanceSection(containerEl: HTMLElement, governance: Governance, license: License, redraw: () => void): void {
 	const { seller } = governance;
@@ -21,17 +22,26 @@ export function renderGovernanceSection(containerEl: HTMLElement, governance: Go
 	};
 	if (!isActive) {
 		let typed = '';
+		let email = '';
 		row.addText((text) => {
 			text.inputEl.type = 'password';
-			text.setPlaceholder(t('gov.licensePlaceholder')).onChange((value) => {
+			text.setPlaceholder(t(seller?.asksEmail ? 'gov.codePlaceholder' : 'gov.licensePlaceholder')).onChange((value) => {
 				typed = value;
 			});
 		});
+		if (seller?.asksEmail) {
+			row.addText((text) => {
+				text.inputEl.type = 'email';
+				text.setPlaceholder(t('gov.emailPlaceholder')).onChange((value) => {
+					email = value;
+				});
+			});
+		}
 		row.addButton((btn) =>
 			btn.setButtonText(t('gov.activate')).onClick(async () => {
 				btn.setDisabled(true);
-				const problem = await license.activate(typed);
-				new Notice(t(problem ? `gov.problem.${problem}` : 'gov.activated'));
+				const problem = await license.activate(typed, email);
+				new Notice(t(messageOf(problem, seller?.asksEmail)));
 				btn.setDisabled(false);
 				// After a problem, what was typed stays there to be corrected.
 				if (!problem) redraw();
@@ -44,6 +54,7 @@ export function renderGovernanceSection(containerEl: HTMLElement, governance: Go
 			);
 		}
 	}
+	if (!isActive && seller?.asksEmail) containerEl.createEl('p', { cls: 'studio-hint', text: t('gov.whatIsSent') });
 	if (status !== 'none') {
 		row.addButton((btn) =>
 			btn.setButtonText(t('gov.check')).onClick(async () => {
@@ -74,6 +85,11 @@ export function renderGovernanceSection(containerEl: HTMLElement, governance: Go
 		);
 	// With a license, they are in the form.
 	if (!isActive && governance.hasDataRules) renderRulesRow(containerEl, governance, redraw);
+}
+
+function messageOf(problem: ActivationProblem | undefined, asksEmail = false): MessageKey {
+	if (!problem) return 'gov.activated';
+	return problem === 'invalid' && asksEmail ? 'gov.problem.code' : `gov.problem.${problem}`;
 }
 
 function renderRulesRow(containerEl: HTMLElement, governance: Governance, redraw: () => void): void {

@@ -1,0 +1,6 @@
+# Both are called by programs that have no account in this project. Each one checks its caller by itself.
+[functions.hotmart]
+verify_jwt = false
+
+[functions.license]
+verify_jwt = false

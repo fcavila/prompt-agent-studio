@@ -172,7 +172,7 @@ describe('what is sent', () => {
 				.map((file) => file.split(path.sep).join('/'))
 				.sort();
 		expect(using(/(?<!function )\bexecuteRun\(/)).toEqual(['privacy/outgoing.ts']);
-		expect(using(/\brequestUrl\(/)).toEqual(['providers/models.ts', 'runs/executeRun.ts', 'runs/pricing.ts']);
+		expect(using(/\brequestUrl\(/)).toEqual(['governance/serverSeller.ts', 'providers/models.ts', 'runs/executeRun.ts', 'runs/pricing.ts']);
 		expect(using(/\bfetch\(|XMLHttpRequest|WebSocket/)).toEqual([]);
 	});
 });

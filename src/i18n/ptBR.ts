@@ -1211,4 +1211,8 @@ export const ptBR: Record<MessageKey, string> = {
 	'report.kind.risk': 'Risco',
 	'report.kind.rules': 'Regras',
 	'report.kind.block': 'Bloqueio',
+	'gov.codePlaceholder': 'Código ou chave',
+	'gov.emailPlaceholder': 'E-mail da compra',
+	'gov.whatIsSent': 'O código e o e-mail estão no recibo da loja. Chave de teste não precisa de e-mail. Para conferir a licença, o plugin envia o código, uma impressão digital do e-mail (não o próprio e-mail) e um identificador aleatório deste dispositivo. Nenhuma nota é enviada.',
+	'gov.problem.code': 'Não encontrado. Confira o código e o e-mail da compra. Depois do pagamento, pode levar alguns minutos para funcionar.',
 };

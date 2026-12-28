@@ -88,11 +88,11 @@ export class License {
 	}
 
 	/** Undefined when it worked. The license in use, if any, is only replaced by one that works. */
-	async activate(typed: string): Promise<ActivationProblem | undefined> {
+	async activate(typed: string, email = ''): Promise<ActivationProblem | undefined> {
 		const key = typed.trim();
 		if (!key) return 'empty';
 		const device = this.device();
-		const answer = await this.seller.activate(key, device);
+		const answer = await this.seller.activate(key, device, email.trim() || undefined);
 		if (!answer.ok) return answer.reason;
 
 		const [oldKey, old] = [this.key(), this.record()];

@@ -5,9 +5,9 @@ Commercial license
 
 Copyright (c) 2026 Flavio Avila. All rights reserved.
 
-This license covers the source code in the folder "src/governance" of the
-Prompt and Agent Studio repository, and the same code inside the compiled
-plugin ("the Module"). The rest of the repository is under the MIT license in
+This license covers the source code in the folders "src/governance" and
+"supabase" of the Prompt and Agent Studio repository, and the same code inside
+the compiled plugin ("the Module"). The rest of the repository is under the MIT license in
 the LICENSE file at its root, which does not apply to the Module.
 
 1. Reading. You may read the source code of the Module to understand and

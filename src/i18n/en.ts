@@ -1223,6 +1223,10 @@ export const en = {
 	'report.kind.risk': 'Risk',
 	'report.kind.rules': 'Rules',
 	'report.kind.block': 'Block',
+	'gov.codePlaceholder': 'Purchase code or key',
+	'gov.emailPlaceholder': 'Purchase email',
+	'gov.whatIsSent': 'The code and the email are in the receipt from the store. A trial key needs no email. To check the license, the plugin sends the code, a fingerprint of the email (not the email itself) and a random id of this device. None of your notes are sent.',
+	'gov.problem.code': 'Not found. Check the code and the email of the purchase. After paying, it may take a few minutes to work.',
 };
 
 export type MessageKey = keyof typeof en;

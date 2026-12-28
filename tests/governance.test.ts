@@ -49,7 +49,7 @@ describe('license', () => {
 		expect(license.status()).toBe('active');
 		expect(app.secretStorage.getSecret(LICENSE_SECRET)).toBe('SECRET-KEY');
 		expect(JSON.stringify(local.mock.calls)).not.toContain('SECRET-KEY');
-		expect(seller.activate).toHaveBeenCalledWith('SECRET-KEY', expect.stringMatching(/^[0-9a-f-]{36}$/));
+		expect(seller.activate).toHaveBeenCalledWith('SECRET-KEY', expect.stringMatching(/^[0-9a-f-]{36}$/), undefined);
 		await license.refresh(true);
 		expect(seller.check.mock.calls[0]).toEqual(['SECRET-KEY', seller.activate.mock.calls[0]![1], 'a1']);
 	});
@@ -238,6 +238,21 @@ describe('settings section and form', () => {
 		partsOf(again)[0]?.onChangeHandler?.(false as never);
 		await button(again, 'Cancel')?.onClickHandler?.();
 		expect(settings().enabled).toBe(true);
+	});
+
+	it('a purchase code goes with its email, and the screen says what is sent', async () => {
+		const seller = { ...fakeSeller(), asksEmail: true };
+		const { el, button, partsOf } = start(seller);
+		expect(el.children.map((child) => (child as ElementStub).text ?? '').join()).toContain('None of your notes are sent');
+		const [code, email] = partsOf(el);
+		code?.onChangeHandler?.('HP1');
+		email?.onChangeHandler?.(' ana@example.com ');
+		seller.activate.mockResolvedValueOnce({ ok: false, reason: 'invalid' });
+		await button(el, 'Activate')?.onClickHandler?.();
+		expect(Notice.instances.at(-1)?.message).toContain('email of the purchase');
+		await button(el, 'Activate')?.onClickHandler?.();
+		expect(seller.activate.mock.calls.at(-1)).toEqual(['HP1', expect.any(String), 'ana@example.com']);
+		expect(button(el, 'Activate')).toBeUndefined();
 	});
 
 	it('shows the ways to renew when the license ends, and disables the button', async () => {

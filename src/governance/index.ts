@@ -37,6 +37,7 @@ import { collectReport, reportNote, reportRows } from './report';
 import type { Period } from './report';
 import { ReportModal } from './ReportModal';
 import type { LicenseSeller } from './seller';
+import { createServerSeller, STORE } from './serverSeller';
 import { approverName, readGovernanceSettings, saveApproverName } from './settings';
 import type { GovernanceSettings } from './settings';
 import { renderGovernanceSection } from './settingsSection';
@@ -49,7 +50,7 @@ export type { GovernanceSettings, LicenseSeller };
 declare const SIMULATED_LICENSE: boolean;
 
 /** Undefined while there is no store: the module then does not appear at all. */
-const defaultSeller: LicenseSeller | undefined = SIMULATED_LICENSE ? simulatedSeller : undefined;
+const defaultSeller: LicenseSeller | undefined = SIMULATED_LICENSE ? simulatedSeller : createServerSeller(STORE);
 
 /** Tests, runs and versions have no record of their own. */
 const GOVERNED = ['prompt', 'agent', 'skill', 'instructions'];
