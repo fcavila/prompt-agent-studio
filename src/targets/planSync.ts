@@ -2,7 +2,7 @@
 
 import { Platform } from 'obsidian';
 import type { App, TFile } from 'obsidian';
-import { retirementOf } from '../gate';
+import { gate, retirementOf } from '../gate';
 import { errorText, t } from '../i18n';
 import { findSecret } from '../quality/secrets';
 import type { PluginSettings } from '../settings/settingsSchema';
@@ -19,7 +19,7 @@ import { destinationsOf, getTarget, targetsFor } from './registry';
 import { folderOf, marksOf } from './targetState';
 import type { NoteKind, TargetId } from './types';
 
-export type BlockReason = LocateProblem | NoteSourceProblem | 'no-description' | 'too-long' | 'taken' | 'broken' | 'retired';
+export type BlockReason = LocateProblem | NoteSourceProblem | 'no-description' | 'too-long' | 'taken' | 'broken' | 'retired' | 'not-approved';
 
 export interface PlanItem {
 	file: TFile;
@@ -61,7 +61,8 @@ export function blocked(
 	message: string
 ): PlanItem {
 	const problem = { reason, message };
-	return { ...base, state: 'blocked', problem, current: '', next: '', notes: [], before: null, after: null, markHash: '' };
+	const { file, targetId, label, path } = base;
+	return { file, targetId, label, path, state: 'blocked', problem, current: '', next: '', notes: [], before: null, after: null, markHash: '' };
 }
 
 /** Throws only when the note itself cannot be read. */
@@ -78,9 +79,10 @@ export async function planNote(app: App, settings: PluginSettings, file: TFile):
 		return items.length > 0 ? { items } : { items: [], problem: { reason: 'retired', message: t('sync.retired', { note: file.basename }) } };
 	}
 
-	const items = kind
+	const planned = kind
 		? planTargets(app, settings, file, kind, frontmatter, body)
 		: planInstructions(app, settings, file, body.replace(/\r\n/g, '\n').trim());
+	const items = await applyApproval(file, planned);
 	if (retirement) {
 		for (const item of items) {
 			item.undecided = true;
@@ -90,6 +92,22 @@ export async function planNote(app: App, settings: PluginSettings, file: TFile):
 	if (items.length > 0) return { items };
 	const message = kind ? noDestinationMessage(frontmatter) : t('instructions.noFiles');
 	return { items: [], problem: { reason: 'no-destination', message } };
+}
+
+/** Holds back what would be written without the approval it needs. What is already on disk stays, the file of an old name included. */
+async function applyApproval(file: TFile, items: PlanItem[]): Promise<PlanItem[]> {
+	const isWritten = ({ state }: PlanItem) => state !== 'blocked' && state !== 'synced' && state !== 'remove';
+	if (!items.some(isWritten)) return items;
+	const verdict = await gate().checkUse(file);
+	if (!verdict) return items;
+	if (verdict.level === 'warn') {
+		for (const item of items.filter(isWritten)) item.notes.push(verdict.message);
+		return items;
+	}
+	const held = items.filter(isWritten).map(({ targetId }) => targetId);
+	return items
+		.filter(({ state, targetId }) => state !== 'remove' || !held.includes(targetId))
+		.map((item) => (isWritten(item) ? blocked(item, 'not-approved', verdict.message) : item));
 }
 
 /** The plan of many notes. A note without destinations is skipped, and one that cannot be read becomes a blocked item. */

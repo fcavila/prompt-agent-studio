@@ -230,7 +230,7 @@ describe('settings section and form', () => {
 		name?.onChangeHandler?.(' Ana ');
 		await button(form, 'Save')?.onClickHandler?.();
 		await flush();
-		expect(settings()).toEqual({ enabled: true, validityDays: { low: 365, medium: 180, high: 90 } });
+		expect(settings()).toEqual({ ...readGovernanceSettings({}), enabled: true });
 		expect(app.loadLocalStorage('prompt-agent-studio-approver')).toBe('Ana');
 
 		await button(el, 'Configure governance')?.onClickHandler?.();
@@ -261,7 +261,7 @@ describe('in the plugin', () => {
 		const { palette } = plugin as unknown as { palette: Map<string, { checkCallback?: (checking: boolean) => boolean }> };
 		expect(palette.get('configure-governance')?.checkCallback?.(true)).toBe(false);
 		await plugin.saveSettings();
-		expect((await plugin.loadData() as { governance: unknown }).governance).toEqual({ enabled: false, validityDays: { low: 365, medium: 180, high: 90 } });
+		expect((await plugin.loadData() as { governance: unknown }).governance).toEqual(readGovernanceSettings({}));
 		expect(requestUrl).not.toHaveBeenCalled();
 	});
 

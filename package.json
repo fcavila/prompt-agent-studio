@@ -1,6 +1,6 @@
 {
 	"name": "prompt-agent-studio",
-	"version": "2.2.7",
+	"version": "2.2.8",
 	"description": "Write, version, test and compare AI prompts, agents and skills as notes, and sync them with your AI tools.",
 	"main": "main.js",
 	"type": "module",

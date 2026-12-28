@@ -609,3 +609,7 @@
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
+
+.studio-rule-providers {
+	margin-inline-start: var(--size-4-6);
+}

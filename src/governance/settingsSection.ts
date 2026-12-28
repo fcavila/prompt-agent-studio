@@ -1,7 +1,7 @@
 /** The governance section of the settings tab: the license, and the button that opens the form. */
 
 import { Notice, Setting } from 'obsidian';
-import { t } from '../i18n';
+import { errorText, t } from '../i18n';
 import type { Governance } from './index';
 import type { License } from './licenseKey';
 
@@ -71,6 +71,25 @@ export function renderGovernanceSection(containerEl: HTMLElement, governance: Go
 				.setButtonText(t('gov.configure'))
 				.setDisabled(!isActive)
 				.onClick(() => governance.openForm(redraw))
+		);
+	// With a license, they are in the form.
+	if (!isActive && governance.hasDataRules) renderRulesRow(containerEl, governance, redraw);
+}
+
+function renderRulesRow(containerEl: HTMLElement, governance: Governance, redraw: () => void): void {
+	new Setting(containerEl)
+		.setName(t('gov.dataRules'))
+		.setDesc(t('gov.dataRulesEnded'))
+		.addButton((btn) =>
+			btn.setButtonText(t('gov.dataRulesTurnOff')).onClick(async () => {
+				btn.setDisabled(true);
+				try {
+					await governance.turnDataRulesOff();
+				} catch (error) {
+					new Notice(t('action.failed', { error: errorText(error) }));
+				}
+				redraw();
+			})
 		);
 }
 

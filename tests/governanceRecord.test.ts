@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { TFile as ObsidianTFile } from 'obsidian';
 import { buildComparableSnapshot } from '../src/agents/changelogDiff';
-import { setGate } from '../src/gate';
+import { OPEN_GATE, setGate } from '../src/gate';
 import { Governance, readGovernanceSettings } from '../src/governance';
 import type { GovernanceSettings } from '../src/governance';
 import { detectTraits } from '../src/governance/detect';
@@ -241,7 +241,7 @@ describe('retired', () => {
 		history = new FileHistory(store);
 	});
 	afterEach(() => {
-		setGate({ retirementOf: () => undefined });
+		setGate(OPEN_GATE);
 		fs.rmSync(dir, { recursive: true, force: true });
 	});
 	const offered: PlanItem[][] = [];

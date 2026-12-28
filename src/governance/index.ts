@@ -6,9 +6,10 @@
 
 import { Notice, Platform, TFile } from 'obsidian';
 import type { App } from 'obsidian';
-import type { Gate, Retirement } from '../gate';
+import type { DataRules, Gate, Retirement, Verdict } from '../gate';
 import { errorText, t } from '../i18n';
 import type { LibraryItem, RecordSummary } from '../library/library';
+import { listProfiles, providerName } from '../providers/profiles';
 import { rootFolder } from '../storage/paths';
 import type { VaultStorage } from '../storage/vaultStorage';
 import { TestIndex } from '../evals/testState';
@@ -20,6 +21,7 @@ import { describeState, listSnapshots, saveSnapshot } from '../versions/snapshot
 import { isExpiring, readContent, readSubject, standingOf } from './approval';
 import type { Standing, Subject } from './approval';
 import { ApprovalModal } from './ApprovalModal';
+import { openRules } from './dataRules';
 import { daysFromNow } from './dates';
 import { DecisionLog } from './decisions';
 import type { Decision } from './decisions';
@@ -27,8 +29,8 @@ import { GovernanceModal } from './GovernanceModal';
 import { HistoryCheckModal } from './HistoryCheckModal';
 import { License } from './licenseKey';
 import { generateInventoryBase, inventoryFileName, inventoryPath } from './inventoryBase';
-import { RISKS, readRecord, riskOf, wordOf, writeRecord } from './record';
-import type { GovernanceRecord, RecordDraft, Risk } from './record';
+import { DATA_TYPES, RISKS, readRecord, riskOf, wordOf, writeRecord } from './record';
+import type { DataType, GovernanceRecord, RecordDraft, Risk } from './record';
 import { RecordModal } from './RecordModal';
 import type { LicenseSeller } from './seller';
 import { approverName, readGovernanceSettings, saveApproverName } from './settings';
@@ -96,6 +98,59 @@ export class Governance implements Gate {
 		if (!this.isEnabled || status === 'none' || !isGoverned(frontmatter.type)) return undefined;
 		if (readRecord(frontmatter).status !== 'retired') return undefined;
 		return status === 'active' ? 'block' : 'warn';
+	}
+
+	async checkUse(file: TFile): Promise<Verdict | undefined> {
+		const status = this.license?.status() ?? 'none';
+		if (!this.isEnabled || status === 'none') return undefined;
+		const { app, getSettings } = this.deps;
+		const { frontmatter, record } = await readSubject(app, file);
+		if (!isGoverned(frontmatter.type) || record.status === 'retired') return undefined;
+		const { risk } = record;
+		const level = risk ? getSettings().lock[risk] : 'warn';
+		if (level === 'off') return undefined;
+		if (!risk) return { level, message: t('gate.noRisk', { note: file.basename }) };
+		// Only a note that says it is approved needs the history to tell.
+		const last = record.status === 'approved' ? (await this.log.standing()).get(file.path) : undefined;
+		const standing = await standingOf(app, file, record, last);
+		if (standing === 'approved') return undefined;
+		const params = {
+			note: file.basename,
+			risk: t(`rec.risk.${risk}`),
+			standing: t(`rec.standing.${standing}`, { date: last?.validUntil ?? '' }),
+		};
+		if (level === 'warn') return { level, message: t('gate.notApproved', params) };
+		// Nobody can approve without a license, so it must not hold the work back.
+		if (status !== 'active') return { level: 'warn', message: `${t('gate.notApproved', params)} ${t('gate.lockEnded')}` };
+		return { level, message: `${t('gate.notApproved', params)} ${t('gate.approveFirst')}` };
+	}
+
+	/** Goes on after the license ends: what it protects does not come back once sent. */
+	get hasDataRules(): boolean {
+		return this.isEnabled && this.deps.getSettings().dataRulesOn && (this.license?.status() ?? 'none') !== 'none';
+	}
+
+	async dataRules(sources: TFile[], texts: string[]): Promise<DataRules | undefined> {
+		if (!this.hasDataRules) return undefined;
+		return openRules(this.deps.app, this.deps.getSettings().dataRules, sources, texts);
+	}
+
+	async recordBlock(file: TFile, message: string): Promise<void> {
+		try {
+			await this.log.add({ kind: 'block', note: file, by: approverName(this.deps.app), newValue: message, text: message }, true);
+		} catch (error) {
+			// It stays blocked: only the record of it is missing.
+			console.error('Prompt and Agent Studio: could not record a block', error);
+		}
+	}
+
+	/** Possible without a license too, so nobody is stuck with rules that can no longer be edited. */
+	async turnDataRulesOff(): Promise<void> {
+		const { app, getSettings, saveSettings } = this.deps;
+		const before = getSettings();
+		const after = { ...before, dataRulesOn: false };
+		await saveSettings(after);
+		await this.recordRules(before, after, approverName(app));
 	}
 
 	/** Adds each item's record to what the panel shows. */
@@ -326,10 +381,11 @@ export class Governance implements Gate {
 			new Notice(t('gov.configureLocked'));
 			return;
 		}
-		const { app, getSettings, saveSettings } = this.deps;
+		const { app, getSettings, saveSettings, getPluginSettings } = this.deps;
 		const before = getSettings();
-		const form = { settings: { ...before, validityDays: { ...before.validityDays } }, approver: approverName(app) };
-		new GovernanceModal(app, form, ({ settings, approver }) => {
+		// Read again to get a copy the form can change.
+		const form = { settings: readGovernanceSettings(before), approver: approverName(app) };
+		new GovernanceModal(app, form, listProfiles(getPluginSettings().providers), ({ settings, approver }) => {
 			saveApproverName(app, approver);
 			saveSettings(settings)
 				.then(async () => {
@@ -346,9 +402,21 @@ export class Governance implements Gate {
 	}
 
 	private async recordRules(before: GovernanceSettings, after: GovernanceSettings, by: string): Promise<void> {
-		const describe = ({ enabled, validityDays }: GovernanceSettings) => [
+		const { providers } = this.deps.getPluginSettings();
+		const allowedIn = ({ mode, allowed }: GovernanceSettings['dataRules'][DataType]) => {
+			if (mode !== 'chosen') return t(`gov.rule.${mode}`);
+			const names = Object.entries(allowed).map(([id, models]) => {
+				const name = providerName(providers, id);
+				return models.length > 0 ? `${name} (${models.join(', ')})` : name;
+			});
+			return names.length > 0 ? names.join('; ') : t('gov.rule.local');
+		};
+		const describe = ({ enabled, validityDays, lock, dataRulesOn, dataRules }: GovernanceSettings) => [
 			t(enabled ? 'gov.configureOn' : 'gov.configureOff'),
 			...RISKS.map((risk) => t('decision.validity', { risk: t(`rec.risk.${risk}`), days: validityDays[risk] })),
+			...RISKS.map((risk) => t('decision.lock', { risk: t(`rec.risk.${risk}`), level: t(`gov.lock.${lock[risk]}`) })),
+			t(dataRulesOn ? 'decision.dataRulesOn' : 'decision.dataRulesOff'),
+			...DATA_TYPES.map((type) => t('decision.dataRule', { type: t(`rec.data.${type}`), allowed: allowedIn(dataRules[type]) })),
 		];
 		const old = describe(before);
 		const changed = describe(after).filter((line, index) => line !== old[index]);

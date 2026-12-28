@@ -13,7 +13,7 @@ type PrivacySettings = Pick<PluginSettings, 'privateFolders' | 'privateTags'>;
 const MARKS = ['private', 'privado'];
 
 /** Notes made from another one carry its text, so they are as private as it is. */
-const ORIGINS = (['versionOf', 'evalTarget', 'runTarget', 'runTest', 'changelogOf'] as const).flatMap(propertyNames);
+export const ORIGINS = (['versionOf', 'evalTarget', 'runTarget', 'runTest', 'changelogOf'] as const).flatMap(propertyNames);
 
 const list = (text: string | undefined, separator: string | RegExp) =>
 	(text ?? '').split(separator).map((line) => line.trim()).filter(Boolean);

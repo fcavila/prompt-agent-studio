@@ -2,6 +2,7 @@
 
 import { Notice } from 'obsidian';
 import type { App, TFile } from 'obsidian';
+import { gate } from '../gate';
 import { errorText, t } from '../i18n';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { changeFile } from '../sync/changeFile';
@@ -51,6 +52,10 @@ export async function runSync(deps: SyncDeps, files: TFile[]): Promise<SyncResul
 		if (!items.some((other) => other.state === 'remove' && isSameTarget(other, item))) recordMark(settings, item);
 	}
 	if (result.synced.length > 0) await deps.saveSettings();
+
+	for (const { file, problem } of items) {
+		if (problem?.reason === 'not-approved') await gate().recordBlock(file, problem.message);
+	}
 
 	for (let again = false; ; again = true) {
 		const open = items.filter((item) => item.state !== 'synced');

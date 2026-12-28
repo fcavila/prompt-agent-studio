@@ -3,9 +3,13 @@
 import { Modal, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { t } from '../i18n';
-import { RISKS } from './record';
-import { MAX_VALIDITY_DAYS, isValidity } from './settings';
-import type { GovernanceSettings } from './settings';
+import type { ProviderProfile } from '../providers/profiles';
+import { RULE_MODES } from './dataRules';
+import type { RuleMode } from './dataRules';
+import { DATA_TYPES, RISKS } from './record';
+import type { DataType } from './record';
+import { LOCK_LEVELS, MAX_VALIDITY_DAYS, isValidity } from './settings';
+import type { GovernanceSettings, LockLevel } from './settings';
 
 export interface GovernanceForm {
 	settings: GovernanceSettings;
@@ -16,6 +20,7 @@ export class GovernanceModal extends Modal {
 	constructor(
 		app: App,
 		private form: GovernanceForm,
+		private profiles: ProviderProfile[],
 		private onSubmit: (form: GovernanceForm) => void
 	) {
 		super(app);
@@ -54,6 +59,24 @@ export class GovernanceModal extends Modal {
 			});
 		}
 
+		new Setting(contentEl).setName(t('gov.lock')).setDesc(t('gov.lockDesc')).setHeading();
+		for (const risk of RISKS) {
+			new Setting(contentEl).setName(t(`rec.risk.${risk}`)).addDropdown((dropdown) => {
+				for (const level of LOCK_LEVELS) dropdown.addOption(level, t(`gov.lock.${level}`));
+				dropdown.setValue(settings.lock[risk]).onChange((level) => {
+					settings.lock[risk] = level as LockLevel;
+				});
+			});
+		}
+
+		new Setting(contentEl).setName(t('gov.dataRules')).setDesc(t('gov.dataRulesDesc')).setHeading();
+		new Setting(contentEl).setName(t('gov.dataRulesOn')).addToggle((toggle) =>
+			toggle.setValue(settings.dataRulesOn).onChange((on) => {
+				settings.dataRulesOn = on;
+			})
+		);
+		for (const type of DATA_TYPES) this.renderRule(type);
+
 		const problem = contentEl.createEl('p', { cls: 'studio-form-problem' });
 		new Setting(contentEl)
 			.addButton((btn) => btn.setButtonText(t('ui.cancel')).onClick(() => this.close()))
@@ -75,6 +98,39 @@ export class GovernanceModal extends Modal {
 						this.onSubmit({ settings, approver });
 					})
 			);
+	}
+
+	private renderRule(type: DataType): void {
+		const rule = this.form.settings.dataRules[type];
+		new Setting(this.contentEl).setName(t(`rec.data.${type}`)).addDropdown((dropdown) => {
+			for (const mode of RULE_MODES) dropdown.addOption(mode, t(`gov.rule.${mode}`));
+			dropdown.setValue(rule.mode).onChange((mode) => {
+				rule.mode = mode as RuleMode;
+				list.toggle(mode === 'chosen');
+			});
+		});
+		const list = this.contentEl.createDiv({ cls: 'studio-rule-providers' });
+		list.toggle(rule.mode === 'chosen');
+		for (const { id, name } of this.profiles) {
+			let models = rule.allowed[id] ?? [];
+			new Setting(list)
+				.setName(name)
+				.addText((text) =>
+					text
+						.setPlaceholder(t('gov.ruleModels'))
+						.setValue(models.join(', '))
+						.onChange((value) => {
+							models = value.split(',').map((model) => model.trim()).filter(Boolean);
+							if (Object.keys(rule.allowed).includes(id)) rule.allowed[id] = models;
+						})
+				)
+				.addToggle((toggle) =>
+					toggle.setValue(Object.keys(rule.allowed).includes(id)).onChange((on) => {
+						if (on) rule.allowed[id] = models;
+						else delete rule.allowed[id];
+					})
+				);
+		}
 	}
 
 	onClose(): void {

@@ -1,22 +1,17 @@
 import type { TFile as ObsidianTFile } from 'obsidian';
 import { TestIndex } from '../src/evals/testState';
-import { Governance, readGovernanceSettings } from '../src/governance';
-import type { GovernanceSettings } from '../src/governance';
+import { readGovernanceSettings } from '../src/governance';
 import { ApprovalModal } from '../src/governance/ApprovalModal';
 import { daysFromNow } from '../src/governance/dates';
-import { DecisionLog } from '../src/governance/decisions';
-import { GovernanceModal } from '../src/governance/GovernanceModal';
-import { HistoryCheckModal } from '../src/governance/HistoryCheckModal';
+import type { DecisionLog } from '../src/governance/decisions';
 import { RecordModal } from '../src/governance/RecordModal';
-import { simulatedSeller } from '../src/governance/simulatedSeller';
 import { setLanguage } from '../src/i18n';
-import { loadLibrary } from '../src/library/library';
 import { setNoteFormat } from '../src/storage/paths';
 import { readNote } from '../src/storage/readNote';
-import { VaultStorage } from '../src/storage/vaultStorage';
 import { updateNoteReferences } from '../src/versions/snapshots';
-import { App, ElementStub, Notice, Setting } from './__mocks__/obsidian';
-import { addNote, asApp, makeSettings, useMoment } from './helpers/vault';
+import { Notice } from './__mocks__/obsidian';
+import { HIGH, PROMPT, named, startGovernance, textOf } from './helpers/governance';
+import { addNote, asApp, useMoment } from './helpers/vault';
 
 beforeAll(useMoment);
 beforeEach(() => {
@@ -29,70 +24,11 @@ afterEach(() => {
 	jest.useRealTimers();
 });
 
-const RECORD = { gov_responsavel: 'Ana', gov_finalidade: 'Resumir', gov_dados: ['interno'], gov_risco: 'baixo', gov_risco_respostas: [], gov_situacao: 'rascunho' };
-const PROMPT = { type: 'prompt', llm_provider: 'openai', llm_model: 'm', ...RECORD };
-const HIGH = { ...PROMPT, gov_risco: 'alto', gov_risco_respostas: ['executa comandos'] };
-
-const rows = (el: unknown) => (el as ElementStub).children.filter((child): child is Setting => child instanceof Setting);
-const named = (el: unknown, name: string) => rows(el).find(({ nameText }) => nameText === name)?.components[0];
-const textOf = (el: unknown): string => {
-	const node = el as ElementStub;
-	return [node.text ?? '', ...(node.children ?? []).map(textOf)].join('\n');
-};
-const flush = async () => {
-	for (let n = 0; n < 20; n++) await new Promise((resolve) => setImmediate(resolve));
-};
-
-async function start() {
-	const app = new App();
-	const vaultStorage = new VaultStorage(asApp(app));
-	let current: GovernanceSettings = { ...readGovernanceSettings({}), enabled: true };
-	const pickModel = jest.fn(() => Promise.resolve<{ provider: string; model: string } | undefined>(undefined));
-	const governance = new Governance(
-		{
-			app: asApp(app),
-			getVaultStorage: () => vaultStorage,
-			syncNote: () => Promise.resolve(),
-			refreshPanel: () => undefined,
-			getPluginSettings: () => makeSettings(),
-			pickModel,
-			getSettings: () => current,
-			saveSettings: (next) => ((current = next), Promise.resolve()),
-		},
-		simulatedSeller
-	);
-	await (governance as unknown as { license: { activate(key: string): Promise<unknown> } }).license.activate('TEST-FOREVER');
-	app.saveLocalStorage('prompt-agent-studio-approver', 'Ana');
-	const opened: Array<{ contentEl: unknown }> = [];
-	for (const Form of [ApprovalModal, RecordModal, HistoryCheckModal, GovernanceModal]) {
-		jest.spyOn(Form.prototype as ApprovalModal, 'open').mockImplementation(function (this: ApprovalModal) {
-			opened.push(this);
-			this.onOpen();
-		});
-	}
-	const press = async (text: string) => {
-		await rows(opened.at(-1)!.contentEl).flatMap(({ components }) => components).find(({ buttonText }) => buttonText === text)?.onClickHandler?.();
-		await flush();
-	};
-	const approve = async (file: ObsidianTFile, button = 'Approve') => {
-		await governance.openApproval(file);
-		named(opened.at(-1)!.contentEl, 'Reason')?.onChangeHandler?.('serve ao time');
-		await press(button);
-	};
-	const labelOf = async (file: ObsidianTFile) => {
-		const items = await governance.describeItems(await loadLibrary(asApp(app), makeSettings()));
-		return items.find((item) => item.file.path === file.path)?.record;
-	};
-	const edit = (file: ObsidianTFile, change: (raw: string) => string) => app.vault.process(file, change);
-	const decisions = () => app.vault.getMarkdownFiles().filter(({ path }) => path.startsWith('Agentes de IA/Decisoes/'));
-	const log = new DecisionLog(asApp(app), () => vaultStorage);
-	return { app, vaultStorage, governance, opened, press, approve, labelOf, edit, decisions, log, pickModel, settings: () => current };
-}
 const UNTIL = () => daysFromNow(365);
 
 describe('approval', () => {
 	it('saves the version and the decision, and shows until when it is valid', async () => {
-		const { app, approve, labelOf, decisions } = await start();
+		const { app, approve, labelOf, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		expect(await labelOf(file)).toMatchObject({ label: 'Low risk · Draft', state: 'recorded' });
 		await approve(file);
@@ -112,7 +48,7 @@ describe('approval', () => {
 		['the types of data', (raw) => raw.replace('interno', 'público')],
 		['the risk', (raw) => raw.replace('gov_risco_respostas: []', 'gov_risco_respostas: [grava arquivos]')],
 	])('changing %s ends it, and undoing the change brings it back', async (_name, change) => {
-		const { app, approve, labelOf, edit } = await start();
+		const { app, approve, labelOf, edit } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await approve(file);
 		const before = await app.vault.read(file);
@@ -124,7 +60,7 @@ describe('approval', () => {
 	});
 
 	it('a linked note is part of it; the owner and the destinations are not', async () => {
-		const { app, approve, labelOf, edit } = await start();
+		const { app, approve, labelOf, edit } = await startGovernance();
 		const linked = await addNote(app, 'tom', {}, 'Formal.');
 		app.metadataCache.getFirstLinkpathDest = () => linked;
 		const file = await addNote(app, 'p', PROMPT, 'Use {{[[tom]]}}.');
@@ -136,7 +72,7 @@ describe('approval', () => {
 	});
 
 	it('typing "approved" or a later date in the note approves nothing', async () => {
-		const { app, labelOf, approve, edit } = await start();
+		const { app, labelOf, approve, edit } = await startGovernance();
 		const typed = await addNote(app, 'typed', { ...PROMPT, gov_situacao: 'aprovado', gov_valido_ate: '2999-01-01' }, 'x');
 		expect(await labelOf(typed)).toMatchObject({ label: 'Low risk · In review', state: 'recorded' });
 
@@ -147,7 +83,7 @@ describe('approval', () => {
 	});
 
 	it('a decision changed by hand does not count', async () => {
-		const { app, approve, labelOf, edit, decisions } = await start();
+		const { app, approve, labelOf, edit, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await approve(file);
 		await edit(decisions()[0] as never, (raw) => raw.replace(UNTIL(), '2999-01-01'));
@@ -155,7 +91,7 @@ describe('approval', () => {
 	});
 
 	it('expires, and warns before that', async () => {
-		const { app, approve, labelOf } = await start();
+		const { app, approve, labelOf } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await approve(file);
 		const day = 24 * 60 * 60 * 1000;
@@ -174,7 +110,7 @@ describe('approval', () => {
 	});
 
 	it('high risk needs a passed test, or becomes an exception', async () => {
-		const { app, governance, opened, approve, labelOf, decisions } = await start();
+		const { app, governance, opened, approve, labelOf, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', HIGH, 'Rode.');
 		await governance.openApproval(file);
 		expect(textOf(opened[0]!.contentEl)).toContain('can only be approved as an exception');
@@ -186,7 +122,7 @@ describe('approval', () => {
 	});
 
 	it('high risk with a passed test is a normal approval', async () => {
-		const { app, approve, decisions } = await start();
+		const { app, approve, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', HIGH, 'Rode.');
 		jest.spyOn(TestIndex.prototype, 'stateOf').mockResolvedValue('passed');
 		await approve(file);
@@ -194,7 +130,7 @@ describe('approval', () => {
 	});
 
 	it('needs a reason, a complete record and a model', async () => {
-		const { app, governance, opened, press, decisions, pickModel } = await start();
+		const { app, governance, opened, press, decisions, pickModel } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await governance.openApproval(file);
 		await press('Approve');
@@ -215,7 +151,7 @@ describe('approval', () => {
 	});
 
 	it('does not approve what changed while the screen was open', async () => {
-		const { app, governance, opened, press, edit, decisions } = await start();
+		const { app, governance, opened, press, edit, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await governance.openApproval(file);
 		named(opened[0]!.contentEl, 'Reason')?.onChangeHandler?.('ok');
@@ -225,7 +161,7 @@ describe('approval', () => {
 	});
 
 	it('the second time shows what changed', async () => {
-		const { app, governance, opened, approve, edit } = await start();
+		const { app, governance, opened, approve, edit } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await approve(file);
 		await edit(file, (raw) => raw.replace('Resuma.', 'Resuma bem.'));
@@ -236,7 +172,7 @@ describe('approval', () => {
 	});
 
 	it('leaving the approved status ends it for good', async () => {
-		const { app, governance, opened, approve, press, labelOf, edit, decisions } = await start();
+		const { app, governance, opened, approve, press, labelOf, edit, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'Resuma.');
 		await approve(file);
 		jest.useFakeTimers({ now: Date.now() + 5000, doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
@@ -254,7 +190,7 @@ describe('history', () => {
 	const add = (log: DecisionLog, note: ObsidianTFile, by: string) => log.add({ kind: 'status', note, by, newValue: 'x', text: 'mudou' });
 
 	it('is clean after a rename, and finds what was changed or removed', async () => {
-		const { app, vaultStorage, log, decisions, edit } = await start();
+		const { app, vaultStorage, log, decisions, edit } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'x');
 		await Promise.all([add(log, file, 'A'), add(log, file, 'B'), add(log, file, 'C')]);
 		expect(await log.check()).toEqual({ count: 3, altered: [], afterMissing: [] });
@@ -280,7 +216,7 @@ describe('history', () => {
 	});
 
 	it('two computers at the same time are a fork, not a problem, and the next decision joins them', async () => {
-		const { app, log, decisions } = await start();
+		const { app, log, decisions } = await startGovernance();
 		const file = await addNote(app, 'p', PROMPT, 'x');
 		await add(log, file, 'A');
 		const known = [...decisions()];
@@ -296,7 +232,7 @@ describe('history', () => {
 	});
 
 	it('the screen lists the problems and states its limits', async () => {
-		const { app, governance, log, opened, decisions, edit } = await start();
+		const { app, governance, log, opened, decisions, edit } = await startGovernance();
 		await governance.checkHistory();
 		expect(textOf(opened[0]!.contentEl)).toContain('No decision recorded yet.');
 		await add(log, await addNote(app, 'p', PROMPT, 'x'), 'A');
@@ -307,7 +243,7 @@ describe('history', () => {
 	});
 
 	it('changes in the rules are recorded, and a wrong period is refused', async () => {
-		const { app, governance, opened, press, settings, decisions } = await start();
+		const { app, governance, opened, press, settings, decisions } = await startGovernance();
 		governance.openForm();
 		const { contentEl } = opened[0]!;
 		named(contentEl, 'High risk')?.onChangeHandler?.('0');

@@ -4,13 +4,14 @@
  * `ClearedMessage` made here, and the compiler enforces it.
  *
  * `openRun` settles what needs the user, once per run or per test: private
- * notes, sensitive data and a limit that cannot be guaranteed. `Permit.send`
+ * notes, governance, sensitive data and a limit that cannot be guaranteed. `Permit.send`
  * then applies those decisions to every single call.
  */
 
 import { Notice } from 'obsidian';
 import type { App, TFile } from 'obsidian';
-import { retirementOf } from '../gate';
+import { gate, retirementOf } from '../gate';
+import type { DataRules } from '../gate';
 import { t } from '../i18n';
 import type { ProviderProfile } from '../providers/profiles';
 import { executeRun } from '../runs/executeRun';
@@ -68,10 +69,25 @@ export async function openRun({ app, settings: current, purpose, sources, destin
 		const retirement = retirementOf(readNote(await app.vault.read(item)).frontmatter);
 		if (retirement === 'block') throw new BlockedError(t('gate.retired', { note: item.basename }));
 		if (retirement) new Notice(t('gate.retiredWarning', { note: item.basename }));
+		const verdict = await gate().checkUse(item);
+		if (verdict?.level === 'block') {
+			await gate().recordBlock(item, verdict.message);
+			throw new BlockedError(verdict.message);
+		}
+		if (verdict) new Notice(verdict.message);
 	}
 	const isPrivate = (await Promise.all(sources.map((file) => isPrivateNote(app, settings, file)))).includes(true);
 	const outside = destinations.filter(({ profile, model }) => !staysOnThisComputer(profile, model));
 	if (isPrivate && outside[0]) throw new BlockedError(privateProblem(outside[0]));
+
+	const rules = await gate().dataRules(sources, texts);
+	for (const destination of outside) {
+		const problem = rules?.problemWith(destination);
+		if (!problem) continue;
+		await gate().recordBlock(problem.file, problem.message);
+		throw new BlockedError(problem.message);
+	}
+	if (rules && rules.warnings.length > 0 && outside.length > 0) new Notice(rules.warnings.join('\n'));
 
 	const reached = limitReached(app, settings);
 	if (reached && outside.length > 0) throw new BlockedError(reached);
@@ -101,7 +117,7 @@ export async function openRun({ app, settings: current, purpose, sources, destin
 		if (!answer) return undefined;
 		hides = answer === 'codes';
 	}
-	return new OpenPermit(app, settings, isPrivate, hides, priceOf);
+	return new OpenPermit(app, settings, isPrivate, hides, priceOf, rules);
 }
 
 const privateProblem = ({ profile }: Pick<Destination, 'profile'>) => t('privacy.blocked', { provider: profile.name });
@@ -113,7 +129,8 @@ class OpenPermit {
 		/** Some of the text comes from a private note, so whatever keeps the answer is private too. */
 		readonly isPrivate: boolean,
 		private hides: boolean,
-		private priceOf: PriceOf
+		private priceOf: PriceOf,
+		private rules?: DataRules
 	) {}
 
 	private hidSomething = false;
@@ -126,6 +143,8 @@ class OpenPermit {
 		const { app, settings } = this;
 		const local = staysOnThisComputer(profile, model);
 		if (this.isPrivate && !local) return { ok: false, reason: 'blocked', error: privateProblem({ profile }) };
+		const forbidden = this.rules?.problemWith({ profile, model });
+		if (forbidden) return { ok: false, reason: 'blocked', error: forbidden.message };
 
 		const price = this.priceOf({ provider: profile.id, model });
 		const guess = (output: number) =>

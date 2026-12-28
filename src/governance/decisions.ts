@@ -18,7 +18,7 @@ import type { PropertyKey } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import type { VaultStorage } from '../storage/vaultStorage';
 import { hashContent } from '../sync/claudeCodeSync';
-import { dateTimeText } from './dates';
+import { dateText, dateTimeText } from './dates';
 
 const KINDS = {
 	approval: { en: 'approval', pt: 'aprovação' },
@@ -26,6 +26,7 @@ const KINDS = {
 	status: { en: 'status', pt: 'situação' },
 	risk: { en: 'risk', pt: 'risco' },
 	rules: { en: 'rules', pt: 'regras' },
+	block: { en: 'block', pt: 'bloqueio' },
 } as const;
 export type DecisionKind = keyof typeof KINDS;
 
@@ -56,6 +57,7 @@ export interface Decision {
 	notePath: string;
 	at: string;
 	by: string;
+	newValue: string;
 	validUntil: string;
 	fingerprint: string;
 	version: number;
@@ -89,17 +91,30 @@ export interface HistoryCheck {
 
 export class DecisionLog {
 	private queue: Promise<unknown> = Promise.resolve();
+	private reading?: Promise<Map<string, Decision>>;
+	/** Read again only when the file changed. */
+	private cache = new Map<string, { mtime: number; size: number; decision: Decision }>();
 
 	constructor(
 		private app: App,
 		private getVaultStorage: () => VaultStorage
 	) {}
 
-	/** One at a time: each has to know the one before it. */
-	add(decision: NewDecision): Promise<void> {
-		const writing = this.queue.then(() => this.write(decision));
+	/** One at a time: each has to know the one before it. `oncePerDay`: not again while the same one is there. */
+	add(decision: NewDecision, oncePerDay = false): Promise<void> {
+		const writing = this.queue.then(async () => {
+			if (oncePerDay && (await this.hasToday(decision))) return;
+			await this.write(decision);
+		});
 		this.queue = writing.catch(() => undefined);
 		return writing;
+	}
+
+	private async hasToday({ kind, note, newValue }: NewDecision): Promise<boolean> {
+		const today = dateText(new Date());
+		return (await this.read()).known.some(
+			(known) => known.kind === kind && known.notePath === note?.path && known.newValue === textOf(newValue) && known.at.startsWith(today)
+		);
 	}
 
 	private async write({ kind, note, by, reason, newValue, risk, validUntil, fingerprint, version, test, text }: NewDecision): Promise<void> {
@@ -144,25 +159,34 @@ export class DecisionLog {
 			// By folder too: Obsidian may not have indexed the one written a moment ago.
 			const isCandidate = metadataCache.getFileCache(file)?.frontmatter?.type === 'decision' || file.path.startsWith(`${decisionsFolder()}/`);
 			if (!isCandidate) continue;
+			const { mtime, size } = file.stat;
+			const cached = this.cache.get(file.path);
+			if (cached && cached.mtime === mtime && cached.size === size) {
+				known.push({ ...cached.decision, file });
+				continue;
+			}
 			try {
 				const { frontmatter, body } = readNote(await vault.cachedRead(file));
 				if (frontmatter.type !== 'decision') continue;
 				const read = (key: PropertyKey) => textOf(readProperty(frontmatter, key));
 				const seal = read('govSeal');
 				const word = read('govDecision');
-				known.push({
+				const decision: Decision = {
 					file,
 					kind: (Object.keys(KINDS) as DecisionKind[]).find((kind) => KINDS[kind].en === word || KINDS[kind].pt === word),
 					notePath: read('govNote'),
 					at: read('govAt'),
 					by: read('govBy'),
+					newValue: read('govNewValue'),
 					validUntil: read('govValidUntil'),
 					fingerprint: read('govFingerprint'),
 					version: Number(read('govVersion')),
 					previous: listOf(readProperty(frontmatter, 'govPrevious')),
 					seal,
 					isIntact: seal !== '' && seal === sealOf(frontmatter, body),
-				});
+				};
+				this.cache.set(file.path, { mtime, size, decision });
+				known.push(decision);
 			} catch {
 				unreadable.push(file);
 			}
@@ -171,7 +195,15 @@ export class DecisionLog {
 	}
 
 	/** The last decision about the approval of each note, by path. One that was changed by hand does not count. */
-	async standing(): Promise<Map<string, Decision>> {
+	standing(): Promise<Map<string, Decision>> {
+		// The panel asks for every note at the same time: they share one reading.
+		this.reading ??= this.readStanding().finally(() => {
+			this.reading = undefined;
+		});
+		return this.reading;
+	}
+
+	private async readStanding(): Promise<Map<string, Decision>> {
 		const latest = new Map<string, Decision>();
 		for (const decision of (await this.read()).known) {
 			const { kind, notePath, isIntact } = decision;
