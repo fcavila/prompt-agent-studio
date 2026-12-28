@@ -57,6 +57,7 @@ export interface Decision {
 	notePath: string;
 	at: string;
 	by: string;
+	reason: string;
 	newValue: string;
 	validUntil: string;
 	fingerprint: string;
@@ -177,6 +178,7 @@ export class DecisionLog {
 					notePath: read('govNote'),
 					at: read('govAt'),
 					by: read('govBy'),
+					reason: read('govReason'),
 					newValue: read('govNewValue'),
 					validUntil: read('govValidUntil'),
 					fingerprint: read('govFingerprint'),
@@ -212,6 +214,10 @@ export class DecisionLog {
 			if (!other || isLater(decision, other)) latest.set(notePath, decision);
 		}
 		return latest;
+	}
+
+	async list(): Promise<Decision[]> {
+		return (await this.read()).known;
 	}
 
 	async check(): Promise<HistoryCheck> {

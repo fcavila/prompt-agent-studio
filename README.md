@@ -145,10 +145,37 @@ Enter the folder of each tool in the settings. When the tool's usual folder alre
 - Instructions take up a marked section of the file. The rest of the file is not touched.
 - When importing, items that run commands, skip permissions, come with programs or have invisible characters start unchecked. This is a help, not a guarantee: read what comes from others.
 
+## AI governance (paid module)
+
+Not on sale yet: until it is, it does not appear in the plugin. Everything above is free and stays free.
+
+With its own license, separate from the plugin, it answers who is responsible for each prompt, agent, skill and instructions note, how risky it is, who approved that exact text, and which AI providers may get its data. It starts off, and is turned on with **Configure governance** in the settings.
+
+| Part | What it does |
+|---|---|
+| Record | Owner, purpose, types of data, risk and status, in Properties that start with `gov_`. **Open AI inventory** lists everything in a table |
+| Risk | Calculated from four questions, the types of data and the tools the item may use. Recording another risk needs a reason |
+| Approval | Covers the exact text, settings, linked notes, purpose, data and risk. It ends when any of them changes, or on its date: 365, 180 or 90 days by risk, which you can change |
+| Lock | High risk without a valid approval does not run or sync. Medium and low only warn. Each level can be changed. Testing is always allowed; copying and exporting only warn |
+| Rules by type of data | Which providers and models may get each type. Confidential and personal data start as "only this computer" |
+| History | One note for each decision and block. **Check decision history** finds changed or missing ones |
+| Report | A note and a CSV with the inventory, approvals, exceptions, blocks and costs of a period, without the text of prompts or answers |
+
+If the license ends, your notes stay readable, the lock only warns, and the data rules go on protecting until you turn them off.
+
+**Limits**
+
+- There is no login: the names of owners and approvers are declared, not proven.
+- Records are declared too. Whoever edits the risk or the types of data by hand changes what the lock sees, and an item with no risk set only gets a warning.
+- The history reveals common changes, but does not prevent them. It may not notice when the latest decisions are deleted or when everything is rewritten.
+- It covers what goes through the plugin, not what Claude Code, Codex or other tools do on their own.
+- The code is visible, so the license check can be removed by someone technical. The license forbids it.
+- It helps to organize evidence, but does not guarantee compliance with any law or standard.
+
 ## Development
 
 `npm ci`, then `npm test`, `npm run lint` and `npm run build`. `npm run dev` rebuilds on every change. Use a test vault.
 
 ## License
 
-[MIT](LICENSE), except for the folder `src/governance`, which has its own [commercial license](src/governance/LICENSE). That module is in development and is not in the published plugin yet. Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.
+[MIT](LICENSE), except for the folder `src/governance`, which has its own [commercial license](src/governance/LICENSE). That module is not on sale yet. Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.

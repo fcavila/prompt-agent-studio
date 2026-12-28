@@ -7,10 +7,10 @@
 import { Notice, Platform, TFile } from 'obsidian';
 import type { App } from 'obsidian';
 import type { DataRules, Gate, Retirement, Verdict } from '../gate';
-import { errorText, t } from '../i18n';
+import { currentLanguage, errorText, t } from '../i18n';
 import type { LibraryItem, RecordSummary } from '../library/library';
 import { listProfiles, providerName } from '../providers/profiles';
-import { rootFolder } from '../storage/paths';
+import { reportsFolder, rootFolder } from '../storage/paths';
 import type { VaultStorage } from '../storage/vaultStorage';
 import { TestIndex } from '../evals/testState';
 import { readModelChoice, writeModelChoice } from '../runs/modelChoice';
@@ -22,7 +22,8 @@ import { isExpiring, readContent, readSubject, standingOf } from './approval';
 import type { Standing, Subject } from './approval';
 import { ApprovalModal } from './ApprovalModal';
 import { openRules } from './dataRules';
-import { daysFromNow } from './dates';
+import { toCsv } from './csv';
+import { dateText, daysFromNow } from './dates';
 import { DecisionLog } from './decisions';
 import type { Decision } from './decisions';
 import { GovernanceModal } from './GovernanceModal';
@@ -32,6 +33,9 @@ import { generateInventoryBase, inventoryFileName, inventoryPath } from './inven
 import { DATA_TYPES, RISKS, readRecord, riskOf, wordOf, writeRecord } from './record';
 import type { DataType, GovernanceRecord, RecordDraft, Risk } from './record';
 import { RecordModal } from './RecordModal';
+import { collectReport, reportNote, reportRows } from './report';
+import type { Period } from './report';
+import { ReportModal } from './ReportModal';
 import type { LicenseSeller } from './seller';
 import { approverName, readGovernanceSettings, saveApproverName } from './settings';
 import type { GovernanceSettings } from './settings';
@@ -360,6 +364,29 @@ export class Governance implements Gate {
 		} catch (error) {
 			showFailure(error);
 		}
+	}
+
+	openReport(): void {
+		new ReportModal(this.deps.app, (period) => {
+			this.createReport(period).catch(showFailure);
+		}).open();
+	}
+
+	private async createReport(period: Period): Promise<void> {
+		const { app, getPluginSettings, getVaultStorage } = this.deps;
+		if (!this.isActive) return;
+		const data = await collectReport(app, getPluginSettings(), this.log, isGoverned, period, approverName(app));
+		const folder = reportsFolder();
+		const base = `${dateText(new Date())} ${t('report.fileName')}`;
+		let name = base;
+		// The note and its CSV always have the same name.
+		const isTaken = () => ['md', 'csv'].some((extension) => app.vault.getAbstractFileByPath(`${folder}/${name}.${extension}`));
+		for (let n = 2; isTaken(); n++) name = `${base} ${n}`;
+		const vaultStorage = getVaultStorage();
+		const csv = await vaultStorage.createFile(folder, `${name}.csv`, toCsv(reportRows(data), currentLanguage() === 'pt'));
+		const note = await vaultStorage.createFile(folder, `${name}.md`, reportNote(data, csv.path));
+		new Notice(t('report.done', { path: note.path }));
+		await app.workspace.getLeaf(false).openFile(note);
 	}
 
 	/** Asks the store when a day has passed. Never throws: it runs in the background. */

@@ -800,6 +800,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			void this.withActiveFile('rec.wrongType', (file) => governance.openApproval(file));
 		});
 		add('governance-check-history', 'cmd.checkHistory', () => governance.isActive, () => void governance.checkHistory());
+		add('governance-report', 'cmd.report', () => governance.isActive, () => governance.openReport());
 		add('governance-inventory', 'cmd.inventory', () => governance.isActive, () => void governance.openInventory());
 	}
 

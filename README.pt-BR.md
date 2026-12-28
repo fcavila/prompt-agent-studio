@@ -186,10 +186,37 @@ Notas, pasta do Claude Code e atalho de sincronização da 1.2 continuam funcion
 - Defina a pasta do Claude Code em cada computador.
 - Um título "Response" sem nenhuma execução registrada abaixo dele passa a fazer parte do prompt. O plugin avisa quando isso acontece.
 
+## Governança de IA (módulo pago)
+
+Ainda não está à venda: até lá, não aparece no plugin. Tudo o que está descrito acima é gratuito e continua gratuito.
+
+Com licença própria, separada da do plugin, responde quem é o responsável por cada prompt, agente, skill e instrução, qual o risco, quem aprovou aquele texto exato e quais provedores de IA podem receber os dados. Começa desligada e é ligada em **Configurar governança**, nas configurações.
+
+| Parte | O que faz |
+|---|---|
+| Ficha | Responsável, finalidade, tipos de dado, risco e situação, em propriedades que começam com `gov_`. **Abrir inventário de IA** lista tudo em uma tabela |
+| Risco | Calculado a partir de quatro perguntas, dos tipos de dado e das ferramentas que o item pode usar. Registrar outro risco exige um motivo |
+| Aprovação | Vale para o texto, as configurações, as notas ligadas, a finalidade, os dados e o risco exatos. Acaba quando algo disso muda, ou no prazo: 365, 180 ou 90 dias conforme o risco, e você pode mudar |
+| Trava | Risco alto sem aprovação válida não roda nem sincroniza. Médio e baixo só avisam. Cada nível pode ser mudado. Testar é sempre permitido; copiar e exportar só avisam |
+| Regras por tipo de dado | Quais provedores e modelos podem receber cada tipo. Dados confidenciais e pessoais começam como "só neste computador" |
+| Histórico | Uma nota para cada decisão e bloqueio. **Conferir histórico de decisões** encontra as alteradas ou faltando |
+| Relatório | Uma nota e um CSV com inventário, aprovações, exceções, bloqueios e gastos de um período, sem o texto dos prompts nem das respostas |
+
+Se a licença vencer, suas notas continuam legíveis, a trava só avisa e as regras de dados continuam protegendo até você desligá-las.
+
+**Limites**
+
+- Não há login: os nomes de responsáveis e aprovadores são declarados, não comprovados.
+- A ficha também é declarada. Quem editar à mão o risco ou os tipos de dado muda o que a trava enxerga, e um item sem risco definido recebe só um aviso.
+- O histórico revela alterações comuns, mas não as impede. Pode não perceber quando as últimas decisões são apagadas ou quando tudo é reescrito.
+- Cobre o que passa pelo plugin, não o que o Claude Code, o Codex ou outras ferramentas fazem sozinhos.
+- O código é visível, então alguém técnico pode remover a conferência da licença. A licença proíbe isso.
+- Ajuda a organizar evidências, mas não garante conformidade com nenhuma lei ou norma.
+
 ## Desenvolvimento
 
 `npm test`, `npm run lint` e `npm run build` rodam também na CI. `npm run dev` recompila a cada alteração. Use um cofre de teste.
 
 ## Licença
 
-[MIT](LICENSE), exceto a pasta `src/governance`, que tem uma [licença comercial](src/governance/LICENSE) própria. Esse módulo está em desenvolvimento e ainda não faz parte do plugin publicado. Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
+[MIT](LICENSE), exceto a pasta `src/governance`, que tem uma [licença comercial](src/governance/LICENSE) própria. Esse módulo ainda não está à venda. Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
