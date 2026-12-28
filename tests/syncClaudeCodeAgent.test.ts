@@ -20,6 +20,7 @@ import { App, Notice, Platform, getFrontMatterInfo, parseYaml, stringifyYaml } f
 const FAKE_DATETIME = '2026-07-28 10:32';
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => FAKE_DATETIME }),
 	};
 });

@@ -1,15 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { parse } from 'yaml';
 import { generateExampleBase } from '../src/bases/exampleBase';
 import { buildAgentFrontmatter } from '../src/storage/frontmatterSchema';
-
-// js-yaml is an existing transitive devDependency (see package-lock.json /
-// package.json) with no bundled TypeScript declarations. Loading it via the
-// untyped `require` global (typed `any` by @types/node's NodeRequire) avoids
-// pulling in `@types/js-yaml` just for this one test, per RESEARCH.md's
-// Don't Hand-Roll guidance (no YAML library in src/ — test-only usage here).
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- justification above (no typed js-yaml import path)
-const yaml = require('js-yaml') as { load: (input: string) => unknown };
 
 // `window.moment` is bundled globally by Obsidian at runtime; stub it here
 // since Jest's node test environment has no `window`, and the invariant
@@ -17,6 +10,7 @@ const yaml = require('js-yaml') as { load: (input: string) => unknown };
 // (same stub shape as tests/frontmatterSchema.test.ts).
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => '2026-07-23' }),
 	};
 });
@@ -35,11 +29,11 @@ interface ParsedBase {
 
 describe('generateExampleBase', () => {
 	it('parses as valid YAML with no error', () => {
-		expect(() => yaml.load(generateExampleBase())).not.toThrow();
+		expect(() => void parse(generateExampleBase())).not.toThrow();
 	});
 
 	it('has a views array with a table view grouped by type', () => {
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		expect(Array.isArray(parsed.views)).toBe(true);
 		expect(parsed.views.length).toBeGreaterThan(0);
 
@@ -49,7 +43,7 @@ describe('generateExampleBase', () => {
 	});
 
 	it("includes type, tags, platform, and descricao in the table view's order (D-19)", () => {
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		const tableView = parsed.views.find((view) => view.type === 'table');
 		expect(tableView?.order).toEqual(
 			expect.arrayContaining(['file.name', 'type', 'tags', 'platform', 'descricao'])
@@ -57,7 +51,7 @@ describe('generateExampleBase', () => {
 	});
 
 	it('places descricao after platform in order, preserving append-only growth (D-19)', () => {
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		const tableView = parsed.views.find((view) => view.type === 'table');
 		const order = tableView?.order ?? [];
 		const platformIndex = order.indexOf('platform');
@@ -67,7 +61,7 @@ describe('generateExampleBase', () => {
 	});
 
 	it('scopes filters to the plugin notes by folder AND type (prompt or agent), not the whole vault (WR-04)', () => {
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		expect(parsed.filters).toBeDefined();
 		const filtersText = JSON.stringify(parsed.filters);
 		expect(filtersText).toContain('prompt');
@@ -77,7 +71,7 @@ describe('generateExampleBase', () => {
 	});
 
 	it('keeps groupBy as an OBJECT ({ property, direction }), never a scalar (regression, UAT G-01-3)', () => {
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		const tableView = parsed.views.find((view) => view.type === 'table');
 		expect(tableView?.groupBy).toEqual({ property: 'type', direction: 'ASC' });
 	});
@@ -117,7 +111,7 @@ describe('generateExampleBase / buildAgentFrontmatter Base-column drift invarian
 
 	it('every buildAgentFrontmatter() key is either in order or in BASE_EXCLUDED_PROPERTIES', () => {
 		const frontmatter = buildAgentFrontmatter('claude-code', 'descrição de teste');
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		const tableView = parsed.views.find((view) => view.type === 'table');
 		const order = tableView?.order ?? [];
 
@@ -132,7 +126,7 @@ describe('generateExampleBase / buildAgentFrontmatter Base-column drift invarian
 	});
 
 	it('BASE_EXCLUDED_PROPERTIES and order are disjoint (no name appears in both)', () => {
-		const parsed = yaml.load(generateExampleBase()) as ParsedBase;
+		const parsed = parse(generateExampleBase()) as ParsedBase;
 		const tableView = parsed.views.find((view) => view.type === 'table');
 		const order = tableView?.order ?? [];
 

@@ -53,7 +53,7 @@ function answerWith(label: string): string[] {
 const sentBodies = () => requestUrl.mock.calls.map(([request]) => String(request.body));
 
 function open(app: App, over: Partial<RunPlan> = {}) {
-	const plan = { settings: makeSettings(), sources: [], destinations: [OPENAI], texts: [], ...over };
+	const plan = { settings: makeSettings(), purpose: 'use' as const, sources: [], destinations: [OPENAI], texts: [], ...over };
 	return openRun({ app: asApp(app), ...plan });
 }
 
@@ -172,7 +172,7 @@ describe('what is sent', () => {
 				.map((file) => file.split(path.sep).join('/'))
 				.sort();
 		expect(using(/(?<!function )\bexecuteRun\(/)).toEqual(['privacy/outgoing.ts']);
-		expect(using(/\brequestUrl\(/)).toEqual(['providers/models.ts', 'runs/executeRun.ts', 'runs/pricing.ts']);
+		expect(using(/\brequestUrl\(/)).toEqual(['governance/serverSeller.ts', 'providers/models.ts', 'runs/executeRun.ts', 'runs/pricing.ts']);
 		expect(using(/\bfetch\(|XMLHttpRequest|WebSocket/)).toEqual([]);
 	});
 });

@@ -120,7 +120,7 @@ async function runOnce(deps: RunPromptDeps): Promise<void> {
 	let permit: Permit | undefined;
 	try {
 		const sources = [file, ...(values.sources ?? [])];
-		permit = await openRun({ app, settings, sources, destinations: [destination], texts: [prompt] });
+		permit = await openRun({ app, settings, purpose: 'use', sources, destinations: [destination], texts: [prompt] });
 	} catch (error) {
 		if (!(error instanceof BlockedError)) throw error;
 		new Notice(`Prompt and Agent Studio: ${error.message}`, 0);

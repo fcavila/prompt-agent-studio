@@ -1,5 +1,6 @@
 import type { App, TFile } from 'obsidian';
 import { detectVariables } from '../prompts/variables';
+import { warnAboutUse } from '../gate';
 import { t } from '../i18n';
 import { isPrivateNote } from '../privacy/privateNotes';
 import type { PluginSettings } from '../settings/settingsSchema';
@@ -17,6 +18,7 @@ export interface ExportPromptDeps {
 async function readPrompt({ app, file }: ExportPromptDeps): Promise<string> {
 	const prompt = extractPromptBody(await app.vault.read(file));
 	if (!prompt) throw new Error(t('export.empty'));
+	await warnAboutUse(file);
 	return prompt;
 }
 

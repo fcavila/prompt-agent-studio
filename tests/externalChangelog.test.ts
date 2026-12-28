@@ -18,6 +18,7 @@ const FAKE_DATE = '2026-10-03';
 
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({
 			format: (fmt: string) => (fmt === 'YYYY-MM-DD HH:mm' ? FAKE_DATETIME : FAKE_DATE),
 		}),

@@ -24,8 +24,9 @@ You can skip the guide and open it later with the command **Open setup guide**.
 
 ## Network use, accounts and external files
 
-- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. When you click **Update prices**, it also downloads the public price list of the LiteLLM project (`raw.githubusercontent.com`); nothing about you or your vault is sent. There is no telemetry.
+- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. When you click **Update prices**, it also downloads the public price list of the LiteLLM project (`raw.githubusercontent.com`); nothing about you or your vault is sent. Only if you activate the paid governance module, it also connects to the author's license server, on Supabase (`supabase.co`), to check the license. The **Buy** button opens a Hotmart page in the browser. There is no telemetry.
 - **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
+- **Payment:** payment is required for full access. The AI governance module needs a yearly license, sold through Hotmart. Everything else is free. See [AI governance](#ai-governance-paid-module).
 - **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders. The settings and the setup guide also check whether each tool's usual folder exists in your home folder, and importing a skill reads the other files in its folder to warn about programs and hidden text.
 - **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
 
@@ -145,10 +146,43 @@ Enter the folder of each tool in the settings. When the tool's usual folder alre
 - Instructions take up a marked section of the file. The rest of the file is not touched.
 - When importing, items that run commands, skip permissions, come with programs or have invisible characters start unchecked. This is a help, not a guarantee: read what comes from others.
 
+## AI governance (paid module)
+
+**This module requires payment.** Everything above is free and stays free.
+
+With its own license, separate from the plugin, it answers who is responsible for each prompt, agent, skill and instructions note, how risky it is, who approved that exact text, and which AI providers may get its data. It starts off, and is turned on with **Configure governance** in the settings.
+
+| Part | What it does |
+|---|---|
+| Record | Owner, purpose, types of data, risk and status, in Properties that start with `gov_`. **Open AI inventory** lists everything in a table |
+| Risk | Calculated from four questions, the types of data and the tools the item may use. Recording another risk needs a reason |
+| Approval | Covers the exact text, settings, linked notes, purpose, data and risk. It ends when any of them changes, or on its date: 365, 180 or 90 days by risk, which you can change |
+| Lock | High risk without a valid approval does not run or sync. Medium and low only warn. Each level can be changed. Testing is always allowed; copying and exporting only warn |
+| Rules by type of data | Which providers and models may get each type. Confidential and personal data start as "only this computer" |
+| History | One note for each decision and block. **Check decision history** finds changed or missing ones |
+| Report | A note and a CSV with the inventory, approvals, exceptions, blocks and costs of a period, without the text of prompts or answers |
+
+The license is a yearly subscription sold through Hotmart. To check it when you activate, and then at most once a day, the plugin connects to a license server kept by the author on Supabase. It sends the purchase code, a fingerprint of the purchase email (not the email itself) and a random id of the computer. None of your notes are sent. Without internet, the last check is worth 14 days. Without a license, there is no connection.
+
+The server keeps the purchase code, the fingerprint of the email mixed with a secret, the random id of each computer, and the dates of the purchase and of the last check. It keeps no name, readable email or content of your vault.
+
+If the license ends, your notes stay readable, the lock only warns, and the data rules go on protecting until you turn them off.
+
+**Limits**
+
+- There is no login: the names of owners and approvers are declared, not proven.
+- Records are declared too. Whoever edits the risk or the types of data by hand changes what the lock sees, and an item with no risk set only gets a warning.
+- The history reveals common changes, but does not prevent them. It may not notice when the latest decisions are deleted or when everything is rewritten.
+- It covers what goes through the plugin, not what Claude Code, Codex or other tools do on their own.
+- The code is visible, so the license check can be removed by someone technical. The license forbids it.
+- It helps to organize evidence, but does not guarantee compliance with any law or standard.
+
 ## Development
 
 `npm ci`, then `npm test`, `npm run lint` and `npm run build`. `npm run dev` rebuilds on every change. Use a test vault.
 
+To publish: `npm version x.y.z --no-git-tag-version`, write `docs/releases/x.y.z.md`, merge into `main`, and run **Actions → Release**. It tests, builds, attests where the files came from, and publishes them.
+
 ## License
 
-[MIT](LICENSE). Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.
+[MIT](LICENSE), except for the folders `src/governance` and `supabase`, which have their own [commercial license](src/governance/LICENSE). Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.

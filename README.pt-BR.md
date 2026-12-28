@@ -152,8 +152,9 @@ Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas
 
 ## Rede, contas e arquivos externos
 
-- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou um provedor que você adicionar, no endereço que aparece nas configurações. Quando você clica em **Atualizar preços**, ele também baixa a lista pública de preços do projeto LiteLLM (`raw.githubusercontent.com`), sem enviar nada sobre você ou o cofre. Não há telemetria.
+- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou um provedor que você adicionar, no endereço que aparece nas configurações. Quando você clica em **Atualizar preços**, ele também baixa a lista pública de preços do projeto LiteLLM (`raw.githubusercontent.com`), sem enviar nada sobre você ou o cofre. Só se você ativar o módulo pago de governança, ele também se conecta ao servidor de licenças do autor, no Supabase (`supabase.co`), para conferir a licença. O botão **Comprar** abre uma página da Hotmart no navegador. Não há telemetria.
 - **Contas:** provedores de IA exigem uma conta e uma chave de API suas, e podem cobrar pelo uso conforme as regras deles. Modelos que rodam no seu computador não exigem nada disso. Organizar notas, versões e destinos não exige conta.
+- **Pagamento:** o acesso completo exige pagamento. O módulo Governança de IA precisa de uma licença anual, vendida pela Hotmart. Todo o resto é gratuito.
 - **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills. As configurações também verificam se a pasta usual de cada ferramenta existe na sua pasta de usuário, e importar uma skill lê os outros arquivos da pasta dela, para avisar sobre programas e texto escondido.
 
 ## Chaves e dados
@@ -186,10 +187,43 @@ Notas, pasta do Claude Code e atalho de sincronização da 1.2 continuam funcion
 - Defina a pasta do Claude Code em cada computador.
 - Um título "Response" sem nenhuma execução registrada abaixo dele passa a fazer parte do prompt. O plugin avisa quando isso acontece.
 
+## Governança de IA (módulo pago)
+
+**Este módulo é pago.** Tudo o que está descrito acima é gratuito e continua gratuito.
+
+Com licença própria, separada da do plugin, responde quem é o responsável por cada prompt, agente, skill e instrução, qual o risco, quem aprovou aquele texto exato e quais provedores de IA podem receber os dados. Começa desligada e é ligada em **Configurar governança**, nas configurações.
+
+| Parte | O que faz |
+|---|---|
+| Ficha | Responsável, finalidade, tipos de dado, risco e situação, em propriedades que começam com `gov_`. **Abrir inventário de IA** lista tudo em uma tabela |
+| Risco | Calculado a partir de quatro perguntas, dos tipos de dado e das ferramentas que o item pode usar. Registrar outro risco exige um motivo |
+| Aprovação | Vale para o texto, as configurações, as notas ligadas, a finalidade, os dados e o risco exatos. Acaba quando algo disso muda, ou no prazo: 365, 180 ou 90 dias conforme o risco, e você pode mudar |
+| Trava | Risco alto sem aprovação válida não roda nem sincroniza. Médio e baixo só avisam. Cada nível pode ser mudado. Testar é sempre permitido; copiar e exportar só avisam |
+| Regras por tipo de dado | Quais provedores e modelos podem receber cada tipo. Dados confidenciais e pessoais começam como "só neste computador" |
+| Histórico | Uma nota para cada decisão e bloqueio. **Conferir histórico de decisões** encontra as alteradas ou faltando |
+| Relatório | Uma nota e um CSV com inventário, aprovações, exceções, bloqueios e gastos de um período, sem o texto dos prompts nem das respostas |
+
+A licença é uma assinatura anual, vendida pela Hotmart. Para conferi-la ao ativar, e depois no máximo uma vez por dia, o plugin se conecta a um servidor de licenças mantido pelo autor no Supabase. Ele envia o código da compra, uma impressão digital do e-mail da compra (não o próprio e-mail) e um identificador aleatório do computador. Nenhuma nota é enviada. Sem internet, a última conferência vale por 14 dias. Sem licença, não há conexão.
+
+O servidor guarda o código da compra, a impressão digital do e-mail misturada com um segredo, o identificador aleatório de cada computador e as datas da compra e da última conferência. Não guarda nome, e-mail legível nem conteúdo do seu cofre.
+
+Se a licença vencer, suas notas continuam legíveis, a trava só avisa e as regras de dados continuam protegendo até você desligá-las.
+
+**Limites**
+
+- Não há login: os nomes de responsáveis e aprovadores são declarados, não comprovados.
+- A ficha também é declarada. Quem editar à mão o risco ou os tipos de dado muda o que a trava enxerga, e um item sem risco definido recebe só um aviso.
+- O histórico revela alterações comuns, mas não as impede. Pode não perceber quando as últimas decisões são apagadas ou quando tudo é reescrito.
+- Cobre o que passa pelo plugin, não o que o Claude Code, o Codex ou outras ferramentas fazem sozinhos.
+- O código é visível, então alguém técnico pode remover a conferência da licença. A licença proíbe isso.
+- Ajuda a organizar evidências, mas não garante conformidade com nenhuma lei ou norma.
+
 ## Desenvolvimento
 
 `npm test`, `npm run lint` e `npm run build` rodam também na CI. `npm run dev` recompila a cada alteração. Use um cofre de teste.
 
+Para publicar: `npm version x.y.z --no-git-tag-version`, escreva `docs/releases/x.y.z.md`, faça o merge na `main` e rode **Actions → Release**. Ele testa, compila, atesta a origem dos arquivos e publica.
+
 ## Licença
 
-[MIT](LICENSE). Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.
+[MIT](LICENSE), exceto as pastas `src/governance` e `supabase`, que têm uma [licença comercial](src/governance/LICENSE) própria. Inclui o [Fuse.js](https://github.com/krisk/Fuse), sob a licença Apache 2.0.

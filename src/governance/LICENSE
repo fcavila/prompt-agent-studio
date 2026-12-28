@@ -1,0 +1,35 @@
+DRAFT - to be reviewed by a lawyer before the module is sold.
+
+Prompt and Agent Studio - Governance module
+Commercial license
+
+Copyright (c) 2026 Flavio Avila. All rights reserved.
+
+This license covers the source code in the folders "src/governance" and
+"supabase" of the Prompt and Agent Studio repository, and the same code inside
+the compiled plugin ("the Module"). The rest of the repository is under the MIT license in
+the LICENSE file at its root, which does not apply to the Module.
+
+1. Reading. You may read the source code of the Module to understand and
+   verify what it does, and build it for your own evaluation.
+
+2. Use. You may use the features of the Module only with a valid license key,
+   paid or trial, within its term and its number of devices.
+
+3. Not allowed without written permission: removing or working around the
+   license check, sharing or reselling license keys, and copying, changing or
+   distributing the Module, or works based on it, separately from the plugin
+   as published by its author.
+
+4. Redistribution of the plugin. Copies of the unmodified compiled plugin may
+   be distributed. Versions with changes must leave the Module out.
+
+5. End of the license. When a license ends, the features of the Module stop as
+   described in the documentation. Notes created with it belong to you and
+   remain readable.
+
+6. No warranty. THE MODULE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+   It helps to organize evidence and does not guarantee compliance with any
+   law or standard. TO THE EXTENT ALLOWED BY LAW, THE AUTHOR IS NOT LIABLE FOR
+   DAMAGES ARISING FROM ITS USE. Rights that the law does not allow to be
+   waived, such as those of consumers, are not affected.

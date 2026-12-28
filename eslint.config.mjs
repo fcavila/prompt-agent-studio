@@ -13,6 +13,8 @@ export default defineConfig(
 		'package.json',
 		'package-lock.json',
 		'tsconfig.json',
+		// Runs in Supabase (Deno), not in Obsidian. `deno check` covers it.
+		'supabase',
 	]),
 	{
 		languageOptions: {

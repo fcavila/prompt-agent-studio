@@ -33,3 +33,24 @@ jobs:
             main.js
             manifest.json
             styles.css
+
+  license-server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/hotmart/index.ts supabase/functions/license/index.ts
+      - run: >-
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1
+          -f supabase/tests/roles.sql
+          -f supabase/migrations/20261228000000_licenses.sql
+          -f supabase/tests/licenses.sql

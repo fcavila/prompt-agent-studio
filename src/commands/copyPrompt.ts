@@ -20,6 +20,7 @@ import { writeProperty } from '../storage/properties';
 import type { VaultStorage } from '../storage/vaultStorage';
 import type { OpenFillModal } from '../prompts/variables';
 import { detectVariables, substituteVariables } from '../prompts/variables';
+import { warnAboutUse } from '../gate';
 import { t } from '../i18n';
 import { extractPromptBody, isResponseHeadingAmbiguous } from '../search/noteParsing';
 
@@ -90,6 +91,7 @@ export async function copyPrompt(deps: CopyPromptDeps): Promise<void> {
 		try {
 			await navigator.clipboard.writeText(filled);
 			new Notice(t('copy.done'));
+			await warnAboutUse(file);
 		} catch {
 			new Notice(t('copy.failed'));
 		}

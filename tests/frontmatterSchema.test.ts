@@ -12,6 +12,7 @@ import {
 const FAKE_DATE = '2026-07-23';
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => FAKE_DATE }),
 	};
 });

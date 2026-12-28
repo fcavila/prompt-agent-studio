@@ -1,4 +1,5 @@
 import esbuild from 'esbuild';
+import { readFileSync } from 'node:fs';
 import process from 'process';
 import { builtinModules } from 'node:module';
 
@@ -12,6 +13,8 @@ Apache License 2.0, http://www.apache.org/licenses/LICENSE-2.0
 `;
 
 const prod = process.argv[2] === 'production';
+/** `npm run build:test`: the governance license is simulated. Never for publishing. */
+const simulated = process.argv.includes('--simulated-license');
 
 const context = await esbuild.context({
 	banner: {
@@ -19,6 +22,7 @@ const context = await esbuild.context({
 	},
 	entryPoints: ['src/main.ts'],
 	bundle: true,
+	define: { SIMULATED_LICENSE: String(simulated) },
 	external: [
 		'obsidian',
 		'electron',
@@ -46,6 +50,10 @@ const context = await esbuild.context({
 
 if (prod) {
 	await context.rebuild();
+	if (!simulated && readFileSync('main.js', 'utf8').includes('TEST-FOREVER')) {
+		console.error('main.js has the simulated governance license: it must not be published.');
+		process.exit(1);
+	}
 	process.exit(0);
 } else {
 	await context.watch();

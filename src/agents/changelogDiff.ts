@@ -19,7 +19,7 @@
  * the plugin itself writes — changelog, playground (its test input is saved
  * on every run) and reference notice — and the `updated` Property (also
  * touched by every write, D-16). Everything else, including `platform`/`tags` edited in
- * the Properties panel, counts.
+ * the Properties panel, counts. The governance record (`gov_`) does not.
  */
 
 import { noteLanguage } from '../storage/paths';
@@ -45,7 +45,8 @@ export function buildComparableSnapshot(
 ): ComparableSnapshot {
 	const properties: Record<string, string> = {};
 	for (const key of Object.keys(frontmatter)) {
-		if (key === 'updated') continue;
+		// The governance record has a history of its own.
+		if (key === 'updated' || key.startsWith('gov_')) continue;
 		properties[key] = JSON.stringify(frontmatter[key]);
 	}
 

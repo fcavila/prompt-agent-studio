@@ -7,6 +7,7 @@ export const asApp = (app: App): ObsidianApp => app as unknown as ObsidianApp;
 
 export function useMoment(): void {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: (pattern: string) => (pattern.includes('HH') ? '2026-12-27 10:00' : '2026-12-27') }),
 	};
 }

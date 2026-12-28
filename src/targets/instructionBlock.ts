@@ -56,3 +56,15 @@ export function writeBlock(text: string, name: string, content: string, previous
 	const base = text.trimEnd();
 	return `${base ? base + eol + eol : ''}${block}${eol}`;
 }
+
+/** `text` without the block and the blank line that followed it. The rest is kept as it is. Throws on a malformed block. */
+export function removeBlock(text: string, name: string): string {
+	const found = findBlock(text, name);
+	if (!found.ok) throw new Error(found.problem);
+	if (found.content === null) return text;
+	const before = text.slice(0, found.start);
+	const after = text.slice(found.end);
+	if (after.trim()) return before + after.replace(/^(?:[ \t]*\r?\n){1,2}/, '');
+	const eol = text.includes('\r\n') ? '\r\n' : '\n';
+	return before.trim() ? before.trimEnd() + eol : '';
+}

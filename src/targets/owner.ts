@@ -2,6 +2,7 @@
 
 import { TFile } from 'obsidian';
 import type { App } from 'obsidian';
+import { retirementOf } from '../gate';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { isSamePath } from '../sync/claudeCodeSync';
 import { strictName } from './names';
@@ -37,7 +38,7 @@ export function findOwner(
 		const frontmatter = app.metadataCache.getFileCache(other)?.frontmatter;
 		const kind = noteKind(frontmatter?.type);
 		// While the cache is cold, assume the note still writes there.
-		if (frontmatter && !(kind && destinationsOf(kind, frontmatter).includes(targetId))) continue;
+		if (frontmatter && (retirementOf(frontmatter) === 'block' || !(kind && destinationsOf(kind, frontmatter).includes(targetId)))) continue;
 		return otherPath;
 	}
 	return undefined;
@@ -49,6 +50,7 @@ export function findBlockOwner(app: App, settings: PluginSettings, file: TFile, 
 	return Object.entries(settings.instructionFiles ?? {}).find(([otherPath, files]) => {
 		if (otherPath === file.path || !files[filePath]) return false;
 		const other = noteAt(app, otherPath);
-		return other !== undefined && strictName(other.basename) === name;
+		const frontmatter = other && app.metadataCache.getFileCache(other)?.frontmatter;
+		return other !== undefined && strictName(other.basename) === name && !(frontmatter && retirementOf(frontmatter) === 'block');
 	})?.[0];
 }

@@ -3,7 +3,7 @@ import { errorText, t } from '../i18n';
 import { findSecret } from '../quality/secrets';
 import type { PluginSettings } from '../settings/settingsSchema';
 import * as externalFiles from '../sync/claudeCodeSync';
-import { blockNames, findBlock, writeBlock } from './instructionBlock';
+import { blockNames, findBlock, removeBlock, writeBlock } from './instructionBlock';
 import type { BlockProblem } from './instructionBlock';
 import type { FileState } from './locate';
 import { strictName } from './names';
@@ -62,6 +62,29 @@ function findRenamedBlock(
 		}
 	}
 	return undefined;
+}
+
+/** The blocks a retired note still has in its files. One that was edited there is left for the user. */
+export function planBlockRemoval(settings: PluginSettings, file: TFile): PlanItem[] {
+	return instructionFilesOf(settings, file.path).flatMap((path): PlanItem[] => {
+		const lastWritten = settings.instructionFiles?.[file.path]?.[path];
+		if (!lastWritten) return [];
+		const base = { file, label: path.split(/[\\/]/).slice(-2).join('/'), path };
+		try {
+			const before = externalFiles.readTargetFile(path).content;
+			if (before === undefined) return [];
+			const own = findBlock(before, strictName(file.basename));
+			if (!own.ok) return [blocked(base, 'broken', t('instructions.broken', { path, problem: own.problem }))];
+			const renamed = own.content === null ? findRenamedBlock(settings, path, before, lastWritten) : undefined;
+			const current = own.content ?? renamed?.current;
+			if (current === undefined) return [];
+			if (externalFiles.hashContent(current) !== lastWritten) return [blocked(base, 'retired', t('sync.retiredEdited', { path }))];
+			const after = removeBlock(before, renamed?.previousName ?? strictName(file.basename));
+			return [{ ...base, state: 'remove', retired: true, current, next: '', notes: [], before, after, markHash: '' }];
+		} catch (error) {
+			return [blocked(base, 'write-failed', t('sync.readFailed', { path, error: errorText(error) }))];
+		}
+	});
 }
 
 /** One item per file the note is linked to. */
