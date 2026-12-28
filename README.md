@@ -180,4 +180,4 @@ If the license ends, your notes stay readable, the lock only warns, and the data
 
 ## License
 
-[MIT](LICENSE), except for the folder `src/governance`, which has its own [commercial license](src/governance/LICENSE). That module is not on sale yet. Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.
+[MIT](LICENSE), except for the folders `src/governance` and `supabase`, which have their own [commercial license](src/governance/LICENSE). That module is not on sale yet. Includes [Fuse.js](https://github.com/krisk/Fuse), under the Apache 2.0 license.
