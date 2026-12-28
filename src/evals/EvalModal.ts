@@ -31,12 +31,14 @@ export interface EvalModalOptions {
 	model?: ProviderModelChoice;
 	providerName: (id: ProviderId) => string;
 	pickModel: OpenModelModal;
-	/** Resolves with one row per variant. */
+	/** What the plan should cost and what is left of the limits, one line each. */
+	describeCost: (plan: EvalPlan) => string[];
+	/** Resolves with one row per variant, or `undefined` when the user cancelled before the first call. */
 	run: (
 		plan: EvalPlan,
 		isStopped: () => boolean,
 		onProgress: (done: number, total: number) => void
-	) => Promise<EvalResultRow[]>;
+	) => Promise<EvalResultRow[] | undefined>;
 }
 
 
@@ -164,6 +166,7 @@ export class EvalModal extends Modal {
 			cls: 'studio-eval-cost',
 			text: t(judge > 0 ? 'eval.callsWithJudge' : 'eval.calls', { total: answers + judge, answers, judge }),
 		});
+		if (answers > 0) for (const text of this.options.describeCost(plan)) contentEl.createEl('p', { cls: 'studio-hint', text });
 		new Setting(contentEl)
 			.addButton((btn) => btn.setButtonText(t('ui.cancel')).onClick(() => this.close()))
 			.addButton((btn) =>
@@ -181,7 +184,7 @@ export class EvalModal extends Modal {
 		const { contentEl } = this;
 		this.stopped = false;
 		contentEl.empty();
-		contentEl.createEl('h2', { text: t('eval.heading', { title: this.options.title, folder: runsFolder() }) });
+		contentEl.createEl('h2', { text: t('eval.heading', { title: this.options.title }) });
 		const progress = contentEl.createEl('p');
 		contentEl.createEl('p', { cls: 'studio-hint', text: t('eval.background') });
 		new Setting(contentEl).addButton((btn) =>
@@ -196,6 +199,11 @@ export class EvalModal extends Modal {
 				() => this.stopped,
 				(done, total) => progress.setText(t('eval.progress', { done, total }))
 			);
+			// The user cancelled a question asked before the first call.
+			if (!rows) {
+				if (!this.closed) this.renderSetup();
+				return;
+			}
 			if (this.closed) new Notice(t('eval.finished', { title: this.options.title, folder: runsFolder() }), 0);
 			else this.renderResults(rows);
 		} catch (error) {
@@ -208,7 +216,7 @@ export class EvalModal extends Modal {
 	private renderResults(rows: EvalResultRow[]): void {
 		const { contentEl } = this;
 		contentEl.empty();
-		contentEl.createEl('h2', { text: t('eval.results', { title: this.options.title, folder: runsFolder() }) });
+		contentEl.createEl('h2', { text: t('eval.results', { title: this.options.title }) });
 		if (rows.length === 0) contentEl.createEl('p', { text: t('eval.nothingRan') });
 		const table = contentEl.createEl('table', { cls: 'studio-eval-table' });
 		const head = table.createEl('tr');

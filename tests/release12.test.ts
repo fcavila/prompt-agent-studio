@@ -11,6 +11,7 @@ import { executeRun } from '../src/runs/executeRun';
 import { appendRun, clearInterruptedRuns, insertPlaceholder, replacePlaceholder } from '../src/runs/responseSection';
 import type { RunLabel } from '../src/runs/responseSection';
 import { DEFAULT_SETTINGS } from '../src/settings/settingsSchema';
+import { cleared } from './helpers/vault';
 import { App, Setting, language, requestUrl } from './__mocks__/obsidian';
 import type { ElementStub } from './__mocks__/obsidian';
 
@@ -81,7 +82,7 @@ describe('responseSection', () => {
 });
 
 describe('executeRun', () => {
-	const request = { profile: findProfile([], 'google')!, model: 'm', apiKey: 'a+b/c', prompt: 'p', settings: DEFAULT_SETTINGS };
+	const request = { profile: findProfile([], 'google')!, model: 'm', apiKey: 'a+b/c', message: cleared('p'), settings: DEFAULT_SETTINGS };
 
 	it('survives an error page that is not JSON', async () => {
 		requestUrl.mockResolvedValueOnce({

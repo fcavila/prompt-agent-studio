@@ -8,14 +8,16 @@ import { EvalModal } from '../evals/EvalModal';
 import type { EvalResultRow } from '../evals/EvalModal';
 import { evalTemplate, parseEval } from '../evals/parseEval';
 import { fenced, reportBody } from '../evals/report';
-import { judgeCost, runEval, summarize } from '../evals/runEval';
+import { ASSUMED_ANSWER_TOKENS, estimateCost, judgeCost, plannedTexts, runEval, summarize } from '../evals/runEval';
 import type { Call, EvalPlan, VariantResult } from '../evals/runEval';
 import { errorText, t } from '../i18n';
 import { detectVariables } from '../prompts/variables';
-import { executeRun } from '../runs/executeRun';
+import { openRun } from '../privacy/outgoing';
+import type { Permit } from '../privacy/outgoing';
 import { readModelChoice } from '../runs/modelChoice';
-import type { OpenModelModal } from '../runs/modelChoice';
-import { costOf, parsePrices } from '../runs/pricing';
+import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
+import { costOf, priceLookup } from '../runs/pricing';
+import { limitReached, money } from '../runs/spending';
 import { generateRunsBase, saveRunRecord } from '../runs/runLog';
 import type { RunRecord } from '../runs/runLog';
 import { addressProblem, getProviderAccess } from '../settings/providerKeys';
@@ -128,8 +130,20 @@ export class Lab {
 			model: readModelChoice(targetFrontmatter, this.deps.getSettings()),
 			providerName: (id) => this.nameOf(id),
 			pickModel,
+			describeCost: (plan) => this.describeCost(plan),
 			run: (plan, isStopped, onProgress) => this.runPlan(plan, file, target, isStopped, onProgress),
 		}).open();
+	}
+
+	private describeCost(plan: EvalPlan): string[] {
+		const { app } = this.deps;
+		const settings = this.deps.getSettings();
+		const cost = estimateCost(plan, priceLookup(app, settings));
+		if (cost === undefined) return [t('eval.estimateUnknown')];
+		const lines = [t('eval.estimate', { cost: money(cost), tokens: ASSUMED_ANSWER_TOKENS })];
+		const limit = cost > 0 ? limitReached(app, settings, cost) : undefined;
+		if (limit) lines.push(t('eval.overLimit', { limit }));
+		return lines;
 	}
 
 	private async runPlan(
@@ -138,7 +152,7 @@ export class Lab {
 		target: TFile,
 		isStopped: () => boolean,
 		onProgress: (done: number, total: number) => void
-	): Promise<EvalResultRow[]> {
+	): Promise<EvalResultRow[] | undefined> {
 		const { app } = this.deps;
 		const settings = { ...this.deps.getSettings() };
 		const access = new Map<string, ProviderAccess & { ok: true }>();
@@ -149,16 +163,29 @@ export class Lab {
 			}
 			access.set(provider, found);
 		}
-		const call: Call = ({ provider, model }, prompt, systemPrompt) => {
+		const destinationOf = ({ provider, model }: ProviderModelChoice) => {
 			const allowed = access.get(provider);
 			if (!allowed) throw new Error(t('run.noProfile'));
-			const { profile, apiKey } = allowed;
-			return executeRun({ profile, model, apiKey, prompt, systemPrompt, settings });
+			return { ...allowed, model };
 		};
+		const permit = await openRun({
+			app,
+			settings,
+			sources: [evalFile, target],
+			destinations: [...plan.models, ...(plan.judge ? [plan.judge] : [])].map(destinationOf),
+			texts: plannedTexts(plan),
+		});
+		if (!permit) return undefined;
+		const call: Call = (choice, prompt, systemPrompt) => permit.send(destinationOf(choice), prompt, systemPrompt);
 
-		const results = await runEval(plan, { call, isStopped, onProgress });
+		const results = await runEval(plan, {
+			call,
+			isStopped: () => isStopped() || permit.limitMessage !== undefined,
+			onProgress,
+		});
+		if (permit.limitMessage) new Notice(`Prompt and Agent Studio: ${permit.limitMessage}`, 0);
 		const rows: EvalResultRow[] = [];
-		for (const result of results) rows.push(await this.recordVariant(result, plan, evalFile, target));
+		for (const result of results) rows.push(await this.recordVariant(result, plan, evalFile, target, permit));
 		return rows;
 	}
 
@@ -166,13 +193,15 @@ export class Lab {
 		result: VariantResult,
 		plan: EvalPlan,
 		evalFile: TFile,
-		target: TFile
+		target: TFile,
+		permit: Permit
 	): Promise<EvalResultRow> {
-		const { prices } = parsePrices(this.deps.getSettings().modelPrices);
-		const summary = summarize(result, prices);
+		const settings = this.deps.getSettings();
+		const priceOf = priceLookup(this.deps.app, settings);
+		const summary = summarize(result, priceOf);
 		const notes: string[] = [];
 		if (result.judgeCalls > 0 && plan.judge) {
-			const cost = judgeCost(result, plan.judge, prices);
+			const cost = judgeCost(result, plan.judge, priceOf);
 			notes.push(
 				t('eval.judgeNote', {
 					calls: result.judgeCalls,
@@ -192,7 +221,7 @@ export class Lab {
 			model: result.choice.model,
 			evalPath: evalFile.path,
 			calls: result.attempts.length,
-			body: reportBody(result, notes),
+			body: permit.forRecord(reportBody(result, notes, settings.metricsOnly)),
 		};
 		let saved: TFile | undefined;
 		try {
@@ -210,7 +239,7 @@ export class Lab {
 	}
 
 	/** Called after "Run prompt" when the user asked to keep every run. The answer is already in the note, so a failure here only warns. */
-	async recordPromptRun(file: TFile, { choice, outcome, text, seconds }: FinishedRun): Promise<void> {
+	async recordPromptRun(file: TFile, { choice, outcome, text, seconds, permit }: FinishedRun): Promise<void> {
 		const settings = this.deps.getSettings();
 		if (!settings.recordRuns) return;
 		try {
@@ -224,9 +253,9 @@ export class Lab {
 				calls: 1,
 				failures: outcome.ok ? 0 : 1,
 				...usage,
-				costUsd: costOf(parsePrices(settings.modelPrices).prices, choice.model, usage),
+				costUsd: costOf(priceLookup(this.deps.app, settings)(choice), usage),
 				seconds,
-				body: `${outcome.ok ? fenced(text) : text}\n`,
+				body: settings.metricsOnly ? '' : permit.forRecord(`${outcome.ok ? fenced(text) : text}\n`),
 			});
 		} catch (error) {
 			new Notice(t('eval.recordFailed', { error: errorText(error) }));

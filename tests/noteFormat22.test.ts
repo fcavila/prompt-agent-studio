@@ -1,7 +1,7 @@
 import PromptAgentStudioPlugin from '../src/main';
 import { generateAgentBody, parseAgentSections } from '../src/agents/agentAnchors';
 import { generateExampleBase } from '../src/bases/exampleBase';
-import { ChoiceModal } from '../src/settings/ChoiceModal';
+import { ChoiceModal } from '../src/views/ChoiceModal';
 import StudioSettingTab from '../src/settings/StudioSettingTab';
 import { moveProblem, moveRootFolder } from '../src/storage/moveRoot';
 import { changelogsFolder, cleanRootFolder, libraryBasePath, setNoteFormat, studioFolder, versionsFolder } from '../src/storage/paths';

@@ -8,7 +8,7 @@ Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or 
 
 ## Network use, accounts and external files
 
-- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. There is no telemetry.
+- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. When you click **Update prices**, it also downloads the public price list of the LiteLLM project (`raw.githubusercontent.com`); nothing about you or your vault is sent. There is no telemetry.
 - **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
 - **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders.
 - **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
@@ -80,11 +80,18 @@ Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to t
 - In agent, skill and instructions notes, use `### Input` for the user's message.
 - `judge` makes one more call per answer and receives the prompt and the answer.
 - Before a test runs, a window shows how many calls it will make. Nothing is sent until you confirm.
-- Each combination of version and model becomes a note in `AI Studio/Runs`. Costs only appear if you enter prices in **Model prices**, in the settings.
+- Each combination of version and model becomes a note in `AI Studio/Runs`. Costs appear after you click **Update prices**, or enter your own, in the settings.
 
 ## AI providers
 
 OpenAI, Anthropic and Google are always listed. **Add provider** fills in the address of OpenRouter, Mistral, DeepSeek, Groq, xAI, Ollama and LM Studio, and accepts any other server compatible with the OpenAI Chat Completions format. For those, the key is optional and is only sent over `https://` or to this same computer.
+
+## Privacy and spending
+
+- **Sensitive data:** before sending, the plugin looks for access keys, passwords, emails, CPF and CNPJ. You can replace them with codes such as `[EMAIL_1]`; the real values come back in the answer and the code table is never saved. This helps, but it does not find everything.
+- **Private notes:** notes with the property `private: true`, or in the folders and with the tags you choose, are only sent to models on this same computer. Their versions, tests and results follow the same rule. Text you copy and paste yourself is not recognized.
+- **Limits:** a daily and a monthly limit stop new calls. The amount is an estimate for this vault on this device, and the last call may go slightly over. Your provider's bill is what counts.
+- **Record only numbers** keeps prompts, answers, variables and criteria out of the run and test notes.
 
 ## Folder and language of the notes
 

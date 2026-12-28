@@ -9,8 +9,8 @@ import { parseVariables, initialValue, substituteVariables } from '../prompts/va
 import type { TokenUsage } from '../providers/types';
 import type { RunOutcome } from '../runs/executeRun';
 import type { ProviderModelChoice } from '../runs/modelChoice';
-import { costOf } from '../runs/pricing';
-import type { ModelPrice } from '../runs/pricing';
+import { costOf, roughTokens } from '../runs/pricing';
+import type { PriceOf } from '../runs/pricing';
 import type { VersionedType } from '../versions/instructionText';
 import { JUDGE_SYSTEM_PROMPT, checkLocally, describeCriterion, judgePrompt, readJudgement } from './criteria';
 import type { Verdict } from './criteria';
@@ -78,6 +78,38 @@ export function findPlanProblems({ type, cases, versions }: Pick<EvalPlan, 'type
 	return problems;
 }
 
+/** Typical size of an answer, used only to estimate. */
+export const ASSUMED_ANSWER_TOKENS = 800;
+const ASSUMED_JUDGEMENT_TOKENS = 200;
+
+/** Undefined when the price of any model in the plan is unknown. */
+export function estimateCost({ type, cases, versions, models, judge, repetitions }: EvalPlan, priceOf: PriceOf): number | undefined {
+	const costs: Array<number | undefined> = [];
+	for (const { text } of versions) {
+		for (const test of cases) {
+			const sent = type === 'prompt' ? roughTokens(promptFor(text, test)) : roughTokens(text + test.input);
+			for (const model of models) {
+				costs.push(costOf(priceOf(model), { inputTokens: sent, outputTokens: ASSUMED_ANSWER_TOKENS }));
+				for (const criterion of test.criteria) {
+					if (criterion.kind !== 'judge' || !judge) continue;
+					const read = sent + ASSUMED_ANSWER_TOKENS + roughTokens(JUDGE_SYSTEM_PROMPT + criterion.question);
+					costs.push(costOf(priceOf(judge), { inputTokens: read, outputTokens: ASSUMED_JUDGEMENT_TOKENS }));
+				}
+			}
+		}
+	}
+	const once = sum(costs);
+	return once === undefined ? undefined : once * repetitions;
+}
+
+/** Everything the plan sends, except what the models will answer. */
+export function plannedTexts({ type, cases, versions }: EvalPlan): string[] {
+	const texts = type === 'prompt' ? [] : [...versions.map(({ text }) => text), ...cases.map(({ input }) => input)];
+	if (type === 'prompt') for (const { text } of versions) for (const test of cases) texts.push(promptFor(text, test));
+	for (const { criteria } of cases) for (const criterion of criteria) if (criterion.kind === 'judge') texts.push(criterion.question);
+	return texts;
+}
+
 /** A blank value in the test means "not given", so the prompt's own default applies. */
 function promptFor(text: string, test: EvalCase): string {
 	return substituteVariables(text, new Map([...test.variables].filter(([, value]) => value)));
@@ -137,6 +169,8 @@ async function attempt(
 	const startedAt = Date.now();
 	const outcome = await call(result.choice, prompt, isPrompt ? undefined : version.text);
 	const seconds = (Date.now() - startedAt) / 1000;
+	// Not sent: it is not a failure of the model.
+	if (!outcome.ok && outcome.reason === 'limit') return;
 
 	const verdicts: Verdict[] = [];
 	if (outcome.ok) {
@@ -180,7 +214,7 @@ function sum(values: Array<number | undefined>): number | undefined {
 	);
 }
 
-export function summarize({ attempts, choice }: VariantResult, prices: Map<string, ModelPrice>): VariantSummary {
+export function summarize({ attempts, choice }: VariantResult, priceOf: PriceOf): VariantSummary {
 	const usages = attempts.flatMap(({ outcome }) => (outcome.ok ? [outcome.usage] : []));
 	const verdicts = attempts.flatMap((entry) => entry.verdicts);
 	const decided = verdicts.filter((verdict) => verdict.passed !== undefined);
@@ -192,7 +226,7 @@ export function summarize({ attempts, choice }: VariantResult, prices: Map<strin
 		undecided: verdicts.length - decided.length,
 		inputTokens: known(sum(usages.map((usage) => usage.inputTokens))),
 		outputTokens: known(sum(usages.map((usage) => usage.outputTokens))),
-		costUsd: known(sum(usages.map((usage) => costOf(prices, choice.model, usage)))),
+		costUsd: known(sum(usages.map((usage) => costOf(priceOf(choice), usage)))),
 		seconds: attempts.reduce((total, entry) => total + entry.seconds, 0) / Math.max(1, attempts.length),
 	};
 }
@@ -200,7 +234,7 @@ export function summarize({ attempts, choice }: VariantResult, prices: Map<strin
 export function judgeCost(
 	result: VariantResult,
 	judge: ProviderModelChoice | undefined,
-	prices: Map<string, ModelPrice>
+	priceOf: PriceOf
 ): number | undefined {
-	return judge ? sum(result.judgeUsage.map((usage) => costOf(prices, judge.model, usage))) : 0;
+	return judge ? sum(result.judgeUsage.map((usage) => costOf(priceOf(judge), usage))) : 0;
 }

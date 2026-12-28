@@ -1,6 +1,6 @@
 /**
  * Pure `{{var}}` detection/substitution module (Phase 5, Plan 05-01,
- * D-01/D-02/D-03/D-12) — no `import` from `'obsidian'` at all, same
+ * D-01/D-02/D-03/D-12) — only a type from `'obsidian'`, same
  * "one input string / one output" philosophy already used by
  * `src/search/parseQuery.ts` and `src/storage/slugify.ts`.
  *
@@ -20,6 +20,8 @@
  * decision (CLAUDE.md "no speculative flexibility"), not an oversight, and
  * is pinned by a dedicated test.
  */
+
+import type { TFile } from 'obsidian';
 
 /** Non-catastrophic-backtracking: negated character class + non-greedy quantifier, no nesting (T-05-01). */
 const VARIABLE_PATTERN = /\{\{([^\n]+?)\}\}/g;
@@ -97,6 +99,9 @@ export const CONTEXT_VARIABLES = ['selection', 'note'] as const;
 /** `'Continue'` on the Run entry point, `'Copy'` on the Copy entry point (UI-SPEC Copywriting Contract) — the only two confirm-button labels this modal ever renders. */
 export type FillConfirmLabel = 'Continue' | 'Copy';
 
+/** `sources` are the notes some value was taken from, so a private one is recognized. */
+export type FilledValues = Map<string, string> & { sources?: TFile[] };
+
 /**
  * The injected-modal seam (D-10) both orchestrators in this phase depend on
  * instead of constructing a `Modal` themselves — `copyPrompt.ts` (this plan)
@@ -109,4 +114,4 @@ export type OpenFillModal = (
 	names: string[],
 	promptBody: string,
 	confirmLabel: FillConfirmLabel
-) => Promise<Map<string, string> | undefined>;
+) => Promise<FilledValues | undefined>;

@@ -681,7 +681,7 @@ export const en = {
 	'provider.keyReset':
 		'Prompt and Agent Studio: the server changed, so its key was cleared. If the new server needs a key, choose it now.',
 	'set.costsHeading':
-		'Costs',
+		'Privacy and spending',
 	'set.testsHeading':
 		'Tests and history',
 	'set.advanced':
@@ -690,6 +690,84 @@ export const en = {
 		'Names used in new notes',
 	'set.noteLanguageDesc':
 		'Language of the Properties, headings and folders the plugin creates. Notes in both languages work side by side, and existing ones are not renamed.',
+	'privacy.sendAnyway':
+		'Send anyway',
+	'privacy.useCodes':
+		'Replace with codes and send',
+	'privacy.foundHeading':
+		'Sensitive data found',
+	'privacy.foundBody':
+		'This text goes to {providers} and seems to contain the data below. With codes, the model receives something like [EMAIL_1], and the real values come back in the answer.',
+	'privacy.kind.SECRET':
+		'Access key',
+	'privacy.kind.PASSWORD':
+		'Password',
+	'privacy.kind.EMAIL':
+		'Email',
+	'privacy.kind.CPF':
+		'CPF',
+	'privacy.kind.CNPJ':
+		'CNPJ',
+	'privacy.blocked':
+		'Not sent: the text comes from a private note, and {provider} is not on this computer. Choose a local model, or change what is private in the settings.',
+	'limit.daily':
+		'The daily limit of {limit} was reached. Nothing else is sent today, unless you change it in the settings.',
+	'limit.monthly':
+		'The monthly limit of {limit} was reached. Nothing else is sent this month, unless you change it in the settings.',
+	'limit.noPriceHeading':
+		'Price not known',
+	'limit.noPriceBody':
+		'There is no price for {models}, so your spending limit cannot be guaranteed. You can update the prices in the settings.',
+	'eval.estimate':
+		'Estimated cost: {cost}, assuming answers of about {tokens} tokens.',
+	'eval.estimateUnknown':
+		'Estimated cost: unknown, because a price is missing. You can update the prices in the settings.',
+	'eval.overLimit':
+		'This may not finish. {limit} The test stops when a limit is reached and keeps the answers it already has.',
+	'set.sensitive':
+		'Sensitive data',
+	'set.sensitiveDesc':
+		'Looks for access keys, passwords, emails, CPF and CNPJ before sending. It helps, but does not find everything.',
+	'set.sensitive.ask':
+		'Ask every time',
+	'set.sensitive.codes':
+		'Always replace with codes',
+	'set.sensitive.off':
+		'Do not check',
+	'set.privateFolders':
+		'Private folders',
+	'set.privateFoldersDesc':
+		'One per line. Notes in them are only sent to models on this same computer. Any note with the property "private: true" is also private.',
+	'set.privateTags':
+		'Private tags',
+	'set.privateTagsDesc':
+		'Separated by commas. Notes with one of these tags are also private.',
+	'set.dailyLimit':
+		'Daily limit (US$)',
+	'set.monthlyLimit':
+		'Monthly limit (US$)',
+	'set.dailyLimitDesc':
+		'Empty: no limit. Spent today: {spent}.',
+	'set.monthlyLimitDesc':
+		'Empty: no limit. Spent this month: {spent}. Estimate for this vault on this device; the last call may go slightly over the limit.',
+	'set.limitInvalid':
+		'Use a number greater than zero, such as 2.50.',
+	'set.priceList':
+		'Public price list',
+	'set.priceListNone':
+		'Not downloaded yet. It comes from the LiteLLM project on GitHub, only when you click. Prices typed below take priority.',
+	'set.priceListDate':
+		'{count} prices, updated on {date}. From the LiteLLM project on GitHub. Prices typed below take priority.',
+	'set.priceUpdate':
+		'Update prices',
+	'set.priceUpdated':
+		'Prices updated: {count} models.',
+	'set.priceFailed':
+		'Prompt and Agent Studio: could not update the prices ({error}).',
+	'set.metricsOnly':
+		'Record only numbers',
+	'set.metricsOnlyDesc':
+		'Run and test notes keep the model, tokens, time, cost and results, without the prompts, answers, variables or criteria.',
 };
 
 export type MessageKey = keyof typeof en;

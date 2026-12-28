@@ -84,13 +84,21 @@ Cada versão é uma nota em `AI Studio/Snapshots`, com o texto que vai ao modelo
 - `juiz` faz uma chamada a mais por resposta e recebe o prompt e a resposta. Se ele não responder com clareza, o critério fica sem decisão e não entra na nota.
 - Antes de rodar, a janela mostra quantas chamadas serão feitas. Nada é enviado antes de você confirmar.
 - Cada combinação de versão e modelo vira uma nota em `AI Studio/Runs`, com as respostas completas. A Base `AI Studio/execucoes.base` mostra todas em uma tabela.
-- O custo só aparece se você informar os preços em **Preços dos modelos**, nas configurações.
+- O custo aparece depois que você clica em **Atualizar preços**, ou digita os seus, nas configurações.
+- A janela estima o custo antes de rodar. O teste para se um limite de gastos for atingido e guarda o que já recebeu.
 
 ## Provedores de IA
 
 OpenAI, Anthropic e Google estão sempre na lista. **Adicionar provedor** preenche o endereço de OpenRouter, Mistral, DeepSeek, Groq, xAI, Ollama e LM Studio, e aceita qualquer outro servidor compatível com o formato Chat Completions da OpenAI. Nesses, a chave é opcional e só é enviada por `https://` ou para este mesmo computador. O tamanho máximo da resposta não se aplica a eles: vale o limite do servidor.
 
 Se o endereço de um provedor mudar, ou chegar de outro dispositivo, nada é enviado a ele até você aprovar.
+
+## Privacidade e gastos
+
+- **Dados sensíveis:** antes de enviar, o plugin procura chaves de acesso, senhas, e-mails, CPF e CNPJ. Você pode trocá-los por códigos como `[EMAIL_1]`; os valores reais voltam na resposta, e a tabela de troca nunca é gravada. Isso ajuda, mas não encontra tudo.
+- **Notas privadas:** notas com a propriedade `private: true`, ou nas pastas e com as tags que você escolher, só são enviadas a modelos neste mesmo computador. As versões, os testes e os resultados delas seguem a mesma regra. Texto que você copia e cola à mão não é reconhecido.
+- **Limites:** um limite diário e um mensal impedem novas chamadas. O valor é uma estimativa deste cofre neste dispositivo, e a última chamada pode passar um pouco. O que vale é a conta do provedor.
+- **Registrar só números** deixa prompts, respostas, variáveis e critérios fora das notas de execução e de teste.
 
 ## Destinos
 
@@ -116,7 +124,7 @@ Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas
 
 ## Rede, contas e arquivos externos
 
-- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou um provedor que você adicionar, no endereço que aparece nas configurações. Não há telemetria.
+- **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou um provedor que você adicionar, no endereço que aparece nas configurações. Quando você clica em **Atualizar preços**, ele também baixa a lista pública de preços do projeto LiteLLM (`raw.githubusercontent.com`), sem enviar nada sobre você ou o cofre. Não há telemetria.
 - **Contas:** provedores de IA exigem uma conta e uma chave de API suas, e podem cobrar pelo uso conforme as regras deles. Modelos que rodam no seu computador não exigem nada disso. Organizar notas, versões e destinos não exige conta.
 - **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills.
 

@@ -19,7 +19,7 @@ import { clearInterruptedRuns } from './runs/responseSection';
 import { legacyCustomAddress, loadDeviceState, saveDeviceState, withoutDeviceState } from './settings/deviceState';
 import { approveServer, getProviderAccess, migrateLegacyKeys, peekProviderKey } from './settings/providerKeys';
 import type { PluginSettings } from './settings/settingsSchema';
-import { CHANGELOG_TARGETS, DEFAULT_SETTINGS } from './settings/settingsSchema';
+import { CHANGELOG_TARGETS, DEFAULT_SETTINGS, SENSITIVE_DATA_MODES } from './settings/settingsSchema';
 import {
 	DEFAULT_ROOT_FOLDER,
 	LEGACY_ROOT_FOLDER,
@@ -53,6 +53,7 @@ import { Lab } from './lab/lab';
 import { contextValues } from './lab/noteContext';
 import { lastValues, moveLastValues, rememberValues } from './prompts/lastValues';
 import { CONTEXT_VARIABLES } from './prompts/variables';
+import { movePrivateFolder } from './privacy/privateNotes';
 import { updateNoteReferences } from './versions/snapshots';
 import { ItemFormModal } from './commands/ItemFormModal';
 import { exportPromptAsFile, exportPromptAsSkill } from './commands/exportPrompt';
@@ -457,6 +458,11 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				this.changelogRecorder.renamePath(oldPath, file as TFile);
 				this.moveSyncState(oldPath, file.path);
 				moveLastValues(this.app, oldPath, file.path);
+				const privateFolders = movePrivateFolder(this.settings.privateFolders, oldPath, file.path);
+				if (privateFolders !== undefined) {
+					this.settings.privateFolders = privateFolders;
+					void this.saveSettings();
+				}
 				updateNoteReferences({ app: this.app, vaultStorage: this.vaultStorage }, oldPath, file.path).catch((error) =>
 					console.error('Prompt and Agent Studio: could not update notes that point to the renamed one', error)
 				);
@@ -495,6 +501,12 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			requestTimeoutMinutes: loaded?.requestTimeoutMinutes,
 			maxOutputTokens: loaded?.maxOutputTokens,
 			modelPrices: loaded?.modelPrices,
+			sensitiveData: SENSITIVE_DATA_MODES.find((mode) => mode === loaded?.sensitiveData),
+			privateFolders: loaded?.privateFolders,
+			privateTags: loaded?.privateTags,
+			dailyLimitUsd: loaded?.dailyLimitUsd,
+			monthlyLimitUsd: loaded?.monthlyLimitUsd,
+			metricsOnly: loaded?.metricsOnly,
 			recordRuns: loaded?.recordRuns,
 			runsBaseShipped: loaded?.runsBaseShipped,
 			// 1.0 had no flag; a finished migration means it already ran, and shipped the Base, in this vault.
@@ -933,7 +945,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			description: { hint: t('create.skillHint') },
 		};
 		new ItemFormModal(this.app, options, ({ description }) => {
-			void run(() => exportPromptAsSkill(deps, studioFolder(), description));
+			void run(() => exportPromptAsSkill(deps, studioFolder(), description, this.settings));
 		}).open();
 	}
 
@@ -1112,7 +1124,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				const typed = [...values].filter(([name]) => !(CONTEXT_VARIABLES as readonly string[]).includes(name));
 				rememberValues(this.app, prompt.path, new Map(typed));
 			}
-			return values;
+			// The value may have been edited in the form; it still came from that note.
+			const used = source && CONTEXT_VARIABLES.some((name) => prefill.get(name)?.value);
+			return values && Object.assign(values, { sources: used ? [source] : [] });
 		};
 	}
 

@@ -1,13 +1,13 @@
 /**
- * The one place that talks to a provider. `runPrompt.ts` and
- * `playgroundRun.ts` only differ in where the prompt comes from and where the
- * outcome is shown; transport, timeout, HTTP errors and key redaction are the
- * same for both and live here.
+ * Transport, timeout, HTTP errors and key redaction, for every call to a
+ * model. Only `privacy/outgoing.ts` calls it: a `ClearedMessage` cannot be
+ * made anywhere else.
  */
 
 import { requestUrl } from 'obsidian';
 import type { RequestUrlResponse } from 'obsidian';
 import { errorText, t } from '../i18n';
+import type { ClearedMessage } from '../privacy/outgoing';
 import { getAdapter } from '../providers/registry';
 import type { ProviderProfile } from '../providers/profiles';
 import type { ProviderReply } from '../providers/types';
@@ -20,14 +20,13 @@ export interface RunRequest {
 	profile: ProviderProfile;
 	model: string;
 	apiKey: string;
-	prompt: string;
-	systemPrompt?: string;
+	message: ClearedMessage;
 	settings: PluginSettings;
 }
 
 export type RunOutcome =
 	| ({ ok: true } & ProviderReply)
-	| { ok: false; reason: 'request-failed' | 'timeout' | 'http-error' | 'parse-failed'; error: string };
+	| { ok: false; reason: 'blocked' | 'limit' | 'request-failed' | 'timeout' | 'http-error' | 'parse-failed'; error: string };
 
 export function timeoutMinutes(settings: PluginSettings): number {
 	return settings.requestTimeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES;
@@ -68,7 +67,7 @@ function withTimeout<T>(promise: Promise<T>, minutes: number): Promise<T> {
 }
 
 export async function executeRun(request: RunRequest): Promise<RunOutcome> {
-	const { profile, model, apiKey, prompt, systemPrompt, settings } = request;
+	const { profile, model, apiKey, message, settings } = request;
 	const adapter = getAdapter(profile.format);
 
 	let response: RequestUrlResponse;
@@ -76,7 +75,7 @@ export async function executeRun(request: RunRequest): Promise<RunOutcome> {
 		response = await withTimeout(
 			Promise.resolve(
 				requestUrl({
-					...adapter.buildRequest(apiKey, model, prompt, systemPrompt, {
+					...adapter.buildRequest(apiKey, model, message.prompt, message.systemPrompt, {
 						maxOutputTokens: settings.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
 						baseUrl: profile.baseUrl,
 					}),

@@ -669,7 +669,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'provider.keyReset':
 		'Prompt and Agent Studio: o servidor mudou, então a chave dele foi desmarcada. Se o novo servidor pedir uma chave, escolha-a agora.',
 	'set.costsHeading':
-		'Custos',
+		'Privacidade e gastos',
 	'set.testsHeading':
 		'Testes e histórico',
 	'set.advanced':
@@ -678,4 +678,82 @@ export const ptBR: Record<MessageKey, string> = {
 		'Nomes usados em notas novas',
 	'set.noteLanguageDesc':
 		'Idioma das Properties, dos títulos e das pastas que o plugin cria. Notas nos dois idiomas funcionam juntas, e as que já existem não são renomeadas.',
+	'privacy.sendAnyway':
+		'Enviar assim mesmo',
+	'privacy.useCodes':
+		'Trocar por códigos e enviar',
+	'privacy.foundHeading':
+		'Dados sensíveis encontrados',
+	'privacy.foundBody':
+		'Este texto vai para {providers} e parece conter os dados abaixo. Com códigos, o modelo recebe algo como [EMAIL_1], e os valores reais voltam na resposta.',
+	'privacy.kind.SECRET':
+		'Chave de acesso',
+	'privacy.kind.PASSWORD':
+		'Senha',
+	'privacy.kind.EMAIL':
+		'E-mail',
+	'privacy.kind.CPF':
+		'CPF',
+	'privacy.kind.CNPJ':
+		'CNPJ',
+	'privacy.blocked':
+		'Não enviado: o texto vem de uma nota privada, e {provider} não está neste computador. Escolha um modelo local ou mude o que é privado nas configurações.',
+	'limit.daily':
+		'O limite diário de {limit} foi atingido. Nada mais é enviado hoje, a não ser que você o mude nas configurações.',
+	'limit.monthly':
+		'O limite mensal de {limit} foi atingido. Nada mais é enviado neste mês, a não ser que você o mude nas configurações.',
+	'limit.noPriceHeading':
+		'Preço desconhecido',
+	'limit.noPriceBody':
+		'Não há preço para {models}, então o seu limite de gastos não pode ser garantido. Você pode atualizar os preços nas configurações.',
+	'eval.estimate':
+		'Custo estimado: {cost}, supondo respostas de cerca de {tokens} tokens.',
+	'eval.estimateUnknown':
+		'Custo estimado: desconhecido, porque falta um preço. Você pode atualizar os preços nas configurações.',
+	'eval.overLimit':
+		'O teste pode não terminar. {limit} Ele para quando um limite é atingido e guarda as respostas que já recebeu.',
+	'set.sensitive':
+		'Dados sensíveis',
+	'set.sensitiveDesc':
+		'Procura chaves de acesso, senhas, e-mails, CPF e CNPJ antes de enviar. Ajuda, mas não encontra tudo.',
+	'set.sensitive.ask':
+		'Perguntar sempre',
+	'set.sensitive.codes':
+		'Trocar sempre por códigos',
+	'set.sensitive.off':
+		'Não verificar',
+	'set.privateFolders':
+		'Pastas privadas',
+	'set.privateFoldersDesc':
+		'Uma por linha. As notas delas só são enviadas a modelos neste mesmo computador. Qualquer nota com a propriedade "private: true" também é privada.',
+	'set.privateTags':
+		'Tags privadas',
+	'set.privateTagsDesc':
+		'Separadas por vírgula. Notas com uma destas tags também são privadas.',
+	'set.dailyLimit':
+		'Limite diário (US$)',
+	'set.monthlyLimit':
+		'Limite mensal (US$)',
+	'set.dailyLimitDesc':
+		'Vazio: sem limite. Gasto hoje: {spent}.',
+	'set.monthlyLimitDesc':
+		'Vazio: sem limite. Gasto neste mês: {spent}. É uma estimativa deste cofre neste dispositivo; a última chamada pode passar um pouco do limite.',
+	'set.limitInvalid':
+		'Use um número maior que zero, como 2,50.',
+	'set.priceList':
+		'Lista pública de preços',
+	'set.priceListNone':
+		'Ainda não baixada. Vem do projeto LiteLLM no GitHub, só quando você clica. Preços digitados abaixo têm prioridade.',
+	'set.priceListDate':
+		'{count} preços, atualizados em {date}. Do projeto LiteLLM no GitHub. Preços digitados abaixo têm prioridade.',
+	'set.priceUpdate':
+		'Atualizar preços',
+	'set.priceUpdated':
+		'Preços atualizados: {count} modelos.',
+	'set.priceFailed':
+		'Prompt and Agent Studio: não foi possível atualizar os preços ({error}).',
+	'set.metricsOnly':
+		'Registrar só números',
+	'set.metricsOnlyDesc':
+		'As notas de execução e de teste guardam modelo, tokens, tempo, custo e resultados, sem os prompts, as respostas, as variáveis nem os critérios.',
 };

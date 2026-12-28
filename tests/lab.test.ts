@@ -13,6 +13,7 @@ import { lastValues, moveLastValues, rememberValues } from '../src/prompts/lastV
 import { detectVariables, parseVariables, substituteVariables } from '../src/prompts/variables';
 import * as compatible from '../src/providers/compatible';
 import { ModelCatalog } from '../src/providers/models';
+import type { Permit } from '../src/privacy/outgoing';
 import { executeRun } from '../src/runs/executeRun';
 import { redact } from '../src/runs/redact';
 import { costOf, parsePrices } from '../src/runs/pricing';
@@ -25,7 +26,7 @@ import { listSnapshots, restoreSnapshot, saveSnapshot, updateNoteReferences, ver
 import { VersionsModal } from '../src/versions/VersionsModal';
 import { generateAgentBody, replaceSectionContent } from '../src/agents/agentAnchors';
 import { App, ElementStub, Notice, Setting, parseYaml, requestUrl } from './__mocks__/obsidian';
-import { addNote, asApp, makeSettings, useMoment } from './helpers/vault';
+import { addNote, asApp, makeSettings, useMoment, cleared } from './helpers/vault';
 import { useWorker } from './helpers/worker';
 
 beforeAll(useWorker);
@@ -106,7 +107,7 @@ describe('OpenAI-compatible provider', () => {
 	it('runs without a key and reads text and tokens', async () => {
 		requestUrl.mockResolvedValueOnce(chat('oi', { prompt_tokens: 3, completion_tokens: 5 }));
 		const outcome = await executeRun({
-			profile, model: 'llama', apiKey: '', prompt: 'p', systemPrompt: 's', settings,
+			profile, model: 'llama', apiKey: '', message: cleared('p', 's'), settings,
 		});
 		expect(outcome).toEqual({ ok: true, text: 'oi', truncated: false, usage: { inputTokens: 3, outputTokens: 5 } });
 		const request = requestUrl.mock.calls[0]?.[0];
@@ -173,9 +174,9 @@ describe('prices', () => {
 		const { prices, invalid } = parsePrices('org/model:free: 1,5 / 6\n# note\n\nm = 0 / 0\nbroken 3');
 		expect([...prices]).toEqual([['org/model:free', { input: 1.5, output: 6 }], ['m', { input: 0, output: 0 }]]);
 		expect(invalid).toEqual(['broken 3']);
-		expect(costOf(prices, 'org/model:free', { inputTokens: 1_000_000, outputTokens: 500_000 })).toBe(4.5);
-		expect(costOf(prices, 'other', { inputTokens: 1, outputTokens: 1 })).toBeUndefined();
-		expect(costOf(prices, 'm', { inputTokens: 1 })).toBeUndefined();
+		expect(costOf(prices.get('org/model:free'), { inputTokens: 1_000_000, outputTokens: 500_000 })).toBe(4.5);
+		expect(costOf(prices.get('other'), { inputTokens: 1, outputTokens: 1 })).toBeUndefined();
+		expect(costOf(prices.get('m'), { inputTokens: 1 })).toBeUndefined();
 	});
 });
 
@@ -368,8 +369,8 @@ describe('runEval', () => {
 			['v2', ['Olá Ana calmo', 'Olá Ana calmo']],
 		]);
 		const { prices } = parsePrices('m: 1 / 1');
-		expect(summarize(results[0]!, prices)).toMatchObject({ passRate: 50, failures: 0, inputTokens: 20, costUsd: 0.00004 });
-		expect(summarize(results[0]!, new Map()).costUsd).toBeUndefined();
+		expect(summarize(results[0]!, ({ model }) => prices.get(model))).toMatchObject({ passRate: 50, failures: 0, inputTokens: 20, costUsd: 0.00004 });
+		expect(summarize(results[0]!, () => undefined).costUsd).toBeUndefined();
 	});
 
 	it('an agent gets its text as system prompt; a failed call has no verdict', async () => {
@@ -379,7 +380,7 @@ describe('runEval', () => {
 			call, isStopped: () => false, onProgress: () => undefined,
 		});
 		expect(call).toHaveBeenCalledWith(model, 'pergunta', 'sys {{x}}');
-		expect(summarize(results[0]!, new Map())).toMatchObject({ passRate: undefined, failures: 1, inputTokens: undefined });
+		expect(summarize(results[0]!, () => undefined)).toMatchObject({ passRate: undefined, failures: 1, inputTokens: undefined });
 	});
 
 	it('stopping keeps the answers that already arrived', async () => {
@@ -410,7 +411,7 @@ describe('Lab, end to end', () => {
 		const openNote = jest.fn((_file: ObsidianTFile) => Promise.resolve());
 		const lab = new Lab({
 			app: asApp(app), vaultStorage, getSettings: () => settings, saveSettings, openNote,
-			pickModel: () => Promise.resolve(undefined), folder: 'Agentes de IA/Studio', basesFolder: 'Agentes de IA',
+			pickModel: () => Promise.resolve(undefined),
 		});
 		const file = await addNote(app, 'saudar', { type: 'prompt', llm_provider: 'openai', llm_model: 'm' }, 'Oi {{nome}}');
 		const paths = (part: string) => app.vault.getMarkdownFiles().map((f) => f.path).filter((path) => path.includes(part));
@@ -489,6 +490,7 @@ describe('Lab, end to end', () => {
 			outcome: { ok: true, text: 'r', truncated: false, usage: {} },
 			text: 'r',
 			seconds: 1.26,
+			permit: { forRecord: (text: string) => text } as Permit,
 		} as const;
 		const off = await start();
 		await off.lab.recordPromptRun(off.file, run);

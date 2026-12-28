@@ -60,6 +60,9 @@ export type ChangelogTarget = 'note' | 'external';
 
 export const CHANGELOG_TARGETS: ChangelogTarget[] = ['note', 'external'];
 
+export const SENSITIVE_DATA_MODES = ['ask', 'codes', 'off'] as const;
+export type SensitiveDataMode = (typeof SENSITIVE_DATA_MODES)[number];
+
 export interface PluginSettings {
 	providerKeys: Partial<Record<ProviderId, StoredKey | string>>;
 	/** D-06 migration completion flag — set true only after backfillCategory()'s full loop finishes (never mid-loop, Pitfall 4), so an interrupted migration resumes on the next load instead of being skipped. */
@@ -94,6 +97,16 @@ export interface PluginSettings {
 	providerBindings?: Record<ProviderId, ProviderBinding>;
 	requestTimeoutMinutes?: number;
 	maxOutputTokens?: number;
+	/** What to do with personal and secret data found in a text about to be sent. Absent: ask. */
+	sensitiveData?: SensitiveDataMode;
+	/** One per line. Notes in these folders, or with these tags, are only sent to this same computer. */
+	privateFolders?: string;
+	privateTags?: string;
+	/** In US$, for this device. */
+	dailyLimitUsd?: number;
+	monthlyLimitUsd?: number;
+	/** Run notes keep the numbers and leave out every text. */
+	metricsOnly?: boolean;
 	/** Prices typed by the user, one per line: see `runs/pricing.ts`. */
 	modelPrices?: string;
 	/** Also keeps a `type: run` note for each "Run prompt". Tests always keep theirs. */

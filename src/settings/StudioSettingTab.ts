@@ -5,17 +5,18 @@ import type { LanguageChoice } from '../i18n';
 import type PromptAgentStudioPlugin from '../main';
 import { freeProfileId, listProfiles } from '../providers/profiles';
 import type { ProviderProfile } from '../providers/profiles';
-import { parsePrices } from '../runs/pricing';
+import { parsePrices, readPriceList, updatePriceList } from '../runs/pricing';
+import { money, spent } from '../runs/spending';
 import { moveProblem, moveRootFolder } from '../storage/moveRoot';
 import { changelogsFolder, cleanRootFolder, movedPath, runsFolder } from '../storage/paths';
 import { checkSyncFolder } from '../sync/claudeCodeSync';
 import { TARGETS } from '../targets/registry';
 import { folderOf, setFolder } from '../targets/targetState';
-import { ChoiceModal } from './ChoiceModal';
+import { ChoiceModal } from '../views/ChoiceModal';
 import { ProviderFormModal } from './ProviderFormModal';
 import type { ProviderForm } from './ProviderFormModal';
 import { addressProblem, approveServer, bind, getProviderAccess, isApproved, peekProviderKey, secretNameOf } from './providerKeys';
-import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_TIMEOUT_MINUTES } from './settingsSchema';
+import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_TIMEOUT_MINUTES, SENSITIVE_DATA_MODES } from './settingsSchema';
 
 const FOLDER_PROBLEM_KEYS = {
 	'not-configured': 'folderNone',
@@ -330,11 +331,80 @@ export default class StudioSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				})
 			);
+		new Setting(containerEl)
+			.setName(t('set.metricsOnly'))
+			.setDesc(t('set.metricsOnlyDesc'))
+			.addToggle((toggle) =>
+				toggle.setValue(settings.metricsOnly === true).onChange(async (on) => {
+					settings.metricsOnly = on;
+					await this.plugin.saveSettings();
+				})
+			);
 	}
 
 	private renderCosts(containerEl: HTMLElement): void {
 		const { settings } = this.plugin;
 		new Setting(containerEl).setName(t('set.costsHeading')).setHeading();
+		new Setting(containerEl)
+			.setName(t('set.sensitive'))
+			.setDesc(t('set.sensitiveDesc'))
+			.addDropdown((dropdown) => {
+				for (const mode of SENSITIVE_DATA_MODES) dropdown.addOption(mode, t(`set.sensitive.${mode}`));
+				dropdown.setValue(settings.sensitiveData ?? 'ask').onChange(async (value) => {
+					settings.sensitiveData = SENSITIVE_DATA_MODES.find((mode) => mode === value);
+					await this.plugin.saveSettings();
+				});
+			});
+		new Setting(containerEl)
+			.setName(t('set.privateFolders'))
+			.setDesc(t('set.privateFoldersDesc'))
+			.addTextArea((text) =>
+				text.setValue(settings.privateFolders ?? '').onChange(async (value) => {
+					settings.privateFolders = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName(t('set.privateTags'))
+			.setDesc(t('set.privateTagsDesc'))
+			.addText((text) =>
+				text.setValue(settings.privateTags ?? '').onChange(async (value) => {
+					settings.privateTags = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		const { today, month } = spent(this.app);
+		this.renderLimit(containerEl, 'dailyLimitUsd', t('set.dailyLimit'), t('set.dailyLimitDesc', { spent: money(today) }));
+		this.renderLimit(
+			containerEl,
+			'monthlyLimitUsd',
+			t('set.monthlyLimit'),
+			t('set.monthlyLimitDesc', { spent: money(month) })
+		);
+
+		const list = readPriceList(this.app);
+		new Setting(containerEl)
+			.setName(t('set.priceList'))
+			.setDesc(
+				list
+					? t('set.priceListDate', {
+							count: Object.keys(list.prices).length,
+							date: new Date(list.updatedAt).toLocaleDateString(),
+						})
+					: t('set.priceListNone')
+			)
+			.addButton((btn) =>
+				btn.setButtonText(t('set.priceUpdate')).onClick(async () => {
+					btn.setDisabled(true);
+					try {
+						new Notice(t('set.priceUpdated', { count: await updatePriceList(this.app) }));
+						this.display();
+					} catch (error) {
+						new Notice(t('set.priceFailed', { error: errorText(error) }));
+						btn.setDisabled(false);
+					}
+				})
+			);
 		new Setting(containerEl)
 			.setName(t('set.prices'))
 			.setDesc(t('set.pricesDesc'))
@@ -346,6 +416,30 @@ export default class StudioSettingTab extends PluginSettingTab {
 					void this.plugin.saveSettings();
 					const { invalid } = parsePrices(settings.modelPrices);
 					if (invalid.length > 0) new Notice(t('set.pricesInvalid', { lines: invalid.join('\n') }));
+				});
+			});
+	}
+
+	private renderLimit(
+		containerEl: HTMLElement,
+		key: 'dailyLimitUsd' | 'monthlyLimitUsd',
+		name: string,
+		desc: string
+	): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl)
+			.setName(name)
+			.setDesc(desc)
+			.addText((text) => {
+				text.inputEl.inputMode = 'decimal';
+				text.setValue(settings[key]?.toString() ?? '');
+				text.inputEl.addEventListener('blur', () => {
+					const typed = text.getValue().trim().replace(',', '.');
+					if (typed === '') delete settings[key];
+					else if (/^\d+(\.\d+)?$/.test(typed) && Number(typed) > 0) settings[key] = Number(typed);
+					else new Notice(t('set.limitInvalid'));
+					text.setValue(settings[key]?.toString() ?? '');
+					void this.plugin.saveSettings();
 				});
 			});
 	}

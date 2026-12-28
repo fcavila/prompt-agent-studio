@@ -28,8 +28,11 @@ export function isUsableBaseUrl(value: string): boolean {
 
 /** True when a key can be sent there without anyone on the network reading it: HTTPS, or this same computer. */
 export function isPrivateAddress(baseUrl: string): boolean {
-	const { protocol, hostname } = new URL(baseUrl);
-	return protocol === 'https:' || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
+	return new URL(baseUrl).protocol === 'https:' || isThisComputer(baseUrl);
+}
+
+export function isThisComputer(baseUrl: string): boolean {
+	return /^(localhost|127(\.\d+){3}|\[::1\])$/.test(new URL(baseUrl).hostname);
 }
 
 export function buildRequest(

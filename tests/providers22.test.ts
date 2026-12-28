@@ -8,11 +8,11 @@ import { executeRun } from '../src/runs/executeRun';
 import { readModelChoice } from '../src/runs/modelChoice';
 import StudioSettingTab from '../src/settings/StudioSettingTab';
 import { ProviderFormModal } from '../src/settings/ProviderFormModal';
-import { ChoiceModal } from '../src/settings/ChoiceModal';
+import { ChoiceModal } from '../src/views/ChoiceModal';
 import { approveServer, bind, getProviderAccess } from '../src/settings/providerKeys';
 import { obfuscate } from '../src/settings/secretStore';
 import { ComponentStub, ElementStub, Notice, App, SecretComponent, Setting, language, requestUrl } from './__mocks__/obsidian';
-import { asApp, makeSettings, useMoment } from './helpers/vault';
+import { asApp, cleared, makeSettings, useMoment } from './helpers/vault';
 
 const SERVER: ProviderProfile = { id: 'router', name: 'Router', format: 'compatible', baseUrl: 'https://one.example/v1' };
 
@@ -169,7 +169,7 @@ describe('connection test', () => {
 
 it('an added provider is called at its own address, and named in its errors', async () => {
 	requestUrl.mockResolvedValueOnce({ status: 200, json: { choices: [] } });
-	const outcome = await executeRun({ profile: SERVER, model: 'm', apiKey: 'k', prompt: 'p', settings: makeSettings() });
+	const outcome = await executeRun({ profile: SERVER, model: 'm', apiKey: 'k', message: cleared('p'), settings: makeSettings() });
 	expect(requestUrl.mock.calls[0]?.[0].url).toBe('https://one.example/v1/chat/completions');
 	expect(outcome).toMatchObject({ ok: false, error: 'Router response contained no text.' });
 });
