@@ -235,6 +235,11 @@ export class Vault {
 		return new TFile(path, { ctime: mtime, mtime, size: (this.contents.get(path) ?? '').length });
 	}
 
+	getFileByPath(path: string): TFile | null {
+		const file = this.getAbstractFileByPath(path);
+		return file instanceof TFile ? file : null;
+	}
+
 	getAbstractFileByPath(path: string): TFile | TFolder | null {
 		// Plan 04-08 addition (G-04-1): a hidden path is reported absent from
 		// the index even though `adapter.exists()` still sees it — the exact
@@ -999,6 +1004,10 @@ export class ElementStub {
 
 	createDiv(options?: { cls?: string | string[]; text?: string; attr?: Record<string, string> }): ElementStub {
 		return this.createEl('div', options);
+	}
+
+	createSpan(options?: { cls?: string | string[]; text?: string; attr?: Record<string, string> }): ElementStub {
+		return this.createEl('span', options);
 	}
 
 	createEl(

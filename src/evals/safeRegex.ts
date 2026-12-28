@@ -20,12 +20,12 @@ export function testRegex(
 		let worker: Worker | undefined;
 		let url = '';
 		const finish = (result: boolean | undefined): void => {
-			clearTimeout(timer);
+			window.clearTimeout(timer);
 			worker?.terminate();
 			if (url) URL.revokeObjectURL(url);
 			resolve(result);
 		};
-		const timer = setTimeout(() => finish(undefined), timeoutMs);
+		const timer = window.setTimeout(() => finish(undefined), timeoutMs);
 		try {
 			url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
 			worker = new Worker(url);

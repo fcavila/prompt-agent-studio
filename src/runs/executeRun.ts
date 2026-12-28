@@ -59,11 +59,11 @@ class TimeoutError extends Error {}
 
 /** `requestUrl` cannot be aborted, so a late answer is ignored rather than cancelled. */
 function withTimeout<T>(promise: Promise<T>, minutes: number): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let timer: number | undefined;
 	const timeout = new Promise<never>((_resolve, reject) => {
-		timer = setTimeout(() => reject(new TimeoutError(t('run.timeout', { minutes }))), minutes * 60_000);
+		timer = window.setTimeout(() => reject(new TimeoutError(t('run.timeout', { minutes }))), minutes * 60_000);
 	});
-	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+	return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer));
 }
 
 export async function executeRun(request: RunRequest): Promise<RunOutcome> {

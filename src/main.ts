@@ -470,7 +470,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			// of dropping it.
 			this.app.vault.on('rename', (file, oldPath) => {
 				this.promptIndex.remove(oldPath);
-				this.changelogRecorder.renamePath(oldPath, file as TFile);
+				if (file instanceof TFile) this.changelogRecorder.renamePath(oldPath, file);
 				this.moveSyncState(oldPath, file.path);
 				moveLastValues(this.app, oldPath, file.path);
 				const privateFolders = movePrivateFolder(this.settings.privateFolders, oldPath, file.path);
@@ -481,8 +481,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				updateNoteReferences({ app: this.app, vaultStorage: this.vaultStorage }, oldPath, file.path).catch((error) =>
 					console.error('Prompt and Agent Studio: could not update notes that point to the renamed one', error)
 				);
+				if (!(file instanceof TFile)) return;
 				this.promptIndex
-					.upsert(file as TFile)
+					.upsert(file)
 					.catch((error) => console.error('Prompt and Agent Studio: index upsert failed', error));
 			})
 		);
@@ -1143,11 +1144,11 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				// WR-01 (04-REVIEW.md): mirror the .catch()+Notice pattern already
 				// applied to the Run/Copy callbacks below — a bare `void` would
 				// swallow an openFile() rejection as a silent unhandled rejection.
-				const f = this.app.vault.getAbstractFileByPath(path);
+				const f = this.app.vault.getFileByPath(path);
 				if (!f) return;
 				this.app.workspace
 					.getLeaf(false)
-					.openFile(f as TFile)
+					.openFile(f)
 					.catch((error) =>
 						new Notice(t('guard.openFailed', { error: errorText(error) }))
 					);
@@ -1200,7 +1201,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	 * `runActivePrompt()` builds. No new run logic.
 	 */
 	private async runPromptFromSearch(path: string): Promise<void> {
-		const f = this.app.vault.getAbstractFileByPath(path);
+		const f = this.app.vault.getFileByPath(path);
 		if (!f) {
 			// IN-02 (04-REVIEW.md): a silent no-op here would leave the user
 			// without any feedback if the note was deleted/renamed between the
@@ -1212,10 +1213,10 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			app: this.app,
 			vaultStorage: this.vaultStorage,
 			settings: this.settings,
-			file: f as TFile,
+			file: f,
 			openModal: () => this.pickModel(),
-			openFillModal: this.buildOpenFillModal(f as TFile),
-			onFinished: (run) => this.lab.recordPromptRun(f as TFile, run),
+			openFillModal: this.buildOpenFillModal(f),
+			onFinished: (run) => this.lab.recordPromptRun(f, run),
 		});
 	}
 
@@ -1228,7 +1229,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	 * builds the injected deps.
 	 */
 	private async copyPromptBody(path: string): Promise<void> {
-		const f = this.app.vault.getAbstractFileByPath(path);
+		const f = this.app.vault.getFileByPath(path);
 		if (!f) {
 			// IN-02 (04-REVIEW.md): same silent-no-op gap as runPromptFromSearch().
 			new Notice(t('guard.noteGone'));
@@ -1237,8 +1238,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		await copyPrompt({
 			app: this.app,
 			vaultStorage: this.vaultStorage,
-			file: f as TFile,
-			openFillModal: this.buildOpenFillModal(f as TFile),
+			file: f,
+			openFillModal: this.buildOpenFillModal(f),
 		});
 	}
 

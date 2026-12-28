@@ -334,8 +334,8 @@ export class StudioView extends ItemView {
 
 	private mainButton(parent: HTMLElement, icon: string, text: string, hint: string, onClick: () => void): HTMLElement {
 		const button = parent.createEl('button', { attr: { 'aria-label': hint } });
-		setIcon(button.createEl('span', { cls: 'studio-panel-icon' }), icon);
-		button.createEl('span', { text });
+		setIcon(button.createSpan({ cls: 'studio-panel-icon' }), icon);
+		button.createSpan({ text });
 		button.addEventListener('click', onClick);
 		return button;
 	}

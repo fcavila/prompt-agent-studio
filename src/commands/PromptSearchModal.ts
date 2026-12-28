@@ -27,7 +27,7 @@ import type { PromptMatch } from '../search/types';
 const DEBOUNCE_MS = 200;
 
 export class PromptSearchModal extends SuggestModal<PromptMatch> {
-	private debounceTimer?: ReturnType<typeof setTimeout>;
+	private debounceTimer?: number;
 
 	constructor(
 		app: App,
@@ -58,10 +58,10 @@ export class PromptSearchModal extends SuggestModal<PromptMatch> {
 	 */
 	getSuggestions(query: string): Promise<PromptMatch[]> {
 		if (this.debounceTimer !== undefined) {
-			clearTimeout(this.debounceTimer);
+			window.clearTimeout(this.debounceTimer);
 		}
 		return new Promise((resolve) => {
-			this.debounceTimer = setTimeout(() => {
+			this.debounceTimer = window.setTimeout(() => {
 				this.debounceTimer = undefined;
 				resolve(this.index.search(query));
 			}, DEBOUNCE_MS);
@@ -146,7 +146,7 @@ export class PromptSearchModal extends SuggestModal<PromptMatch> {
 	/** Debounce cleanup (D-09) — a still-pending timer from the last keystroke must not fire after the modal has closed. */
 	onClose(): void {
 		if (this.debounceTimer !== undefined) {
-			clearTimeout(this.debounceTimer);
+			window.clearTimeout(this.debounceTimer);
 			this.debounceTimer = undefined;
 		}
 	}
