@@ -81,7 +81,7 @@ export class Governance implements Gate {
 		readonly seller: LicenseSeller | undefined = defaultSeller
 	) {
 		this.log = new DecisionLog(deps.app, deps.getVaultStorage);
-		if (seller) this.license = new License(deps.app, seller);
+		if (seller) this.license = new License(deps.app, seller, deps.refreshPanel);
 	}
 
 	/** A working license on this device. */

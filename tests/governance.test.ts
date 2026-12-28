@@ -176,9 +176,10 @@ describe('settings section and form', () => {
 	function start(seller?: LicenseSeller) {
 		const app = new App();
 		let settings = readGovernanceSettings(undefined);
+		const refreshPanel = jest.fn();
 		const governance = new Governance(
 			{
-				app: asApp(app), getVaultStorage: () => new VaultStorage(asApp(app)), syncNote: () => Promise.resolve(), refreshPanel: () => undefined,
+				app: asApp(app), getVaultStorage: () => new VaultStorage(asApp(app)), syncNote: () => Promise.resolve(), refreshPanel,
 				getPluginSettings: () => makeSettings(), pickModel: () => Promise.resolve(undefined),
 				getSettings: () => settings, saveSettings: (next) => ((settings = next), Promise.resolve()),
 			},
@@ -197,7 +198,7 @@ describe('settings section and form', () => {
 		draw();
 		const partsOf = (root: ElementStub) => root.children.flatMap((child) => (child instanceof Setting ? child.components : []));
 		const button = (root: ElementStub, label: string) => partsOf(root).find(({ buttonText }) => buttonText === label);
-		return { app, governance, forms, el, draw, partsOf, button, settings: () => settings };
+		return { app, governance, forms, el, draw, partsOf, button, refreshPanel, settings: () => settings };
 	}
 	const stub = (el: unknown) => el as ElementStub;
 
@@ -260,6 +261,16 @@ describe('settings section and form', () => {
 		await button(el, 'Activate')?.onClickHandler?.();
 		expect(seller.activate.mock.calls.at(-1)).toEqual(['HP1', expect.any(String), 'ana@example.com']);
 		expect(button(el, 'Activate')).toBeUndefined();
+	});
+
+	it('the panel shows or hides the records as soon as the license is activated or removed', async () => {
+		const { governance, el, button, partsOf, refreshPanel } = start(fakeSeller());
+		const seen: boolean[] = [];
+		refreshPanel.mockImplementation(() => seen.push(governance.isLicensed));
+		partsOf(el)[0]?.onChangeHandler?.('KEY');
+		await button(el, 'Activate')?.onClickHandler?.();
+		await button(el, 'Remove from this device')?.onClickHandler?.();
+		expect(seen).toEqual([true, false]);
 	});
 
 	it('shows the ways to renew when the license ends, and disables the button', async () => {
