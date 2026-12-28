@@ -1,6 +1,6 @@
 import { Notice, Platform, PluginSettingTab, SecretComponent, Setting } from 'obsidian';
 import type { App } from 'obsidian';
-import { errorText, setLanguage, t } from '../i18n';
+import { errorText, t } from '../i18n';
 import type { LanguageChoice } from '../i18n';
 import type PromptAgentStudioPlugin from '../main';
 import { listProfiles } from '../providers/profiles';
@@ -60,10 +60,8 @@ export default class StudioSettingTab extends PluginSettingTab {
 				dropdown.addOption('pt', 'Português (Brasil)');
 				dropdown.setValue(settings.language ?? 'auto');
 				dropdown.onChange(async (value) => {
-					settings.language = value as LanguageChoice;
-					setLanguage(settings.language);
+					this.plugin.changeLanguage(value as LanguageChoice);
 					await this.plugin.saveSettings();
-					new Notice(t('set.languageChanged'));
 					this.display();
 				});
 			});

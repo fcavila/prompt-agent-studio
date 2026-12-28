@@ -681,12 +681,23 @@ export class Plugin {
 		/* no-op */
 	}
 
-	addCommand(_cmd: unknown): void {
-		/* no-op */
+	/** What the command palette would show, by id. */
+	palette = new Map<string, { id: string; name: string }>();
+	ribbon: ElementStub[] = [];
+
+	addCommand(command: { id: string; name: string }): void {
+		this.palette.set(command.id, command);
 	}
 
-	addRibbonIcon(_icon: string, _title: string, _cb: () => void): void {
-		/* no-op */
+	removeCommand(id: string): void {
+		this.palette.delete(id);
+	}
+
+	addRibbonIcon(_icon: string, title: string, _cb: () => void): ElementStub {
+		const icon = new ElementStub('div');
+		icon.setAttribute('aria-label', title);
+		this.ribbon.push(icon);
+		return icon;
 	}
 
 	/** v2.0 addition — records each view factory by type. */

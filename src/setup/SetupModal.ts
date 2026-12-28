@@ -2,7 +2,7 @@
 
 import { Modal, Notice, SecretComponent, Setting } from 'obsidian';
 import type { TFile } from 'obsidian';
-import { currentLanguage, errorText, setLanguage, t } from '../i18n';
+import { currentLanguage, errorText, t } from '../i18n';
 import type { LanguageChoice, MessageKey } from '../i18n';
 import { createStarter, starterItems } from '../library/starter';
 import { isThisComputer } from '../providers/compatible';
@@ -20,6 +20,7 @@ import type { TargetId } from '../targets/types';
 
 export interface SetupHost extends SettingsHost {
 	modelCatalog: ModelCatalog;
+	changeLanguage(language: LanguageChoice): void;
 }
 
 const STEPS = ['language', 'folder', 'provider', 'tools', 'examples'] as const;
@@ -142,8 +143,7 @@ export class SetupModal extends Modal {
 			dropdown.addOption('en', 'English');
 			dropdown.addOption('pt', 'Português (Brasil)');
 			dropdown.setValue(settings.language ?? 'auto').onChange((value) => {
-				settings.language = value as LanguageChoice;
-				setLanguage(settings.language);
+				this.host.changeLanguage(value as LanguageChoice);
 				if (this.isNew) {
 					settings.noteLanguage = currentLanguage();
 					this.host.applyNoteFormat(settings);

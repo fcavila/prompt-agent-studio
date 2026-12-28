@@ -19,6 +19,8 @@ import { readNote } from '../src/storage/readNote';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { noteKind, readNoteSource } from '../src/targets/noteSource';
 import { readNoteState } from '../src/versions/snapshots';
+import { STUDIO_VIEW_TYPE } from '../src/views/StudioView';
+import type { StudioView } from '../src/views/StudioView';
 import { ChoiceModal } from '../src/views/ChoiceModal';
 import { App, Notice, SecretComponent, Setting, TFile, requestUrl } from './__mocks__/obsidian';
 import type { ElementStub } from './__mocks__/obsidian';
@@ -66,6 +68,8 @@ const rows = (modal: SetupModal) =>
 const parts = (modal: SetupModal) => rows(modal).flatMap((row) => row.components);
 const texts = (modal: SetupModal) =>
 	(modal.contentEl as unknown as ElementStub).children.flatMap((child) => (child instanceof Setting ? [] : [child.text]));
+const labels = (el: ElementStub): Array<string | undefined> =>
+	el.children.flatMap((child) => (child instanceof Setting ? [] : [child.text, ...labels(child)]));
 async function click(modal: SetupModal, label: string): Promise<void> {
 	const button = parts(modal).find(({ buttonText }) => buttonText === label);
 	if (!button) throw new Error(`no button "${label}"`);
@@ -114,6 +118,30 @@ describe('setup guide', () => {
 		expect(fs.readdirSync(agents)).toEqual([]);
 
 		expect((await start(app, await plugin.loadData())).guides).toEqual([]);
+	});
+
+	it('changing the language renames the commands, the icon and the open panel at once', async () => {
+		const app = new App();
+		const { plugin, guides } = await start(app);
+		const { palette, ribbon, views } = plugin as unknown as {
+			palette: Map<string, { name: string }>; ribbon: ElementStub[]; views: Map<string, (leaf: unknown) => StudioView>;
+		};
+		const view = views.get(STUDIO_VIEW_TYPE)!({ app });
+		await view.onOpen();
+		app.workspace.getLeavesOfType = () => [{ view }];
+		const ids = [...palette.keys()].sort();
+		expect(palette.get('improve-with-ai')?.name).toBe('Improve with AI');
+
+		void parts(guides[0]!)[0]?.onChangeHandler?.('pt');
+		expect(palette.get('improve-with-ai')?.name).toBe('Melhorar com IA');
+		expect(palette.get('run-prompt')?.name).toBe('Rodar prompt');
+		expect(ribbon.map((icon) => icon.attrs['aria-label'])).toEqual(['Abrir painel Studio']);
+		expect(JSON.stringify(labels(view.contentEl as unknown as ElementStub))).toContain('Criar o primeiro prompt');
+
+		plugin.changeLanguage('en');
+		const names = [...palette.values()].map(({ name }) => name);
+		expect(names.filter((name) => Object.values(ptBR).includes(name))).toEqual([]);
+		expect([...palette.keys()].sort()).toEqual(ids);
 	});
 
 	it('can be left at any point, and does not come back by itself', async () => {

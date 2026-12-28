@@ -593,8 +593,6 @@ export const en = {
 		'Language of the menus and messages. Your notes do not change.',
 	'set.languageAuto':
 		'Same as Obsidian',
-	'set.languageChanged':
-		'Language changed. Command names change the next time Obsidian opens.',
 	'set.root':
 		'Folder',
 	'set.rootDesc':

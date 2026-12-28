@@ -581,8 +581,6 @@ export const ptBR: Record<MessageKey, string> = {
 		'Idioma dos menus e das mensagens. Suas notas não mudam.',
 	'set.languageAuto':
 		'O mesmo do Obsidian',
-	'set.languageChanged':
-		'Idioma alterado. Os nomes dos comandos mudam na próxima vez que o Obsidian abrir.',
 	'set.root':
 		'Pasta',
 	'set.rootDesc':

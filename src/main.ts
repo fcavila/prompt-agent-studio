@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Platform, Plugin, Setting, TFile } from 'obsidian';
+import type { Command } from 'obsidian';
 import { slugify } from './storage/slugify';
 import {
 	AgentPlatform,
@@ -9,7 +10,7 @@ import {
 import { VaultStorage } from './storage/vaultStorage';
 import { generateExampleBase } from './bases/exampleBase';
 import { LANGUAGE_CHOICES, currentLanguage, errorText, setLanguage, t } from './i18n';
-import type { MessageKey } from './i18n';
+import type { LanguageChoice, MessageKey } from './i18n';
 import { ModelCatalog } from './providers/models';
 import { LEGACY_CUSTOM_ID, LEGACY_CUSTOM_NAME, findProfile, listProfiles, providerName, readProfiles } from './providers/profiles';
 import { timeoutMinutes } from './runs/executeRun';
@@ -82,6 +83,8 @@ import type { ChangelogRecorder } from './changelog/changelogListener';
 import { PLAYGROUND_FENCE_LANGUAGE } from './playground/playgroundFence';
 import { PlaygroundWidget } from './playground/PlaygroundWidget';
 
+type CommandAction = Pick<Command, 'callback' | 'editorCallback'>;
+
 /** Minimal modal collecting a note title — the simplest input UI acceptable this phase. */
 class PromptTitleModal extends Modal {
 	private title = '';
@@ -141,6 +144,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	/** The last note opened that is not a prompt: what `{{note}}` means while the prompt itself is open. */
 	private lastNote: TFile | null = null;
 	settings!: PluginSettings;
+	private commands: Array<{ id: string; name: MessageKey; action: CommandAction }> = [];
+	private ribbonIcon?: HTMLElement;
 
 	async onload() {
 		this.vaultStorage = new VaultStorage(this.app);
@@ -173,29 +178,21 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		});
 		this.addSettingTab(new StudioSettingTab(this.app, this));
 
-		this.addCommand({
-			id: 'create-prompt-note',
-			name: t('cmd.createPrompt'),
+		this.registerCommand('create-prompt-note', 'cmd.createPrompt', {
 			callback: () => this.createNote('prompt'),
 		});
 
-		this.addCommand({
-			id: 'create-agent-note',
-			name: t('cmd.createAgent'),
+		this.registerCommand('create-agent-note', 'cmd.createAgent', {
 			callback: () => this.createNote('agent'),
 		});
 
-		this.addCommand({
-			id: 'adopt-agent-note',
-			name: t('cmd.adopt'),
+		this.registerCommand('adopt-agent-note', 'cmd.adopt', {
 			callback: () => {
 				void this.adoptActiveAgentNote();
 			},
 		});
 
-		this.addCommand({
-			id: 'sync-claude-code-agent',
-			name: t('cmd.sync'),
+		this.registerCommand('sync-claude-code-agent', 'cmd.sync', {
 			callback: () => {
 				void this.withActiveFile('guard.openSyncable', (file) => this.syncNotes([file]));
 			},
@@ -203,9 +200,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 		this.registerLibraryCommands();
 
-		this.addCommand({
-			id: 'run-on-selection',
-			name: t('cmd.runOnSelection'),
+		this.registerCommand('run-on-selection', 'cmd.runOnSelection', {
 			editorCallback: (editor, view) => this.pickPromptFor(readSelection(editor, view)),
 		});
 		this.registerEvent(
@@ -222,19 +217,15 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		);
 
 		// The only icon: everything else starts from the panel or a command.
-		this.addRibbonIcon('library', t('cmd.panel'), () => void this.openPanel());
+		this.ribbonIcon = this.addRibbonIcon('library', t('cmd.panel'), () => void this.openPanel());
 
-		this.addCommand({
-			id: 'run-prompt',
-			name: t('cmd.run'),
+		this.registerCommand('run-prompt', 'cmd.run', {
 			callback: () => {
 				void this.runActivePrompt();
 			},
 		});
 
-		this.addCommand({
-			id: 'change-model',
-			name: t('cmd.changeModel'),
+		this.registerCommand('change-model', 'cmd.changeModel', {
 			callback: () => {
 				this.changeActiveNoteModel().catch((error) =>
 					new Notice(t('run.unexpected', { error: errorText(error) }))
@@ -242,17 +233,13 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
-			id: 'search-prompts',
-			name: t('cmd.search'),
+		this.registerCommand('search-prompts', 'cmd.search', {
 			callback: () => {
 				this.openPromptSearch();
 			},
 		});
 
-		this.addCommand({
-			id: 'copy-prompt',
-			name: t('cmd.copy'),
+		this.registerCommand('copy-prompt', 'cmd.copy', {
 			callback: () => {
 				void this.copyActivePrompt();
 			},
@@ -709,6 +696,25 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		}
 	}
 
+	private registerCommand(id: string, name: MessageKey, action: CommandAction): void {
+		this.commands.push({ id, name, action });
+		this.addCommand({ id, name: t(name), ...action });
+	}
+
+	/** Everything already on screen follows at once. Shortcuts belong to the id, so they are kept. */
+	changeLanguage(language: LanguageChoice): void {
+		this.settings.language = language;
+		setLanguage(language);
+		for (const { id, name, action } of this.commands) {
+			this.removeCommand(id);
+			this.addCommand({ id, name: t(name), ...action });
+		}
+		this.ribbonIcon?.setAttribute('aria-label', t('cmd.panel'));
+		for (const { view } of this.app.workspace.getLeavesOfType(STUDIO_VIEW_TYPE)) {
+			if (view instanceof StudioView) view.draw();
+		}
+	}
+
 	/** Asks for a title, and whatever else the type needs, then creates the note and opens it. */
 	private createNote(type: CreatableType): void {
 		const { app } = this;
@@ -751,7 +757,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	/** Commands and panel for skills, instructions, destinations, import, quality and export. */
 	private registerLibraryCommands(): void {
 		const add = (id: string, name: MessageKey, callback: () => void) =>
-			this.addCommand({ id, name: t(name), callback });
+			this.registerCommand(id, name, { callback });
 
 		add('create-skill-note', 'cmd.createSkill', () => this.createNote('skill'));
 		add('create-instructions-note', 'cmd.createInstructions', () => this.createNote('instructions'));

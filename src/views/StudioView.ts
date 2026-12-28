@@ -58,6 +58,8 @@ function needsAttention({ issues, test, destinations }: LibraryItem): boolean {
 export class StudioView extends ItemView {
 	private items: LibraryItem[] = [];
 	private filter = '';
+	/** Before the first load, an empty list does not mean an empty vault. */
+	private loaded = false;
 	private error = '';
 	private show: Show = 'all';
 	private limits: Partial<Record<NoteType, number>> = {};
@@ -87,6 +89,17 @@ export class StudioView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
+		this.draw();
+		const later = debounce(() => void this.refresh(), REFRESH_DELAY_MS, true);
+		this.registerEvent(this.app.metadataCache.on('changed', later));
+		this.registerEvent(this.app.vault.on('delete', later));
+		this.registerEvent(this.app.vault.on('rename', later));
+		this.registerEvent(this.app.workspace.on('file-open', () => this.renderRecent()));
+		await this.refresh();
+	}
+
+	/** Also called when the language changes. */
+	draw(): void {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('studio-panel');
@@ -103,6 +116,7 @@ export class StudioView extends ItemView {
 			placeholder: t('panel.filter'),
 			attr: { 'aria-label': t('panel.filter') },
 		});
+		search.value = this.filter;
 		search.addEventListener('input', () => {
 			this.filter = search.value.trim().toLowerCase();
 			this.limits = {};
@@ -115,12 +129,7 @@ export class StudioView extends ItemView {
 		this.recentEl = contentEl.createDiv({ cls: 'studio-panel-recent' });
 		this.listEl = contentEl.createDiv();
 
-		const later = debounce(() => void this.refresh(), REFRESH_DELAY_MS, true);
-		this.registerEvent(this.app.metadataCache.on('changed', later));
-		this.registerEvent(this.app.vault.on('delete', later));
-		this.registerEvent(this.app.vault.on('rename', later));
-		this.registerEvent(this.app.workspace.on('file-open', () => this.renderRecent()));
-		await this.refresh();
+		this.render();
 	}
 
 	async refresh(): Promise<void> {
@@ -134,6 +143,7 @@ export class StudioView extends ItemView {
 			if (id !== this.loadId) return;
 			this.error = errorText(error);
 		}
+		this.loaded = true;
 		this.render();
 	}
 
@@ -194,7 +204,7 @@ export class StudioView extends ItemView {
 		listEl.empty();
 		if (this.error) listEl.createEl('p', { cls: 'studio-panel-empty', text: this.error });
 		if (this.items.length === 0) {
-			if (!this.error) this.renderEmpty(listEl);
+			if (this.loaded && !this.error) this.renderEmpty(listEl);
 			return;
 		}
 
