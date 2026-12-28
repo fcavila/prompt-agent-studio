@@ -1,3 +1,6 @@
+import { studioFolder } from '../storage/paths';
+import { propertyName } from '../storage/properties';
+
 /**
  * Generates the shipped example `.base` file content (D-11, RESEARCH.md
  * Pattern 4). Hand-written YAML string — deliberately NOT built with a YAML
@@ -6,16 +9,15 @@
  * is simpler than adding a dependency for it.
  *
  * The generated file scopes to the plugin's own notes — both by folder
- * (`file.folder == "Agentes de IA/Studio"`, matching `main.ts`'s
- * `STUDIO_FOLDER` constant) AND by `type`, so a
+ * (`studioFolder()`) AND by `type`, so a
  * pre-existing or future note elsewhere in the user's vault that happens to
  * set its own `type: prompt`/`type: agent` Property doesn't also show up
  * here (WR-04) — and groups them by `type` in a table view, showing `tags`
- * (and `platform`/`descricao` for agent notes) — this is what makes success
+ * (and `platform`/the description for agent notes) — this is what makes success
  * criterion 2 concretely demonstrable rather than just theoretically
  * satisfied.
  *
- * D-19: `descricao` is appended to `order` (after `platform`) so a brand
+ * D-19: the description is appended to `order` (after `platform`) so a brand
  * new vault's `.base` already surfaces the agent description as a table
  * column. This function only shapes the content shipped to a vault that
  * doesn't have the file yet — `main.ts`'s `shipExampleBase()` guard is what
@@ -26,7 +28,7 @@
 export function generateExampleBase(): string {
 	return `filters:
   and:
-    - 'file.folder == "Agentes de IA/Studio"'
+    - 'file.folder == "${studioFolder()}"'
     - or:
         - 'type == "prompt"'
         - 'type == "agent"'
@@ -43,7 +45,7 @@ views:
       - type
       - tags
       - platform
-      - descricao
-      - destinos
+      - ${propertyName('description')}
+      - ${propertyName('destinations')}
 `;
 }

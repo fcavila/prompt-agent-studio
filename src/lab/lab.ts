@@ -16,12 +16,15 @@ import { executeRun } from '../runs/executeRun';
 import { readModelChoice } from '../runs/modelChoice';
 import type { OpenModelModal } from '../runs/modelChoice';
 import { costOf, parsePrices } from '../runs/pricing';
-import { RUNS_BASE_NAME, RUNS_FOLDER, generateRunsBase, saveRunRecord } from '../runs/runLog';
+import { generateRunsBase, saveRunRecord } from '../runs/runLog';
 import type { RunRecord } from '../runs/runLog';
 import { addressProblem, getProviderAccess } from '../settings/providerKeys';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
+import type { ProviderAccess } from '../settings/providerKeys';
+import { providerName } from '../providers/profiles';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { buildEvalFrontmatter } from '../storage/frontmatterSchema';
+import { noteLanguage, rootFolder, runsBasePath, runsFolder, studioFolder } from '../storage/paths';
+import { readProperty } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import type { VaultStorage } from '../storage/vaultStorage';
 import { versionedType } from '../versions/instructionText';
@@ -38,14 +41,14 @@ export interface LabDeps {
 	saveSettings: () => Promise<void>;
 	pickModel: OpenModelModal;
 	openNote: (file: TFile) => Promise<void>;
-	/** Folder where test notes are created. */
-	folder: string;
-	/** Folder of the shipped Bases. */
-	basesFolder: string;
 }
 
 export class Lab {
 	constructor(private deps: LabDeps) {}
+
+	private nameOf(provider: string): string {
+		return providerName(this.deps.getSettings().providers, provider);
+	}
 
 	async saveVersion(file: TFile): Promise<void> {
 		// Checked before the dialog, so nobody writes a reason for a note without versions.
@@ -81,9 +84,10 @@ export class Lab {
 	}
 
 	async createEval(file: TFile): Promise<void> {
-		const { app, vaultStorage, folder, openNote } = this.deps;
+		const { app, vaultStorage, openNote } = this.deps;
+		const folder = studioFolder();
 		const { type, text } = await readNoteState(app, file);
-		const base = `${file.basename}-teste`;
+		const base = `${file.basename}-${noteLanguage() === 'pt' ? 'teste' : 'test'}`;
 		let name = base;
 		for (let n = 2; app.vault.getAbstractFileByPath(`${folder}/${name}.md`); n++) name = `${base}-${n}`;
 		const isPrompt = type === 'prompt';
@@ -96,7 +100,8 @@ export class Lab {
 		const { app, pickModel } = this.deps;
 		const { frontmatter, body } = readNote(await app.vault.read(file));
 		if (frontmatter.type !== 'eval') throw new Error(t('eval.notEval'));
-		const targetPath = typeof frontmatter.eval_alvo === 'string' ? frontmatter.eval_alvo : '';
+		const written = readProperty(frontmatter, 'evalTarget');
+		const targetPath = typeof written === 'string' ? written : '';
 		const target = app.vault.getAbstractFileByPath(targetPath);
 		if (!(target instanceof TFile)) throw new Error(t('eval.noTarget', { path: targetPath }));
 		const { cases, problems } = parseEval(body);
@@ -120,7 +125,8 @@ export class Lab {
 			type,
 			cases,
 			versions,
-			model: readModelChoice(targetFrontmatter),
+			model: readModelChoice(targetFrontmatter, this.deps.getSettings()),
+			providerName: (id) => this.nameOf(id),
 			pickModel,
 			run: (plan, isStopped, onProgress) => this.runPlan(plan, file, target, isStopped, onProgress),
 		}).open();
@@ -134,18 +140,21 @@ export class Lab {
 		onProgress: (done: number, total: number) => void
 	): Promise<EvalResultRow[]> {
 		const { app } = this.deps;
-		// A copy: changing the server address halfway must not send the rest of the run, and its key, elsewhere.
 		const settings = { ...this.deps.getSettings() };
-		const access = new Map<string, string>();
+		const access = new Map<string, ProviderAccess & { ok: true }>();
 		for (const { provider } of [...plan.models, ...(plan.judge ? [plan.judge] : [])]) {
 			const found = getProviderAccess(app, settings, provider);
 			if (!found.ok) {
-				throw new Error(addressProblem(found.missing) ?? t('run.noKey', { provider: PROVIDER_LABELS[provider] }));
+				throw new Error(addressProblem(found.missing) ?? t('run.noKey', { provider: this.nameOf(provider) }));
 			}
-			access.set(provider, found.apiKey);
+			access.set(provider, found);
 		}
-		const call: Call = (choice, prompt, systemPrompt) =>
-			executeRun({ ...choice, apiKey: access.get(choice.provider) ?? '', prompt, systemPrompt, settings });
+		const call: Call = ({ provider, model }, prompt, systemPrompt) => {
+			const allowed = access.get(provider);
+			if (!allowed) throw new Error(t('run.noProfile'));
+			const { profile, apiKey } = allowed;
+			return executeRun({ profile, model, apiKey, prompt, systemPrompt, settings });
+		};
 
 		const results = await runEval(plan, { call, isStopped, onProgress });
 		const rows: EvalResultRow[] = [];
@@ -173,7 +182,7 @@ export class Lab {
 			);
 		}
 		if (summary.undecided > 0) notes.push(t('eval.undecided', { count: summary.undecided }));
-		const provider = PROVIDER_LABELS[result.choice.provider];
+		const provider = this.nameOf(result.choice.provider);
 		const record: RunRecord = {
 			...summary,
 			notePath: target.path,
@@ -210,7 +219,7 @@ export class Lab {
 				notePath: file.path,
 				noteName: file.basename,
 				version: await versionLabel(this.deps.app, file),
-				provider: PROVIDER_LABELS[choice.provider],
+				provider: this.nameOf(choice.provider),
 				model: choice.model,
 				calls: 1,
 				failures: outcome.ok ? 0 : 1,
@@ -232,12 +241,12 @@ export class Lab {
 
 	/** Once per vault: a Base the user deleted stays deleted. */
 	private async shipRunsBase(): Promise<void> {
-		const { app, vaultStorage, basesFolder } = this.deps;
+		const { app, vaultStorage } = this.deps;
 		const settings = this.deps.getSettings();
 		if (settings.runsBaseShipped) return;
-		await vaultStorage.ensureFolder(RUNS_FOLDER);
-		if (!app.vault.getAbstractFileByPath(`${basesFolder}/${RUNS_BASE_NAME}`)) {
-			await vaultStorage.createFile(basesFolder, RUNS_BASE_NAME, generateRunsBase());
+		await vaultStorage.ensureFolder(runsFolder());
+		if (!app.vault.getAbstractFileByPath(runsBasePath())) {
+			await vaultStorage.createFile(rootFolder(), runsBasePath().slice(rootFolder().length + 1), generateRunsBase());
 		}
 		settings.runsBaseShipped = true;
 		await this.deps.saveSettings();

@@ -49,7 +49,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Revisor de Código',
 			platform: 'claude-code',
-			descricao: 'Revisa PRs',
+			description: 'Revisa PRs',
 		});
 
 		expect(result.ok).toBe(true);
@@ -83,7 +83,7 @@ describe('createAgentNote', () => {
 				folder: STUDIO_FOLDER,
 				title: `Agente ${platform}`,
 				platform,
-				descricao: 'Descrição qualquer',
+				description: 'Descrição qualquer',
 			});
 
 			expect(result.ok).toBe(true);
@@ -112,7 +112,7 @@ describe('createAgentNote', () => {
 				folder: STUDIO_FOLDER,
 				title: `Frontmatter ${platform}`,
 				platform,
-				descricao: 'Mesma descrição',
+				description: 'Mesma descrição',
 			});
 
 			expect(result.ok).toBe(true);
@@ -136,7 +136,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Revisor de Código',
 			platform: 'claude-code',
-			descricao: 'Revisa PRs',
+			description: 'Revisa PRs',
 		});
 		expect(first.ok).toBe(true);
 		if (!first.ok) return;
@@ -149,7 +149,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Revisor de Código',
 			platform: 'custom-gpt',
-			descricao: 'Outra descrição',
+			description: 'Outra descrição',
 		});
 
 		expect(second.ok).toBe(false);
@@ -171,7 +171,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: '///',
 			platform: 'claude-code',
-			descricao: '',
+			description: '',
 		});
 
 		expect(result.ok).toBe(false);
@@ -190,7 +190,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Sem Descrição',
 			platform: 'claude-code',
-			descricao: '',
+			description: '',
 		});
 
 		expect(result.ok).toBe(true);
@@ -210,7 +210,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Com Dois Pontos',
 			platform: 'claude-code',
-			descricao: 'Agente: revisor',
+			description: 'Agente: revisor',
 		});
 
 		expect(result.ok).toBe(true);
@@ -229,7 +229,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Revisão Diária',
 			platform: 'claude-code',
-			descricao: '',
+			description: '',
 		});
 		expect(first.ok).toBe(true);
 
@@ -239,7 +239,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Revisao Diaria',
 			platform: 'claude-code',
-			descricao: '',
+			description: '',
 		});
 		expect(second.ok).toBe(false);
 		if (second.ok) return;
@@ -260,7 +260,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title,
 			platform: 'claude-code',
-			descricao: '',
+			description: '',
 		});
 
 		expect(result.ok).toBe(true);
@@ -276,7 +276,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title: 'Agente Idempotente',
 			platform: 'claude-code' as const,
-			descricao: '',
+			description: '',
 		};
 
 		const first = await createAgentNote(deps);
@@ -305,7 +305,7 @@ describe('createAgentNote', () => {
 			folder: STUDIO_FOLDER,
 			title,
 			platform: 'claude-code',
-			descricao: '',
+			description: '',
 		});
 
 		expect(result.ok).toBe(true);

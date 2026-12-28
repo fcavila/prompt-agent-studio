@@ -1,7 +1,5 @@
 import type { App as ObsidianApp } from 'obsidian';
 import {
-	CARIMBOS_CLOSE,
-	CARIMBOS_OPEN,
 	buildExternalChangelogSkeleton,
 	externalChangelogPath,
 	insertExternalChangelogEntry,
@@ -13,6 +11,8 @@ import { NOT_INDEXED_ERROR, VaultStorage } from '../src/storage/vaultStorage';
 import { generateAgentBody, replaceSectionContent } from '../src/agents/agentAnchors';
 import { App, Notice, TFile } from './__mocks__/obsidian';
 
+const CARIMBOS_OPEN = '<!-- pas:carimbos -->';
+const CARIMBOS_CLOSE = '<!-- /pas:carimbos -->';
 const FAKE_DATETIME = '2026-10-03 10:32';
 const FAKE_DATE = '2026-10-03';
 

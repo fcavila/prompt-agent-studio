@@ -38,7 +38,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'adopt.partial':
 		'Esta nota tem marcadores de estrutura soltos ou incompletos. Remova ou corrija esses marcadores antes de adotar a estrutura.',
 	'adopt.full':
-		'Estrutura adotada: quatro seções criadas (System Prompt, Exemplos, Changelog, Playground). O conteúdo que já existia ficou em System Prompt.',
+		'Estrutura adotada: quatro seções criadas ({sections}). O conteúdo que já existia ficou em System Prompt.',
 
 	'model.heading': 'Escolha o provedor e o modelo',
 	'model.provider': 'Provedor',
@@ -164,21 +164,11 @@ export const ptBR: Record<MessageKey, string> = {
 	'sync.remove': 'Remover arquivo',
 	'sync.keep': 'Manter arquivo',
 
-	'set.keysHeading': 'As chaves de API ficam neste dispositivo.',
-	'set.keysBody':
-		'Elas são guardadas no armazenamento de segredos do Obsidian, fora dos arquivos do cofre, e por isso não são sincronizadas com ele. Informe-as uma vez em cada dispositivo.',
 	'set.legacyKey':
 		'Uma chave antiga da {provider} ainda está salva neste cofre por outro dispositivo. Ela sai quando o plugin abrir naquele dispositivo, ou você pode apagá-la com o botão da lixeira.',
-	'set.apiKey': 'Chave de API da {provider}',
-	'set.notConfigured': 'Não configurada',
-	'set.showKey': 'Mostrar chave',
 	'set.removeKey': 'Remover chave',
-	'set.keyRemoved': 'Chave da {provider} removida.',
 	'set.keyUnreadable':
 		'Prompt and Agent Studio: não foi possível ler a chave da {provider}. Ela pode ter sido salva em outro dispositivo. Informe-a de novo.',
-	'set.keyMasked':
-		'A chave da {provider} não foi salva: o valor parece ser a máscara, não uma chave. Limpe o campo e cole a chave inteira.',
-	'set.keySaveFailed': 'Prompt and Agent Studio: não foi possível salvar a chave da {provider} ({error}).',
 	'set.folderFound': 'Pasta encontrada: {folder}',
 	'set.folderMissing': 'A pasta não existe: {folder}',
 	'set.folderNotDir': 'O caminho existe, mas não é uma pasta: {folder}',
@@ -230,7 +220,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'sync.noSkillBody':
 		'Esta nota está vazia. Escreva as instruções antes de sincronizar.',
 	'sync.noDescription':
-		'{target} exige uma descrição. Preencha a Property "descricao": sem ela, a ferramenta não sabe quando usar este item.',
+		'{target} exige uma descrição. Preencha a Property "{property}": sem ela, a ferramenta não sabe quando usar este item.',
 	'sync.tooLong':
 		'{target} aceita no máximo {max} caracteres de instruções, e esta nota tem mais.',
 	'sync.checkFailed':
@@ -240,7 +230,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'sync.notDirectory':
 		'O caminho de {target} não é uma pasta: {folder}.',
 	'sync.doneNoDescription':
-		'Sincronizado: {path}. Atenção: a Property "descricao" está vazia, então a ferramenta não sabe quando usar este agente.',
+		'Sincronizado: {path}. Atenção: a Property "{property}" está vazia, então a ferramenta não sabe quando usar este agente.',
 	'sync.oldKept':
 		'O arquivo anterior continua em {path}. A ferramenta vai carregar os dois até você apagá-lo.',
 	'sync.overwriteBody':
@@ -328,7 +318,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'quality.warning':
 		'Aviso',
 	'quality.noDescription':
-		'A Property "descricao" está vazia, então as ferramentas não sabem quando usar este item.',
+		'A Property "{property}" está vazia, então as ferramentas não sabem quando usar este item.',
 	'quality.shortDescription':
 		'A descrição é muito curta. Diga o que faz e quando usar.',
 	'quality.longDescription':
@@ -409,7 +399,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'model.empty':
 		'Digite ou escolha o ID de um modelo primeiro.',
 	'run.noUrl':
-		'Prompt and Agent Studio: falta o endereço do servidor compatível com OpenAI. Informe-o em Configurações > Prompt and Agent Studio.',
+		'Prompt and Agent Studio: falta o endereço deste provedor. Informe-o em Configurações > Prompt and Agent Studio.',
 	'vars.lastValue':
 		'Valor usado da última vez',
 	'vars.fromNote':
@@ -535,7 +525,7 @@ export const ptBR: Record<MessageKey, string> = {
 	'eval.background':
 		'Você pode fechar esta janela. O teste continua, e os resultados são salvos no cofre.',
 	'eval.finished':
-		'Teste de {title} concluído. Os resultados estão em "Agentes de IA/Runs".',
+		'Teste de {title} concluído. Os resultados estão em "{folder}".',
 	'eval.failed':
 		'Prompt and Agent Studio: o teste falhou: {error}',
 	'eval.results':
@@ -570,16 +560,10 @@ export const ptBR: Record<MessageKey, string> = {
 		'Prompt and Agent Studio: não foi possível salvar um resultado do teste no cofre ({error}).',
 	'eval.recordFailed':
 		'Prompt and Agent Studio: a resposta está na nota, mas não foi possível registrar a execução ({error}).',
-	'set.customUrl':
-		'Endereço do servidor compatível com OpenAI',
-	'set.customUrlDesc':
-		'Para modelos locais ou serviços como o OpenRouter. Exemplos: http://localhost:11434/v1 (Ollama) e https://openrouter.ai/api/v1. A chave acima é opcional e é enviada a esse endereço. Vale só para este dispositivo.',
-	'set.customUrlInvalid':
-		'Use um endereço completo, que comece com http:// ou https://, sem usuário nem senha.',
 	'set.recordRuns':
 		'Registrar cada execução',
 	'set.recordRunsDesc':
-		'Salva uma nota em "Agentes de IA/Runs" a cada "Rodar prompt", com versão, modelo, tokens, tempo e custo. Os testes são sempre registrados.',
+		'Salva uma nota em "{folder}" a cada "Rodar prompt", com versão, modelo, tokens, tempo e custo. Os testes são sempre registrados.',
 	'set.prices':
 		'Preços dos modelos',
 	'set.pricesDesc':
@@ -596,8 +580,6 @@ export const ptBR: Record<MessageKey, string> = {
 		'Prompt and Agent Studio: {target} já guarda o histórico de {note}, então esta mudança não foi registrada. Renomeie uma das duas notas.',
 	'run.needsHttps':
 		'Prompt and Agent Studio: para usar uma chave, o endereço do servidor precisa começar com https://, a menos que ele esteja neste computador. Mude o endereço ou remova a chave em Configurações > Prompt and Agent Studio.',
-	'set.customKeyRemoved':
-		'Prompt and Agent Studio: o servidor mudou, então a chave dele foi removida. Se o novo servidor pedir uma chave, informe-a agora.',
 	'eval.judgeReceives':
 		'Ele recebe o prompt e a resposta de cada caso.',
 	'eval.regexTooSlow':
@@ -606,4 +588,94 @@ export const ptBR: Record<MessageKey, string> = {
 		'não verificado: o teste foi parado',
 	'version.changedMeanwhile':
 		'a nota mudou enquanto a versão atual era salva, então nada foi restaurado. Tente de novo',
+	'model.filter':
+		'Filtrar modelos',
+	'run.noProfile':
+		'Prompt and Agent Studio: este provedor não está mais nas configurações. Escolha outro modelo com "Trocar modelo".',
+	'run.needsApproval':
+		'Prompt and Agent Studio: o endereço deste provedor não foi aprovado neste dispositivo. Confira em Configurações > Prompt and Agent Studio.',
+	'set.language':
+		'Idioma',
+	'set.languageDesc':
+		'Idioma dos menus e das mensagens. Suas notas não mudam.',
+	'set.languageAuto':
+		'O mesmo do Obsidian',
+	'set.languageChanged':
+		'Idioma alterado. Os nomes dos comandos mudam na próxima vez que o Obsidian abrir.',
+	'set.root':
+		'Pasta',
+	'set.rootDesc':
+		'Onde o plugin cria seus prompts, agentes, testes e resultados. Ao mudar, ele oferece mover o que já existe.',
+	'folder.invalid':
+		'Este nome de pasta não pode ser usado. Evite os caracteres \\ : * ? " < > | # ^ [ ] e nomes que começam com ponto.',
+	'folder.inside':
+		'A pasta nova fica dentro da atual, então as notas não podem ser movidas para lá.',
+	'folder.taken':
+		'As notas não podem ser movidas porque "{folder}" já existe.',
+	'folder.heading':
+		'Mudar a pasta?',
+	'folder.body':
+		'Daqui em diante, as notas novas vão para "{to}". Você também pode mover tudo o que está em "{from}", inclusive arquivos seus. Os links são atualizados conforme a configuração do Obsidian.',
+	'folder.keep':
+		'Usar só para notas novas',
+	'folder.move':
+		'Mover tudo',
+	'folder.moved':
+		'Prompt and Agent Studio: agora está tudo em "{folder}".',
+	'folder.failed':
+		'Prompt and Agent Studio: não foi possível mudar a pasta ({error}).',
+	'set.providers':
+		'Provedores de IA',
+	'set.providersDesc':
+		'Escolha no Chaveiro do Obsidian uma chave para cada provedor que você usa, ou crie uma ali mesmo. O Chaveiro fica neste dispositivo e não é sincronizado com o cofre.',
+	'provider.add':
+		'Adicionar provedor',
+	'provider.edit':
+		'Editar provedor',
+	'provider.remove':
+		'Remover provedor',
+	'provider.removeBody':
+		'As notas que usam {provider} vão pedir outro modelo na próxima vez que rodarem. A chave continua no Chaveiro.',
+	'provider.service':
+		'Serviço',
+	'provider.serviceDesc':
+		'Preenche o nome e o endereço.',
+	'provider.other':
+		'Outro servidor',
+	'provider.name':
+		'Nome',
+	'provider.address':
+		'Endereço',
+	'provider.addressDesc':
+		'Qualquer servidor compatível com o formato Chat Completions da OpenAI. Seus prompts, e a chave que você escolher, são enviados a ele.',
+	'provider.nameMissing':
+		'Dê um nome ao provedor.',
+	'provider.addressInvalid':
+		'Use um endereço completo, que comece com http:// ou https://, sem usuário nem senha.',
+	'provider.notApproved':
+		'{address} foi adicionado ou alterado em outro dispositivo. Nada é enviado a ele até você aprovar aqui.',
+	'provider.approve':
+		'Aprovar endereço',
+	'provider.test':
+		'Testar conexão',
+	'provider.testing':
+		'Testando…',
+	'provider.connected':
+		'Conectado. Modelos disponíveis: {count}.',
+	'provider.failed':
+		'Não foi possível conectar ({error}).',
+	'provider.chooseKey':
+		'Escolha uma chave primeiro.',
+	'provider.keyReset':
+		'Prompt and Agent Studio: o servidor mudou, então a chave dele foi desmarcada. Se o novo servidor pedir uma chave, escolha-a agora.',
+	'set.costsHeading':
+		'Custos',
+	'set.testsHeading':
+		'Testes e histórico',
+	'set.advanced':
+		'Avançado',
+	'set.noteLanguage':
+		'Nomes usados em notas novas',
+	'set.noteLanguageDesc':
+		'Idioma das Properties, dos títulos e das pastas que o plugin cria. Notas nos dois idiomas funcionam juntas, e as que já existem não são renomeadas.',
 };

@@ -90,7 +90,7 @@ describe('generateExampleBase', () => {
 		);
 		expect(shipMethodMatch).not.toBeNull();
 		const shipMethodBody = shipMethodMatch?.[0] ?? '';
-		expect(shipMethodBody).toContain('getAbstractFileByPath(EXAMPLE_BASE_PATH)');
+		expect(shipMethodBody).toContain('getAbstractFileByPath(libraryBasePath())');
 		expect(shipMethodBody).toContain('return;');
 	});
 });

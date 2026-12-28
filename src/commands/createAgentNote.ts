@@ -21,7 +21,7 @@ export interface CreateAgentNoteDeps {
 	folder: string;
 	title: string;
 	platform: AgentPlatform;
-	descricao: string;
+	description: string;
 }
 
 export type CreateAgentNoteResult =
@@ -29,7 +29,7 @@ export type CreateAgentNoteResult =
 	| { ok: false; reason: 'empty-slug' | 'collision' | 'write-failed' };
 
 export async function createAgentNote(deps: CreateAgentNoteDeps): Promise<CreateAgentNoteResult> {
-	const { app, vaultStorage, folder, title, platform, descricao } = deps;
+	const { app, vaultStorage, folder, title, platform, description } = deps;
 
 	const slug = slugify(title);
 	if (!slug) {
@@ -54,7 +54,7 @@ export async function createAgentNote(deps: CreateAgentNoteDeps): Promise<Create
 		const body = isReferenceOnly(platform)
 			? appendReferenceNoticeSection(generateAgentBody())
 			: generateAgentBody();
-		const file = await vaultStorage.createNote(folder, slug, body, () => buildAgentFrontmatter(platform, descricao));
+		const file = await vaultStorage.createNote(folder, slug, body, () => buildAgentFrontmatter(platform, description));
 		return { ok: true, file };
 	} catch (error) {
 		new Notice(t('create.agentFailed', { error: errorText(error) }));

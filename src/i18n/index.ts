@@ -5,9 +5,23 @@ import { ptBR } from './ptBR';
 
 export type { MessageKey };
 
-/** Translates `key` into Obsidian's own display language (Portuguese or, for anything else, English). */
+export const LANGUAGE_CHOICES = ['auto', 'en', 'pt'] as const;
+/** `auto` follows Obsidian: Portuguese when it is in Portuguese, English for anything else. */
+export type LanguageChoice = (typeof LANGUAGE_CHOICES)[number];
+
+let choice: LanguageChoice = 'auto';
+
+export function setLanguage(next: LanguageChoice): void {
+	choice = next;
+}
+
+export function currentLanguage(): 'en' | 'pt' {
+	if (choice !== 'auto') return choice;
+	return getLanguage().toLowerCase().startsWith('pt') ? 'pt' : 'en';
+}
+
 export function t(key: MessageKey, params: Record<string, string | number> = {}): string {
-	const dictionary = getLanguage().toLowerCase().startsWith('pt') ? ptBR : en;
+	const dictionary = currentLanguage() === 'pt' ? ptBR : en;
 	return dictionary[key].replace(/\{(\w+)\}/g, (match, name: string) => {
 		const value = params[name];
 		return value === undefined ? match : String(value);

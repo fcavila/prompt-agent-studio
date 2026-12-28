@@ -42,6 +42,8 @@
  */
 
 import { emptyPlaygroundFence } from '../playground/playgroundFence';
+import { noteLanguage } from '../storage/paths';
+import { propertyName } from '../storage/properties';
 
 export const REQUIRED_AGENT_SECTION_IDS = ['system-prompt', 'exemplos', 'changelog'] as const;
 
@@ -51,20 +53,39 @@ export const AGENT_SECTION_IDS = [...REQUIRED_AGENT_SECTION_IDS, ...OPTIONAL_AGE
 
 export type AgentSectionId = (typeof AGENT_SECTION_IDS)[number];
 
-export const AGENT_SECTION_HEADINGS: Record<AgentSectionId, string> = {
-	'system-prompt': '## System Prompt',
-	exemplos: '## Exemplos',
-	changelog: '## Changelog',
-	playground: '## Playground',
-	'reference-notice': '## Referência',
-};
+/** Headings are only text for people: the anchors, not these, delimit a section. */
+export function sectionHeading(id: AgentSectionId): string {
+	const portuguese = noteLanguage() === 'pt';
+	switch (id) {
+		case 'system-prompt':
+			return '## System Prompt';
+		case 'exemplos':
+			return portuguese ? '## Exemplos' : '## Examples';
+		case 'changelog':
+			return '## Changelog';
+		case 'playground':
+			return '## Playground';
+		case 'reference-notice':
+			return portuguese ? '## Referência' : '## Reference';
+	}
+}
+
+/** The examples anchor has an English spelling too; every note is read in either one. */
+const anchorName = (id: AgentSectionId) => (id === 'exemplos' && noteLanguage() === 'en' ? 'examples' : id);
 
 export function openAnchor(id: AgentSectionId): string {
-	return `<!-- pas:${id} -->`;
+	return `<!-- pas:${anchorName(id)} -->`;
 }
 
 export function closeAnchor(id: AgentSectionId): string {
-	return `<!-- /pas:${id} -->`;
+	return `<!-- /pas:${anchorName(id)} -->`;
+}
+
+/** The anchor on this line, in the spelling `openAnchor`/`closeAnchor` use now. */
+function readAnchor(line: string): string {
+	const trimmed = line.trim();
+	const spelling = /^<!-- (\/?)pas:(?:exemplos|examples) -->$/.exec(trimmed);
+	return spelling ? `<!-- ${spelling[1]}pas:${anchorName('exemplos')} -->` : trimmed;
 }
 
 /**
@@ -73,7 +94,7 @@ export function closeAnchor(id: AgentSectionId): string {
  * constants rather than duplicating the fence identifier literal here.
  */
 export function generatePlaygroundSectionContent(): string {
-	return [AGENT_SECTION_HEADINGS.playground, '', emptyPlaygroundFence()].join('\n');
+	return [sectionHeading('playground'), '', emptyPlaygroundFence()].join('\n');
 }
 
 /**
@@ -86,9 +107,11 @@ export function generatePlaygroundSectionContent(): string {
  */
 export function generateReferenceNoticeSectionContent(): string {
 	return [
-		AGENT_SECTION_HEADINGS['reference-notice'],
+		sectionHeading('reference-notice'),
 		'',
-		'Esta nota é apenas referência: agentes desta plataforma ficam na internet, não em arquivos. O Prompt and Agent Studio só escreve fora do cofre se a Property destinos listar outra ferramenta.',
+		noteLanguage() === 'pt'
+			? `Esta nota é apenas referência: agentes desta plataforma ficam na internet, não em arquivos. O Prompt and Agent Studio só escreve fora do cofre se a Property ${propertyName('destinations')} listar outra ferramenta.`
+			: `This note is for reference only: agents on this platform live online, not in files. Prompt and Agent Studio writes outside the vault only if the ${propertyName('destinations')} Property lists another tool.`,
 	].join('\n');
 }
 
@@ -122,7 +145,7 @@ export function generateAgentBody(): string {
 		if (id === 'playground') {
 			lines.push(...generatePlaygroundSectionContent().split('\n'));
 		} else {
-			lines.push(AGENT_SECTION_HEADINGS[id]);
+			lines.push(sectionHeading(id));
 			lines.push('');
 		}
 		lines.push(closeAnchor(id));
@@ -199,8 +222,7 @@ export function parseAgentSections(body: string): ParseAgentSectionsResult {
 		occurrences.set(marker, []);
 	}
 	lines.forEach((line, idx) => {
-		const trimmed = line.trim();
-		const idxs = occurrences.get(trimmed);
+		const idxs = occurrences.get(readAnchor(line));
 		if (idxs) {
 			idxs.push(idx);
 		}

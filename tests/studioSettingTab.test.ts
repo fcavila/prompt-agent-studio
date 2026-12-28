@@ -4,7 +4,7 @@ import path from 'path';
 import type { App as ObsidianApp } from 'obsidian';
 import type PromptAgentStudioPlugin from '../src/main';
 import StudioSettingTab from '../src/settings/StudioSettingTab';
-import { getProviderKey, migrateLegacyKeys } from '../src/settings/providerKeys';
+import { migrateLegacyKeys } from '../src/settings/providerKeys';
 import { DEFAULT_SETTINGS, type PluginSettings } from '../src/settings/settingsSchema';
 import { obfuscate } from '../src/settings/secretStore';
 import { App, ElementStub, Notice, Platform, Setting } from './__mocks__/obsidian';
@@ -26,6 +26,7 @@ function makeSettingTab(): {
 		app,
 		settings: structuredClone(DEFAULT_SETTINGS),
 		saveCalls: 0,
+		applyNoteFormat: () => undefined,
 		async saveSettings(): Promise<void> {
 			this.saveCalls++;
 		},
@@ -47,229 +48,6 @@ describe('StudioSettingTab', () => {
 		Platform.isDesktopApp = true;
 		Platform.isMobileApp = false;
 		Notice.instances = [];
-	});
-
-	it('banner: says where keys are kept, before any provider row', () => {
-		const { tab } = makeSettingTab();
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const banner = containerEl.children[0] as ElementStub;
-
-		expect(banner.cls).toBe('studio-key-notice');
-		expect((banner.children[0] as ElementStub).text).toBe('API keys are stored on this device.');
-		expect(containerEl.children[1]).toBeInstanceOf(Setting);
-	});
-
-	it('mask: every provider row text input defaults to type="password"', () => {
-		const { tab } = makeSettingTab();
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		// [08-03]: slice(1, 4), not slice(1) — the Claude Code sync folder
-		// field (D-01) now follows the 3 provider rows as a 5th child.
-		const providerRows = containerEl.children.slice(1, 4) as Setting[];
-
-		expect(providerRows.length).toBe(3);
-		for (const row of providerRows) {
-			expect(row.components[0]?.inputEl.type).toBe('password');
-		}
-	});
-
-	it('persist: a typed key goes to secret storage and never to the synced settings', async () => {
-		const { app, tab, plugin } = makeSettingTab();
-		plugin.settings.providerKeys.openai = 'sk-old';
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const openaiRow = containerEl.children[1] as Setting;
-		await openaiRow.components[0]?.onChangeHandler?.('sk-test-sample-key-1234');
-
-		expect(secret(app)).toBe('sk-test-sample-key-1234');
-		expect(plugin.settings.providerKeys).toEqual({});
-	});
-
-	it('toggle: reveal button flips inputEl.type "password" -> "text" -> "password" AND shows/hides the real plaintext (CR-01)', async () => {
-		const { app, tab, plugin } = makeSettingTab();
-		tab.display();
-
-		let containerEl = tab.containerEl as unknown as ElementStub;
-		let openaiRow = containerEl.children[1] as Setting;
-		await openaiRow.components[0]?.onChangeHandler?.('sk-reveal-me-1234');
-
-		// Re-render so the row picks up the masked-placeholder display path,
-		// matching how a previously-saved key is actually presented on open.
-		tab.display();
-		containerEl = tab.containerEl as unknown as ElementStub;
-		openaiRow = containerEl.children[1] as Setting;
-		const textComponent = openaiRow.components[0];
-		const revealBtn = openaiRow.components[1];
-
-		expect(textComponent?.inputEl.type).toBe('password');
-		expect(textComponent?.value).toBe('••••••••');
-
-		revealBtn?.onClickHandler?.();
-		expect(textComponent?.inputEl.type).toBe('text');
-		// The whole point of reveal is showing the real key, not the masked
-		// stand-in string rendered as plain text (CR-01 regression guard).
-		expect(textComponent?.value).toBe('sk-reveal-me-1234');
-		expect(getProviderKey(asApp(app), plugin.settings, 'openai')).toBe(textComponent?.value);
-
-		revealBtn?.onClickHandler?.();
-		expect(textComponent?.inputEl.type).toBe('password');
-		expect(textComponent?.value).toBe('••••••••');
-	});
-
-	it('reveal on an unconfigured row shows nothing (no literal placeholder text as "revealed")', () => {
-		const { tab } = makeSettingTab();
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const openaiRow = containerEl.children[1] as Setting;
-		const textComponent = openaiRow.components[0];
-		const revealBtn = openaiRow.components[1];
-
-		revealBtn?.onClickHandler?.();
-		expect(textComponent?.inputEl.type).toBe('text');
-		expect(textComponent?.value).toBe('');
-	});
-
-	it('clear-on-focus: focusing a masked row clears the placeholder so editing never corrupts the stored key (CR-02)', async () => {
-		const { app, tab } = makeSettingTab();
-		tab.display();
-
-		let containerEl = tab.containerEl as unknown as ElementStub;
-		let openaiRow = containerEl.children[1] as Setting;
-		await openaiRow.components[0]?.onChangeHandler?.('sk-original-key');
-
-		tab.display();
-		containerEl = tab.containerEl as unknown as ElementStub;
-		openaiRow = containerEl.children[1] as Setting;
-		const textComponent = openaiRow.components[0];
-
-		expect(textComponent?.value).toBe('••••••••');
-		textComponent?.inputEl.dispatch('focus');
-		expect(textComponent?.value).toBe('');
-
-		// Typing a real key after the focus-clear saves cleanly, not a
-		// corrupted placeholder fragment.
-		await textComponent?.onChangeHandler?.('sk-replacement-key');
-		expect(secret(app)).toBe('sk-replacement-key');
-	});
-
-	it('leaving a focused row without typing puts the mask back and keeps the key', async () => {
-		const { app, tab } = makeSettingTab();
-		app.secretStorage.setSecret('prompt-agent-studio-openai', 'sk-kept');
-		tab.display();
-		const text = ((tab.containerEl as unknown as ElementStub).children[1] as Setting).components[0];
-		text?.inputEl.dispatch('focus');
-		text?.inputEl.dispatch('blur');
-		expect(text?.value).toBe('••••••••');
-		expect(secret(app)).toBe('sk-kept');
-	});
-
-	it('rejects a save whose value still contains the masked-placeholder character (CR-02 backstop)', async () => {
-		const { app, tab } = makeSettingTab();
-		tab.display();
-
-		let containerEl = tab.containerEl as unknown as ElementStub;
-		let openaiRow = containerEl.children[1] as Setting;
-		await openaiRow.components[0]?.onChangeHandler?.('sk-original-key');
-
-		tab.display();
-		containerEl = tab.containerEl as unknown as ElementStub;
-		openaiRow = containerEl.children[1] as Setting;
-
-		// Simulate an in-place edit of the masked placeholder WITHOUT the
-		// clear-on-focus event firing first (defense in depth).
-		await openaiRow.components[0]?.onChangeHandler?.('•••••••X');
-
-		expect(secret(app)).toBe('sk-original-key'); // unchanged
-		expect(Notice.instances.some((n) => n.message.includes('not saved'))).toBe(true);
-		expect(Notice.instances.every((n) => !n.message.includes('•••••••X'))).toBe(true);
-	});
-
-	it('remove button re-enables immediately after adding a key, without a manual re-display() (WR-01)', async () => {
-		const { tab } = makeSettingTab();
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const openaiRow = containerEl.children[1] as Setting;
-		const removeBtn = openaiRow.components[2];
-
-		expect(removeBtn?.disabled).toBe(true);
-		await openaiRow.components[0]?.onChangeHandler?.('sk-fresh-key');
-		// No tab.display() call here — the same row instance must reflect the
-		// new state on its own.
-		expect(removeBtn?.disabled).toBe(false);
-	});
-
-	it('save failure surfaces a Notice instead of throwing unhandled (WR-02)', async () => {
-		const { app, tab } = makeSettingTab();
-		app.secretStorage.setSecret = () => {
-			throw new Error('disk full');
-		};
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const openaiRow = containerEl.children[1] as Setting;
-
-		await expect(openaiRow.components[0]?.onChangeHandler?.('sk-will-fail-to-save')).resolves.not.toThrow();
-		expect(Notice.instances.some((n) => n.message.includes('OpenAI') && n.message.includes('disk full'))).toBe(
-			true
-		);
-	});
-
-	it('remove: deletes the provider entry, saves, and records a removal Notice with no key value', async () => {
-		const { app, tab } = makeSettingTab();
-		tab.display();
-
-		let containerEl = tab.containerEl as unknown as ElementStub;
-		let openaiRow = containerEl.children[1] as Setting;
-		await openaiRow.components[0]?.onChangeHandler?.('sk-test-remove-me');
-
-		// Re-render to pick up the now-configured row (remove button enabled)
-		// before exercising the remove action, matching real usage.
-		tab.display();
-		containerEl = tab.containerEl as unknown as ElementStub;
-		openaiRow = containerEl.children[1] as Setting;
-		const removeBtn = openaiRow.components[2];
-
-		expect(removeBtn?.disabled).toBe(false);
-		await removeBtn?.onClickHandler?.();
-
-		expect(secret(app)).toBeFalsy();
-		expect(Notice.instances.length).toBe(1);
-		expect(Notice.instances[0]?.message).toBe('OpenAI key removed.');
-		expect(Notice.instances[0]?.message).not.toContain('sk-test-remove-me');
-	});
-
-	it.each([
-		['saved by another computer', true],
-		['saved on desktop and opened on mobile', false],
-	])('a 1.0 key %s is explained in its row, kept, and removable', async (_name, desktop) => {
-		const foreign = obfuscate('sk-foreign');
-		foreign.tag = (foreign.tag[0] === '0' ? '1' : '0') + foreign.tag.slice(1);
-		const { app, tab, plugin } = makeSettingTab();
-		Platform.isDesktopApp = desktop;
-		plugin.settings.providerKeys.openai = foreign;
-
-		expect(migrateLegacyKeys(asApp(app), plugin.settings)).toBe(false);
-		expect(plugin.settings.providerKeys.openai).toBe(foreign);
-
-		tab.display();
-		const row = (tab.containerEl as unknown as ElementStub).children[1] as Setting;
-		expect(row.components[0]?.value).toBe('');
-		expect(Notice.instances).toEqual([]);
-
-		// Running with it is where the user needs to be told.
-		expect(getProviderKey(asApp(app), plugin.settings, 'openai')).toBeNull();
-		expect(Notice.instances.map((n) => n.message)).toEqual([
-			expect.stringContaining('could not read the saved OpenAI key'),
-		]);
-
-		await row.components[2]?.onClickHandler?.();
-		expect(plugin.settings.providerKeys).toEqual({});
 	});
 
 	it('migration moves a readable 1.0 key and never overwrites a newer one', () => {
@@ -310,34 +88,6 @@ describe('StudioSettingTab', () => {
 		for (const bad of ['0', '-3', '2.5', 'abc']) expect(type(bad)).toBe(25);
 		expect(text?.value).toBe('25');
 		expect(type('')).toBeUndefined();
-	});
-
-	it('empty state: an unconfigured row shows "Not configured" and a disabled remove button', () => {
-		const { tab } = makeSettingTab();
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const openaiRow = containerEl.children[1] as Setting;
-		const textComponent = openaiRow.components[0];
-		const removeBtn = openaiRow.components[2];
-
-		expect(textComponent?.placeholder).toBe('Not configured');
-		expect(textComponent?.value).toBe('');
-		expect(removeBtn?.disabled).toBe(true);
-	});
-
-	it('trim/empty: whitespace is trimmed on save; an all-whitespace value stores no key', async () => {
-		const { app, tab } = makeSettingTab();
-		tab.display();
-
-		const containerEl = tab.containerEl as unknown as ElementStub;
-		const openaiRow = containerEl.children[1] as Setting;
-
-		await openaiRow.components[0]?.onChangeHandler?.('  sk-trimmed-key  ');
-		expect(secret(app)).toBe('sk-trimmed-key');
-
-		await openaiRow.components[0]?.onChangeHandler?.('   ');
-		expect(secret(app)).toBeFalsy();
 	});
 });
 
@@ -417,9 +167,8 @@ describe('StudioSettingTab — Claude Code agents folder field (Phase 8, D-01/D-
 
 		const containerEl = tab.containerEl as unknown as ElementStub;
 		const settingsRendered = containerEl.children.filter((child): child is Setting => child instanceof Setting);
-		// 4 provider rows, server address, time limit, answer size, changelog destination and folder,
-		// run record and prices: only the destination folders need a desktop.
-		expect(settingsRendered.length).toBe(11);
+		// Only the destination folders need a desktop.
+		expect(settingsRendered.some((setting) => setting.nameText === 'OpenAI')).toBe(true);
 		expect(settingsRendered.some((setting) => setting.nameText === 'Changelog destination')).toBe(true);
 		expect(settingsRendered.some((setting) => setting.nameText === 'Claude Code')).toBe(false);
 	});

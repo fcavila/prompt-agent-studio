@@ -9,7 +9,7 @@ import type { RequestUrlParam } from 'obsidian';
 export interface RequestOptions {
 	/** Upper bound for the reply, reasoning included. Only Anthropic requires one. */
 	maxOutputTokens?: number;
-	/** Only for the `custom` provider. */
+	/** Only for the `compatible` format. */
 	baseUrl?: string;
 }
 
@@ -34,5 +34,5 @@ export interface ProviderAdapter {
 		options?: RequestOptions
 	): RequestUrlParam;
 	/** Throws a readable error when the body carries no answer text. */
-	parseResponse(body: unknown): ProviderReply;
+	parseResponse(body: unknown, providerName?: string): ProviderReply;
 }

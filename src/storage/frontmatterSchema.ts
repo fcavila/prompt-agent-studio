@@ -7,8 +7,10 @@
  * stable, Base-groupable discriminator.
  */
 
-import type { ProviderId } from '../settings/settingsSchema';
+import type { ProviderId } from '../providers/profiles';
 import type { AgentTargetId } from '../targets/types';
+import { noteLanguage } from './paths';
+import { propertyName } from './properties';
 
 export const NOTE_TYPES = ['prompt', 'agent', 'skill', 'instructions', 'eval'] as const;
 export type NoteType = (typeof NOTE_TYPES)[number];
@@ -49,22 +51,14 @@ export interface PromptFrontmatter {
 	/** Persisted Run Prompt choice (D-04) — absent means "must choose on first run". Written later by runPrompt.ts, not by buildPromptFrontmatter(). */
 	llm_provider?: ProviderId;
 	llm_model?: string;
-	/** Free-text category (D-04/D-05) — defaulted to DEFAULT_CATEGORY for new notes by buildPromptFrontmatter(); backfilled for pre-existing notes by backfillCategory.ts (D-06). */
+	/** Free-text category (D-04/D-05) — defaulted to defaultCategory() for new notes by buildPromptFrontmatter(); backfilled for pre-existing notes by backfillCategory.ts (D-06). */
 	category?: string;
-	/**
-	 * `variaveis` — names of `{{var}}` placeholders detected in the note body,
-	 * written as a Property of type List for Obsidian Properties/Bases
-	 * discovery (D-05). Absent on new notes — only appears after the first
-	 * Run or Copy, written by runPrompt.ts and the Copy path in main.ts,
-	 * never by hand (D-06). The body is the single source of truth: this
-	 * field is always overwritten in full to match it, never merged (D-07).
-	 * Holds names only, never the user's filled-in values (D-08).
-	 */
-	variaveis?: string[];
+	// The variables list (`properties.ts`) is written by the first Run or Copy, never at creation:
+	// names only, always overwritten in full from the body, which is the source of truth.
 }
 
-/** Default category (D-04/D-05/D-06) — new prompt notes get this in buildPromptFrontmatter(); backfillCategory.ts imports this same constant so the default lives in exactly one place. */
-export const DEFAULT_CATEGORY = 'Geral';
+/** Default category (D-04/D-05/D-06) — new prompt notes get this in buildPromptFrontmatter(); backfillCategory.ts imports this same function so the default lives in exactly one place. */
+export const defaultCategory = () => (noteLanguage() === 'pt' ? 'Geral' : 'General');
 
 export interface AgentFrontmatter {
 	type: 'agent';
@@ -73,13 +67,6 @@ export interface AgentFrontmatter {
 	created: string;
 	updated: string;
 	platform: AgentPlatform;
-	/**
-	 * Free-text description of the agent (D-04) — always present, never
-	 * omitted; written as an empty string when the wizard's Description
-	 * field is left blank. Exists as a Property so it becomes a
-	 * filterable/visible column in Base views.
-	 */
-	descricao: string;
 	/**
 	 * `cc_tools` — Claude Code tool names (D-06). Modeled as `string[]` here
 	 * so it renders as a Property of type List in the Obsidian Properties
@@ -116,7 +103,7 @@ export function buildPromptFrontmatter(): PromptFrontmatter {
 		aliases: [],
 		created: today,
 		updated: today,
-		category: DEFAULT_CATEGORY,
+		category: defaultCategory(),
 	};
 }
 
@@ -131,7 +118,8 @@ export function buildPromptFrontmatter(): PromptFrontmatter {
  * them here would also trip the `BASE_EXCLUDED_PROPERTIES` Base-column-drift
  * invariant in `tests/exampleBase.test.ts`.
  */
-export function buildAgentFrontmatter(platform: AgentPlatform, descricao: string): AgentFrontmatter {
+/** The description is always present, even empty, so it shows up as a Property to fill in. */
+export function buildAgentFrontmatter(platform: AgentPlatform, description: string): AgentFrontmatter {
 	const today = window.moment().format('YYYY-MM-DD');
 	return {
 		type: 'agent',
@@ -140,7 +128,7 @@ export function buildAgentFrontmatter(platform: AgentPlatform, descricao: string
 		created: today,
 		updated: today,
 		platform,
-		descricao,
+		[propertyName('description')]: description,
 	};
 }
 
@@ -150,15 +138,20 @@ export interface SkillFrontmatter {
 	aliases: string[];
 	created: string;
 	updated: string;
-	/** What the skill does and when to use it: tools read only this to decide whether to load it. */
-	descricao: string;
-	/** Target ids; see `destinationsOf()`. Starts empty: a new skill goes nowhere until the user says so. */
-	destinos: string[];
 }
 
-export function buildSkillFrontmatter(descricao: string): SkillFrontmatter {
+/** Destinations start empty: a new skill goes nowhere until the user says so. */
+export function buildSkillFrontmatter(description: string): SkillFrontmatter {
 	const today = window.moment().format('YYYY-MM-DD');
-	return { type: 'skill', tags: [], aliases: [], created: today, updated: today, descricao, destinos: [] };
+	return {
+		type: 'skill',
+		tags: [],
+		aliases: [],
+		created: today,
+		updated: today,
+		[propertyName('description')]: description,
+		[propertyName('destinations')]: [],
+	};
 }
 
 export interface InstructionsFrontmatter {
@@ -178,10 +171,9 @@ export interface EvalFrontmatter {
 	type: 'eval';
 	tags: string[];
 	created: string;
-	/** Vault path of the note under test. Follows it when it is renamed inside Obsidian. */
-	eval_alvo: string;
 }
 
+/** Points to the note under test by path, which follows it when it is renamed inside Obsidian. */
 export function buildEvalFrontmatter(target: string): EvalFrontmatter {
-	return { type: 'eval', tags: [], created: window.moment().format('YYYY-MM-DD'), eval_alvo: target };
+	return { type: 'eval', tags: [], created: window.moment().format('YYYY-MM-DD'), [propertyName('evalTarget')]: target };
 }

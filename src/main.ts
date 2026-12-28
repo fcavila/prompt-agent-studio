@@ -8,17 +8,31 @@ import {
 } from './storage/frontmatterSchema';
 import { VaultStorage } from './storage/vaultStorage';
 import { generateExampleBase } from './bases/exampleBase';
-import { errorText, t } from './i18n';
+import { LANGUAGE_CHOICES, currentLanguage, errorText, setLanguage, t } from './i18n';
 import type { MessageKey } from './i18n';
 import { ModelCatalog } from './providers/models';
+import { LEGACY_CUSTOM_ID, LEGACY_CUSTOM_NAME, findProfile, listProfiles, providerName, readProfiles } from './providers/profiles';
 import { timeoutMinutes } from './runs/executeRun';
 import { readModelChoice, writeModelChoice } from './runs/modelChoice';
 import type { ProviderModelChoice } from './runs/modelChoice';
 import { clearInterruptedRuns } from './runs/responseSection';
-import { loadDeviceState, saveDeviceState, withoutDeviceState } from './settings/deviceState';
-import { getProviderAccess, migrateLegacyKeys, peekProviderKey } from './settings/providerKeys';
+import { legacyCustomAddress, loadDeviceState, saveDeviceState, withoutDeviceState } from './settings/deviceState';
+import { approveServer, getProviderAccess, migrateLegacyKeys, peekProviderKey } from './settings/providerKeys';
 import type { PluginSettings } from './settings/settingsSchema';
-import { CHANGELOG_TARGETS, DEFAULT_SETTINGS, PROVIDER_LABELS } from './settings/settingsSchema';
+import { CHANGELOG_TARGETS, DEFAULT_SETTINGS } from './settings/settingsSchema';
+import {
+	DEFAULT_ROOT_FOLDER,
+	LEGACY_ROOT_FOLDER,
+	changelogsFolder,
+	cleanRootFolder,
+	exportsFolder,
+	libraryBasePath,
+	rootFolder,
+	setNoteFormat,
+	studioFolder,
+} from './storage/paths';
+import type { NoteLanguage } from './storage/paths';
+import { writeProperty } from './storage/properties';
 import { readNote } from './storage/readNote';
 import StudioSettingTab from './settings/StudioSettingTab';
 import { runPrompt } from './commands/runPrompt';
@@ -48,7 +62,7 @@ import { importItems, scanForImport } from './targets/importItems';
 import type { ImportCandidate } from './targets/importItems';
 import { strictName } from './targets/names';
 import { noteKind, readNoteSource } from './targets/noteSource';
-import { DESTINATIONS_PROPERTY, destinationsOf } from './targets/registry';
+import { destinationsOf } from './targets/registry';
 import { instructionFilesOf, syncInstructions } from './targets/syncInstructions';
 import { noDestinationMessage, syncNoteToTarget } from './targets/syncTarget';
 import { moveNoteState } from './targets/targetState';
@@ -59,15 +73,6 @@ import { createChangelogRecorder } from './changelog/changelogListener';
 import type { ChangelogRecorder } from './changelog/changelogListener';
 import { PLAYGROUND_FENCE_LANGUAGE } from './playground/playgroundFence';
 import { PlaygroundWidget } from './playground/PlaygroundWidget';
-
-/** Shared folder for both prompt and agent notes (D-04 placement, D-06 flat, D-10 discriminator). */
-const STUDIO_FOLDER = 'Agentes de IA/Studio';
-
-/** Parent folder + path for the shipped example `.base` file (D-11). */
-const BASES_FOLDER = 'Agentes de IA';
-/** Clean copies made by "Export prompt as file". Outside the Studio folder: they are not Studio notes. */
-const EXPORT_FOLDER = 'Agentes de IA/Exportados';
-const EXAMPLE_BASE_PATH = 'Agentes de IA/prompt-agent-studio.base';
 
 /** Minimal modal collecting a note title — the simplest input UI acceptable this phase. */
 class PromptTitleModal extends Modal {
@@ -119,10 +124,10 @@ class PromptTitleModal extends Modal {
  * doesn't exist — later in Phase 6.
  */
 export default class PromptAgentStudioPlugin extends Plugin {
-	private vaultStorage!: VaultStorage;
+	vaultStorage!: VaultStorage;
 	private promptIndex!: PromptIndex;
 	private changelogRecorder!: ChangelogRecorder;
-	private modelCatalog!: ModelCatalog;
+	modelCatalog!: ModelCatalog;
 	private lab!: Lab;
 	/** The last note opened that is not a prompt: what `{{note}}` means while the prompt itself is open. */
 	private lastNote: TFile | null = null;
@@ -141,11 +146,12 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		this.modelCatalog = new ModelCatalog(
 			this.app,
 			(provider) => {
-				if (provider !== 'custom') return peekProviderKey(this.app, this.settings, provider);
+				const profile = findProfile(this.settings.providers, provider);
+				// Asking for a list is not the moment to complain about a missing key.
+				if (!profile || (!profile.baseUrl && !peekProviderKey(this.app, this.settings, provider))) return null;
 				const access = getProviderAccess(this.app, this.settings, provider);
-				return access.ok ? access.apiKey : null;
-			},
-			() => this.settings.customBaseUrl ?? ''
+				return access.ok ? access : null;
+			}
 		);
 		this.lab = new Lab({
 			app: this.app,
@@ -154,8 +160,6 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			saveSettings: () => this.saveSettings(),
 			pickModel: () => this.pickModel(),
 			openNote: (file) => this.openNote(file),
-			folder: STUDIO_FOLDER,
-			basesFolder: BASES_FOLDER,
 		});
 		this.addSettingTab(new StudioSettingTab(this.app, this));
 
@@ -173,8 +177,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			id: 'create-agent-note',
 			name: t('cmd.createAgent'),
 			callback: () => {
-				new AgentCreationModal(this.app, (title, platform, descricao) =>
-					this.handleCreateAgent(title, platform, descricao)
+				new AgentCreationModal(this.app, (title, platform, description) =>
+					this.handleCreateAgent(title, platform, description)
 				).open();
 			},
 		});
@@ -359,7 +363,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			// statement of this callback, from being the last statement of
 			// onload()'s own direct body. The two bootstrap jobs in this
 			// callback are independent: shipExampleBase() writes
-			// `Agentes de IA/prompt-agent-studio.base`, a non-markdown file,
+			// the library Base, a non-markdown file,
 			// so it can never enter the promptIndex (buildInitial() only
 			// walks getMarkdownFiles()), can never be selected by
 			// backfillCategory(), and is discarded by the modify listener's
@@ -374,7 +378,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			// This also closes the other half of the file-level defect:
 			// shipExampleBase() has TWO index-dependent reads — the guard
 			// inside ensureFolder() (hardened in Task 1) and its own
-			// getAbstractFileByPath(EXAMPLE_BASE_PATH) guard, which has the
+			// getAbstractFileByPath(libraryBasePath()) guard, which has the
 			// same failure mode one level further and can't be hardened the
 			// same way without restructuring the write. Deferring to
 			// layout-ready resolves this second one too, because by then the
@@ -476,12 +480,18 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 	async loadSettings(): Promise<void> {
 		const loaded = (await this.loadData()) as Partial<PluginSettings> | null;
+		setLanguage(LANGUAGE_CHOICES.find((choice) => choice === loaded?.language) ?? 'auto');
 		const categoryMigrationComplete = loaded?.categoryMigrationComplete ?? false;
+		const format = await this.noteFormatOf(loaded);
+		this.applyNoteFormat(format);
 		this.settings = {
 			// Copied, so settings never share identity with what `loadData` returned.
 			providerKeys: { ...loaded?.providerKeys },
 			categoryMigrationComplete,
 			...loadDeviceState(this.app, loaded),
+			language: LANGUAGE_CHOICES.find((choice) => choice === loaded?.language),
+			...format,
+			providers: readProfiles(loaded?.providers),
 			requestTimeoutMinutes: loaded?.requestTimeoutMinutes,
 			maxOutputTokens: loaded?.maxOutputTokens,
 			modelPrices: loaded?.modelPrices,
@@ -494,13 +504,49 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			changelogTarget: CHANGELOG_TARGETS.includes(loaded?.changelogTarget as never)
 				? (loaded?.changelogTarget as PluginSettings['changelogTarget'])
 				: DEFAULT_SETTINGS.changelogTarget,
-			changelogFolder: loaded?.changelogFolder?.trim() || DEFAULT_SETTINGS.changelogFolder,
+			changelogFolder: loaded?.changelogFolder?.trim() || changelogsFolder(),
 		};
 
 		const keysMoved = migrateLegacyKeys(this.app, this.settings);
 		const hasDeviceDataInSync =
 			loaded !== null && ('claudeCodeSyncFolder' in loaded || 'claudeCodeSyncMarks' in loaded);
-		if (keysMoved || hasDeviceDataInSync) await this.saveSettings();
+		const serverMoved = this.adoptLegacyServer();
+		if (keysMoved || hasDeviceDataInSync || serverMoved || loaded?.rootFolder !== format.rootFolder) await this.saveSettings();
+	}
+
+	/**
+	 * Installs older than 2.2 have no such settings: everything they wrote is
+	 * in Portuguese under the old folder, and stays so. The folder is also
+	 * recognized when the plugin was reinstalled and its settings are gone.
+	 */
+	private async noteFormatOf(
+		loaded: Partial<PluginSettings> | null
+	): Promise<{ rootFolder: string; noteLanguage: NoteLanguage }> {
+		const { rootFolder: savedFolder, noteLanguage: saved } = loaded ?? {};
+		const folder = typeof savedFolder === 'string' ? cleanRootFolder(savedFolder) : undefined;
+		if (folder) return { rootFolder: folder, noteLanguage: saved === 'en' ? 'en' : 'pt' };
+		if (loaded || (await this.app.vault.adapter.exists(`${LEGACY_ROOT_FOLDER}/Studio`))) {
+			return { rootFolder: LEGACY_ROOT_FOLDER, noteLanguage: 'pt' };
+		}
+		return { rootFolder: DEFAULT_ROOT_FOLDER, noteLanguage: currentLanguage() };
+	}
+
+	applyNoteFormat(format: { rootFolder: string; noteLanguage: NoteLanguage }): void {
+		setNoteFormat({ root: format.rootFolder, language: format.noteLanguage });
+	}
+
+	/** 2.0 and 2.1 had one extra server, known only to this device. It becomes a profile, already approved here. */
+	private adoptLegacyServer(): boolean {
+		const baseUrl = legacyCustomAddress(this.app);
+		if (!baseUrl) return false;
+		const providers = this.settings.providers ?? [];
+		const known = findProfile(providers, LEGACY_CUSTOM_ID);
+		const [profile] = readProfiles([{ id: LEGACY_CUSTOM_ID, name: LEGACY_CUSTOM_NAME, baseUrl }]);
+		if (!profile) return false;
+		// Another device may already have shared a different address; only this device's own one is approved.
+		approveServer(this.settings, profile);
+		if (!known) this.settings.providers = [...providers, profile];
+		return true;
 	}
 
 	async saveSettings(): Promise<void> {
@@ -544,8 +590,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	private pickModel(initial?: ProviderModelChoice): Promise<ProviderModelChoice | undefined> {
 		return new Promise((resolve) => {
 			new ProviderModelModal(this.app, resolve, {
+				profiles: listProfiles(this.settings.providers),
 				initial,
-				loadModels: (provider) => this.modelCatalog.list(provider),
+				loadModels: (profile) => this.modelCatalog.list(profile),
 			}).open();
 		});
 	}
@@ -557,10 +604,10 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			new Notice(t('guard.openPromptOrAgent'));
 			return;
 		}
-		const choice = await this.pickModel(readModelChoice(frontmatter));
+		const choice = await this.pickModel(readModelChoice(frontmatter, this.settings));
 		if (!choice) return;
 		await this.vaultStorage.updateFrontMatter(file, (fm) => writeModelChoice(fm, choice));
-		new Notice(t('model.changed', { provider: PROVIDER_LABELS[choice.provider], model: choice.model }));
+		new Notice(t('model.changed', { provider: providerName(this.settings.providers, choice.provider), model: choice.model }));
 	}
 
 	private async createPromptNote(title: string): Promise<void> {
@@ -573,7 +620,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		let file;
 		try {
 			file = await this.vaultStorage.createNote(
-				STUDIO_FOLDER,
+				studioFolder(),
 				slug,
 				'',
 				buildPromptFrontmatter
@@ -599,14 +646,14 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	 * closes; on failure returns `false` so the modal stays open with the
 	 * entered values intact.
 	 */
-	private async handleCreateAgent(title: string, platform: AgentPlatform, descricao: string): Promise<boolean> {
+	private async handleCreateAgent(title: string, platform: AgentPlatform, description: string): Promise<boolean> {
 		const result = await createAgentNote({
 			app: this.app,
 			vaultStorage: this.vaultStorage,
-			folder: STUDIO_FOLDER,
+			folder: studioFolder(),
 			title,
 			platform,
-			descricao,
+			description,
 		});
 		if (!result.ok) {
 			return false;
@@ -752,7 +799,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			return;
 		}
 		try {
-			await this.openNote(await this.vaultStorage.createNote(STUDIO_FOLDER, name, '', buildFrontmatter));
+			await this.openNote(await this.vaultStorage.createNote(studioFolder(), name, '', buildFrontmatter));
 		} catch (error) {
 			new Notice(t('create.failed', { error: errorText(error) }));
 		}
@@ -812,7 +859,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		} else if (kind) {
 			new DestinationsModal(this.app, kind, destinationsOf(kind, frontmatter), this.settings, async (chosen) => {
 				await this.vaultStorage.updateFrontMatter(file, (fm) => {
-					fm[DESTINATIONS_PROPERTY] = chosen;
+					writeProperty(fm, 'destinations', chosen);
 				});
 			}).open();
 		} else {
@@ -838,7 +885,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			vaultStorage: this.vaultStorage,
 			settings: this.settings,
 			saveSettings: () => this.saveSettings(),
-			folder: STUDIO_FOLDER,
+			folder: studioFolder(),
 		};
 		try {
 			const { created, failed } = await importItems(deps, chosen);
@@ -877,7 +924,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			}
 		};
 		if (as === 'file') {
-			await run(() => exportPromptAsFile(deps, EXPORT_FOLDER));
+			await run(() => exportPromptAsFile(deps, exportsFolder()));
 			return;
 		}
 		const options = {
@@ -886,7 +933,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			description: { hint: t('create.skillHint') },
 		};
 		new ItemFormModal(this.app, options, ({ description }) => {
-			void run(() => exportPromptAsSkill(deps, STUDIO_FOLDER, description));
+			void run(() => exportPromptAsSkill(deps, studioFolder(), description));
 		}).open();
 	}
 
@@ -1070,7 +1117,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	}
 
 	/**
-	 * Ships `Agentes de IA/prompt-agent-studio.base` (D-11) once per
+	 * Ships the library Base (D-11) once per
 	 * vault, and never over an existing file (T-01-04): a Base the user
 	 * edited stays edited, and one the user deleted stays deleted.
 	 *
@@ -1083,9 +1130,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 	 */
 	private async shipExampleBase(): Promise<void> {
 		if (this.settings.exampleBaseShipped) return;
-		await this.vaultStorage.ensureFolder(BASES_FOLDER);
-		if (!this.app.vault.getAbstractFileByPath(EXAMPLE_BASE_PATH)) {
-			await this.app.vault.create(EXAMPLE_BASE_PATH, generateExampleBase());
+		await this.vaultStorage.ensureFolder(rootFolder());
+		if (!this.app.vault.getAbstractFileByPath(libraryBasePath())) {
+			await this.app.vault.create(libraryBasePath(), generateExampleBase());
 		}
 		this.settings.exampleBaseShipped = true;
 		await this.saveSettings();

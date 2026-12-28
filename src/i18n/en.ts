@@ -42,7 +42,7 @@ export const en = {
 	'adopt.partial':
 		'This agent note has loose/partial structure markers that could not be parsed — please remove or fix them by hand before adopting.',
 	'adopt.full':
-		'Adopt Agent Note Structure: four sections inserted (System Prompt, Exemplos, Changelog, Playground) — existing content was preserved inside System Prompt.',
+		'Adopt Agent Note Structure: four sections inserted ({sections}) — existing content was preserved inside System Prompt.',
 
 	// Provider + model picker
 	'model.heading': 'Choose provider & model',
@@ -176,21 +176,11 @@ export const en = {
 	'sync.keep': 'Keep file',
 
 	// Settings
-	'set.keysHeading': 'API keys are stored on this device.',
-	'set.keysBody':
-		"Keys are kept in Obsidian's secret storage, outside your vault's files, so they are not synced with the vault. Enter them once on each device.",
 	'set.legacyKey':
 		'An older {provider} key is still saved in this vault by another device. It moves out the next time the plugin opens on that device, or you can delete it with the trash button.',
-	'set.apiKey': '{provider} API key',
-	'set.notConfigured': 'Not configured',
-	'set.showKey': 'Show key',
 	'set.removeKey': 'Remove key',
-	'set.keyRemoved': '{provider} key removed.',
 	'set.keyUnreadable':
 		'Prompt and Agent Studio: could not read the saved {provider} key. It may have been saved on a different device. Please re-enter it.',
-	'set.keyMasked':
-		'{provider} key not saved — that looked like the masked placeholder, not a real key. Clear the field and paste the full key.',
-	'set.keySaveFailed': 'Prompt and Agent Studio: could not save the {provider} key ({error}).',
 	'set.folderFound': 'Folder found: {folder}',
 	'set.folderMissing': 'Folder does not exist: {folder}',
 	'set.folderNotDir': 'Path exists but is not a folder: {folder}',
@@ -242,7 +232,7 @@ export const en = {
 	'sync.noSkillBody':
 		'This note is empty — write the instructions before syncing.',
 	'sync.noDescription':
-		'{target} requires a description. Fill in the "descricao" Property: without it, the tool does not know when to use this item.',
+		'{target} requires a description. Fill in the "{property}" Property: without it, the tool does not know when to use this item.',
 	'sync.tooLong':
 		'{target} accepts at most {max} characters of instructions, and this note has more.',
 	'sync.checkFailed':
@@ -252,7 +242,7 @@ export const en = {
 	'sync.notDirectory':
 		'The {target} path is not a folder: {folder}.',
 	'sync.doneNoDescription':
-		'Synchronized: {path} — heads up: the "descricao" Property is empty, so the tool cannot tell when to use this agent.',
+		'Synchronized: {path} — heads up: the "{property}" Property is empty, so the tool cannot tell when to use this agent.',
 	'sync.oldKept':
 		'The previous file is still there: {path}. The tool will load both until you delete it.',
 	'sync.overwriteBody':
@@ -340,7 +330,7 @@ export const en = {
 	'quality.warning':
 		'Warning',
 	'quality.noDescription':
-		'The "descricao" Property is empty, so tools cannot tell when to use this item.',
+		'The "{property}" Property is empty, so tools cannot tell when to use this item.',
 	'quality.shortDescription':
 		'The description is very short. Say what it does and when to use it.',
 	'quality.longDescription':
@@ -421,7 +411,7 @@ export const en = {
 	'model.empty':
 		'Type or choose a model ID first.',
 	'run.noUrl':
-		'Prompt and Agent Studio: the address of the OpenAI-compatible server is missing. Add it in Settings > Prompt and Agent Studio.',
+		'Prompt and Agent Studio: the address of this provider is missing. Add it in Settings > Prompt and Agent Studio.',
 	'vars.lastValue':
 		'Value used last time',
 	'vars.fromNote':
@@ -547,7 +537,7 @@ export const en = {
 	'eval.background':
 		'You can close this window. The run continues, and its results are saved in the vault.',
 	'eval.finished':
-		'Test of {title} finished. The results are in "Agentes de IA/Runs".',
+		'Test of {title} finished. The results are in "{folder}".',
 	'eval.failed':
 		'Prompt and Agent Studio: the test failed: {error}',
 	'eval.results':
@@ -582,16 +572,10 @@ export const en = {
 		'Prompt and Agent Studio: a test result could not be saved in the vault ({error}).',
 	'eval.recordFailed':
 		'Prompt and Agent Studio: the answer is in the note, but the run could not be recorded ({error}).',
-	'set.customUrl':
-		'Address of the OpenAI-compatible server',
-	'set.customUrlDesc':
-		'For local models or services such as OpenRouter. Examples: http://localhost:11434/v1 (Ollama) and https://openrouter.ai/api/v1. The key above is optional and is sent to this address. Applies to this device only.',
-	'set.customUrlInvalid':
-		'Use a complete address that starts with http:// or https://, without a user or password in it.',
 	'set.recordRuns':
 		'Record every run',
 	'set.recordRunsDesc':
-		'Saves a note in "Agentes de IA/Runs" for each "Run prompt", with version, model, tokens, time and cost. Tests are always recorded.',
+		'Saves a note in "{folder}" for each "Run prompt", with version, model, tokens, time and cost. Tests are always recorded.',
 	'set.prices':
 		'Model prices',
 	'set.pricesDesc':
@@ -608,8 +592,6 @@ export const en = {
 		'Prompt and Agent Studio: {target} already holds the history of {note}, so this change was not recorded. Rename one of the two notes.',
 	'run.needsHttps':
 		'Prompt and Agent Studio: to use a key, the server address must start with https://, unless it is on this computer. Change the address or remove the key in Settings > Prompt and Agent Studio.',
-	'set.customKeyRemoved':
-		'Prompt and Agent Studio: the server changed, so its key was removed. If the new server needs a key, enter it now.',
 	'eval.judgeReceives':
 		'It receives the prompt and the answer of each case.',
 	'eval.regexTooSlow':
@@ -618,6 +600,96 @@ export const en = {
 		'not checked: the test was stopped',
 	'version.changedMeanwhile':
 		'the note changed while the current version was being saved, so nothing was restored. Try again',
+	'model.filter':
+		'Filter models',
+	'run.noProfile':
+		'Prompt and Agent Studio: this provider is no longer in the settings. Choose another model with "Change Model".',
+	'run.needsApproval':
+		'Prompt and Agent Studio: the address of this provider was not approved on this device. Check it in Settings > Prompt and Agent Studio.',
+	'set.language':
+		'Language',
+	'set.languageDesc':
+		'Language of the menus and messages. Your notes do not change.',
+	'set.languageAuto':
+		'Same as Obsidian',
+	'set.languageChanged':
+		'Language changed. Command names change the next time Obsidian opens.',
+	'set.root':
+		'Folder',
+	'set.rootDesc':
+		'Where the plugin creates your prompts, agents, tests and results. Changing it offers to move what already exists.',
+	'folder.invalid':
+		'This folder name cannot be used. Avoid the characters \\ : * ? " < > | # ^ [ ] and names that start with a dot.',
+	'folder.inside':
+		'The new folder is inside the current one, so the notes cannot be moved there.',
+	'folder.taken':
+		'The notes cannot be moved because "{folder}" already exists.',
+	'folder.heading':
+		'Change the folder?',
+	'folder.body':
+		'From now on, new notes go to "{to}". You can also move everything that is in "{from}", including files of your own. Links are updated as Obsidian is set to do.',
+	'folder.keep':
+		'Only use it for new notes',
+	'folder.move':
+		'Move everything',
+	'folder.moved':
+		'Prompt and Agent Studio: everything is now in "{folder}".',
+	'folder.failed':
+		'Prompt and Agent Studio: could not change the folder ({error}).',
+	'set.providers':
+		'AI providers',
+	'set.providersDesc':
+		"Choose a key from Obsidian's keychain for each provider you use, or create one there. The keychain stays on this device and is not synced with the vault.",
+	'provider.add':
+		'Add provider',
+	'provider.edit':
+		'Edit provider',
+	'provider.remove':
+		'Remove provider',
+	'provider.removeBody':
+		'Notes that use {provider} will ask for another model the next time they run. The key stays in the keychain.',
+	'provider.service':
+		'Service',
+	'provider.serviceDesc':
+		'Fills in the name and the address.',
+	'provider.other':
+		'Another server',
+	'provider.name':
+		'Name',
+	'provider.address':
+		'Address',
+	'provider.addressDesc':
+		'Any server compatible with the OpenAI Chat Completions format. Your prompts, and the key you choose, are sent to it.',
+	'provider.nameMissing':
+		'Give the provider a name.',
+	'provider.addressInvalid':
+		'Use a complete address that starts with http:// or https://, without a user or password in it.',
+	'provider.notApproved':
+		'{address} was added or changed on another device. Nothing is sent to it until you approve it here.',
+	'provider.approve':
+		'Approve address',
+	'provider.test':
+		'Test connection',
+	'provider.testing':
+		'Testing…',
+	'provider.connected':
+		'Connected. Models available: {count}.',
+	'provider.failed':
+		'Could not connect ({error}).',
+	'provider.chooseKey':
+		'Choose a key first.',
+	'provider.keyReset':
+		'Prompt and Agent Studio: the server changed, so its key was cleared. If the new server needs a key, choose it now.',
+	'set.costsHeading':
+		'Costs',
+	'set.testsHeading':
+		'Tests and history',
+	'set.advanced':
+		'Advanced',
+	'set.noteLanguage':
+		'Names used in new notes',
+	'set.noteLanguageDesc':
+		'Language of the Properties, headings and folders the plugin creates. Notes in both languages work side by side, and existing ones are not renamed.',
 };
 
 export type MessageKey = keyof typeof en;

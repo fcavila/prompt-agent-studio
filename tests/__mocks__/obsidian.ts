@@ -315,6 +315,12 @@ export class Vault {
 		file.path = newPath;
 	}
 
+	renameFolder(from: string, to: string): void {
+		const moved = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path);
+		this.contents = new Map([...this.contents].map(([path, content]) => [moved(path), content]));
+		this.folders = new Set([...this.folders].map(moved));
+	}
+
 	async process(file: TFile, fn: (data: string) => string): Promise<string> {
 		this.processCallCount += 1;
 		const current = this.contents.get(file.path) ?? '';
@@ -325,6 +331,10 @@ export class Vault {
 	}
 
 	/** Phase 4 addition (Wave 0 gap, RESEARCH.md Pattern 3): every stored note as a TFile, mirroring real `Vault.getMarkdownFiles()`. */
+	getFiles(): TFile[] {
+		return this.getMarkdownFiles();
+	}
+
 	getMarkdownFiles(): TFile[] {
 		return Array.from(this.contents.keys()).map((path) => this.makeTFile(path));
 	}
@@ -371,6 +381,11 @@ export class Vault {
 
 export class FileManager {
 	constructor(private vault: Vault) {}
+
+	async renameFile(file: TFile | TFolder, newPath: string): Promise<void> {
+		if (file instanceof TFile) return this.vault.rename(file, newPath);
+		this.vault.renameFolder(file.path, newPath);
+	}
 
 	async processFrontMatter(file: TFile, fn: (frontmatter: Record<string, unknown>) => void): Promise<void> {
 		const raw = await this.vault.read(file);
@@ -896,6 +911,12 @@ export class ElementStub {
 		}
 	}
 
+	shown = true;
+
+	toggle(show: boolean): void {
+		this.shown = show;
+	}
+
 	/** Phase 8 addition (08-03): queries the class state tracked by addClass/removeClass/toggleClass above. */
 	hasClass(cls: string): boolean {
 		return this.appliedClasses.has(cls);
@@ -980,7 +1001,15 @@ export class ElementStub {
  * `containerEl.children` and find both the banner and each provider row in
  * render order.
  */
+/** The picker of Obsidian's keychain: `value` is a secret's name, never the secret. */
+export class SecretComponent extends ComponentStub {
+	constructor(_app: App, _containerEl: ElementStub) {
+		super();
+	}
+}
+
 export class Setting {
+	settingEl = new ElementStub('div');
 	nameText = '';
 	descText = '';
 	components: ComponentStub[] = [];
@@ -1007,36 +1036,41 @@ export class Setting {
 		return this;
 	}
 
-	private addComponent(cb: (component: ComponentStub) => void): this {
+	private add(cb: (component: ComponentStub) => void): this {
 		const component = new ComponentStub();
 		cb(component);
 		this.components.push(component);
 		return this;
 	}
 
+	addComponent(cb: (el: ElementStub) => ComponentStub): this {
+		this.components.push(cb(this.settingEl));
+		return this;
+	}
+
 	addText(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	/** WR-03 (05-REVIEW.md) addition — same shape as `addText()`; `VariableFillModal`'s field rows call this. */
 	addTextArea(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addToggle(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addButton(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addExtraButton(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 
 	addDropdown(cb: (component: ComponentStub) => void): this {
-		return this.addComponent(cb);
+		return this.add(cb);
 	}
 }
 

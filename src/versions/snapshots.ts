@@ -7,17 +7,17 @@
 import { TFile } from 'obsidian';
 import type { App } from 'obsidian';
 import { t } from '../i18n';
+import { versionsFolder } from '../storage/paths';
+import { propertyName, propertyNames, readProperty } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import type { VaultStorage } from '../storage/vaultStorage';
 import { TARGETS } from '../targets/registry';
 import { readInstructionText, replaceInstructionText, versionedType } from './instructionText';
 import type { VersionedType } from './instructionText';
 
-export const VERSIONS_FOLDER = 'Agentes de IA/Snapshots';
-
-/** Not `platform` nor `destinos`: going back to an old text must not change where the note is written. */
+/** Not `platform` nor the destinations: going back to an old text must not change where the note is written. */
 const CONFIG_PROPERTIES = new Set([
-	'descricao',
+	...propertyNames('description'),
 	'llm_provider',
 	'llm_model',
 	...TARGETS.flatMap((target) => target.fields.map((field) => field.property)),
@@ -71,16 +71,16 @@ export async function listSnapshots(app: App, notePath: string): Promise<Snapsho
 	for (const file of snapshotFiles(app)) {
 		try {
 			const { frontmatter, body } = readNote(await app.vault.read(file));
-			const type = versionedType(frontmatter.versao_tipo);
-			const number = Number(frontmatter.versao_numero);
-			if (frontmatter.versao_de !== notePath || !type || !Number.isInteger(number)) continue;
+			const type = versionedType(readProperty(frontmatter, 'versionType'));
+			const number = Number(readProperty(frontmatter, 'versionNumber'));
+			if (readProperty(frontmatter, 'versionOf') !== notePath || !type || !Number.isInteger(number)) continue;
 			found.push({
 				type,
 				number,
 				text: body.replace(/\r\n/g, '\n').trim(),
 				config: configOf(frontmatter),
-				savedAt: textOf(frontmatter.versao_salva_em),
-				reason: textOf(frontmatter.versao_motivo),
+				savedAt: textOf(readProperty(frontmatter, 'versionSavedAt')),
+				reason: textOf(readProperty(frontmatter, 'versionReason')),
 				file,
 			});
 		} catch (error) {
@@ -92,8 +92,15 @@ export async function listSnapshots(app: App, notePath: string): Promise<Snapsho
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 
+/** By type too, so versions saved under a previous folder still count. */
 function snapshotFiles(app: App): TFile[] {
-	return app.vault.getMarkdownFiles().filter((file) => file.path.startsWith(`${VERSIONS_FOLDER}/`));
+	return app.vault
+		.getMarkdownFiles()
+		.filter(
+			(file) =>
+				file.path.startsWith(`${versionsFolder()}/`) ||
+				app.metadataCache.getFileCache(file)?.frontmatter?.type === 'version'
+		);
 }
 
 export type SaveResult = { created: true; number: number } | { created: false; number: number };
@@ -109,15 +116,15 @@ export async function saveSnapshot({ app, vaultStorage }: VersionDeps, file: TFi
 	const base = `${file.basename}-v${number}`;
 	let name = base;
 	// Another note with the same title may already have a version with this number.
-	for (let n = 2; app.vault.getAbstractFileByPath(`${VERSIONS_FOLDER}/${name}.md`); n++) name = `${base}-${n}`;
+	for (let n = 2; app.vault.getAbstractFileByPath(`${versionsFolder()}/${name}.md`); n++) name = `${base}-${n}`;
 	// The blank line keeps a text that starts with `---` from being taken for Properties.
-	await vaultStorage.createNote(VERSIONS_FOLDER, name, `\n${state.text}\n`, () => ({
+	await vaultStorage.createNote(versionsFolder(), name, `\n${state.text}\n`, () => ({
 		type: 'version',
-		versao_de: file.path,
-		versao_tipo: state.type,
-		versao_numero: number,
-		versao_salva_em: window.moment().format('YYYY-MM-DD HH:mm'),
-		versao_motivo: reason,
+		[propertyName('versionOf')]: file.path,
+		[propertyName('versionType')]: state.type,
+		[propertyName('versionNumber')]: number,
+		[propertyName('versionSavedAt')]: window.moment().format('YYYY-MM-DD HH:mm'),
+		[propertyName('versionReason')]: reason,
 		...state.config,
 	}));
 	return { created: true, number };
@@ -157,15 +164,30 @@ export async function versionLabel(app: App, file: TFile): Promise<string> {
 }
 
 /** Properties that hold the path of another note, so a rename has to update them. */
-const PATH_PROPERTIES = ['versao_de', 'eval_alvo'] as const;
+const PATH_PROPERTIES = [...propertyNames('versionOf'), ...propertyNames('evalTarget'), ...propertyNames('runTarget'), ...propertyNames('runTest')];
 
-export async function updateNoteReferences({ app, vaultStorage }: VersionDeps, oldPath: string, newPath: string): Promise<void> {
+export async function updateNoteReferences(deps: VersionDeps, oldPath: string, newPath: string): Promise<void> {
+	await movePathReferences(deps, (path) => (path === oldPath ? newPath : undefined));
+}
+
+/** `moved` returns the new path, or undefined for a path that did not change. */
+export async function movePathReferences(
+	{ app, vaultStorage }: VersionDeps,
+	moved: (path: string) => string | undefined
+): Promise<void> {
+	const newValue = (frontmatter: Record<string, unknown>, property: string): string | undefined => {
+		const path = frontmatter[property];
+		return typeof path === 'string' ? moved(path) : undefined;
+	};
 	for (const file of app.vault.getMarkdownFiles()) {
 		const cached: unknown = app.metadataCache.getFileCache(file)?.frontmatter;
 		const frontmatter = (cached ?? {}) as Record<string, unknown>;
-		if (!PATH_PROPERTIES.some((property) => frontmatter[property] === oldPath)) continue;
+		if (!PATH_PROPERTIES.some((property) => newValue(frontmatter, property) !== undefined)) continue;
 		await vaultStorage.updateFrontMatter(file, (current) => {
-			for (const property of PATH_PROPERTIES) if (current[property] === oldPath) current[property] = newPath;
+			for (const property of PATH_PROPERTIES) {
+				const path = newValue(current, property);
+				if (path !== undefined) current[property] = path;
+			}
 		});
 	}
 }

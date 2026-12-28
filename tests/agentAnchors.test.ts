@@ -1,5 +1,5 @@
 import {
-	AGENT_SECTION_HEADINGS,
+	sectionHeading,
 	AGENT_SECTION_IDS,
 	OPTIONAL_AGENT_SECTION_IDS,
 	REQUIRED_AGENT_SECTION_IDS,
@@ -31,7 +31,7 @@ function makeLegacyThreeSectionBody(): string {
 	const lines: string[] = [];
 	for (const id of REQUIRED_AGENT_SECTION_IDS) {
 		lines.push(openAnchor(id));
-		lines.push(AGENT_SECTION_HEADINGS[id]);
+		lines.push(sectionHeading(id));
 		lines.push('');
 		lines.push(closeAnchor(id));
 	}
@@ -45,13 +45,13 @@ describe('parseAgentSections', () => {
 		if (!result.ok) return;
 		expect(result.sections).toHaveLength(4);
 		expect(result.sections[0]?.id).toBe('system-prompt');
-		expect(result.sections[0]?.content.startsWith(AGENT_SECTION_HEADINGS['system-prompt'])).toBe(true);
+		expect(result.sections[0]?.content.startsWith(sectionHeading('system-prompt'))).toBe(true);
 		expect(result.sections[1]?.id).toBe('exemplos');
-		expect(result.sections[1]?.content.startsWith(AGENT_SECTION_HEADINGS.exemplos)).toBe(true);
+		expect(result.sections[1]?.content.startsWith(sectionHeading('exemplos'))).toBe(true);
 		expect(result.sections[2]?.id).toBe('changelog');
-		expect(result.sections[2]?.content.startsWith(AGENT_SECTION_HEADINGS.changelog)).toBe(true);
+		expect(result.sections[2]?.content.startsWith(sectionHeading('changelog'))).toBe(true);
 		expect(result.sections[3]?.id).toBe('playground');
-		expect(result.sections[3]?.content.startsWith(AGENT_SECTION_HEADINGS.playground)).toBe(true);
+		expect(result.sections[3]?.content.startsWith(sectionHeading('playground'))).toBe(true);
 	});
 
 	it('D-03 backward compatibility: a pre-Phase-7 body with only the three required sections and no playground markers at all parses ok with exactly three regions', () => {
@@ -93,15 +93,15 @@ describe('parseAgentSections', () => {
 	it('out-of-order: emitting the changelog section before system-prompt fails with problem "out-of-order"', () => {
 		const body = [
 			openAnchor('changelog'),
-			AGENT_SECTION_HEADINGS.changelog,
+			sectionHeading('changelog'),
 			'',
 			closeAnchor('changelog'),
 			openAnchor('system-prompt'),
-			AGENT_SECTION_HEADINGS['system-prompt'],
+			sectionHeading('system-prompt'),
 			'',
 			closeAnchor('system-prompt'),
 			openAnchor('exemplos'),
-			AGENT_SECTION_HEADINGS.exemplos,
+			sectionHeading('exemplos'),
 			'',
 			closeAnchor('exemplos'),
 		].join('\n');
@@ -178,18 +178,18 @@ describe('parseAgentSections', () => {
 		it('the playground section positioned before the changelog section fails with problem "out-of-order"', () => {
 			const body = [
 				openAnchor('system-prompt'),
-				AGENT_SECTION_HEADINGS['system-prompt'],
+				sectionHeading('system-prompt'),
 				'',
 				closeAnchor('system-prompt'),
 				openAnchor('exemplos'),
-				AGENT_SECTION_HEADINGS.exemplos,
+				sectionHeading('exemplos'),
 				'',
 				closeAnchor('exemplos'),
 				openAnchor('playground'),
 				...generatePlaygroundSectionContent().split('\n'),
 				closeAnchor('playground'),
 				openAnchor('changelog'),
-				AGENT_SECTION_HEADINGS.changelog,
+				sectionHeading('changelog'),
 				'',
 				closeAnchor('changelog'),
 			].join('\n');
@@ -262,18 +262,18 @@ describe('parseAgentSections', () => {
 		it('the reference-notice section positioned before the changelog section fails with problem "out-of-order"', () => {
 			const body = [
 				openAnchor('system-prompt'),
-				AGENT_SECTION_HEADINGS['system-prompt'],
+				sectionHeading('system-prompt'),
 				'',
 				closeAnchor('system-prompt'),
 				openAnchor('exemplos'),
-				AGENT_SECTION_HEADINGS.exemplos,
+				sectionHeading('exemplos'),
 				'',
 				closeAnchor('exemplos'),
 				openAnchor('reference-notice'),
 				...generateReferenceNoticeSectionContent().split('\n'),
 				closeAnchor('reference-notice'),
 				openAnchor('changelog'),
-				AGENT_SECTION_HEADINGS.changelog,
+				sectionHeading('changelog'),
 				'',
 				closeAnchor('changelog'),
 			].join('\n');
@@ -303,7 +303,7 @@ describe('generateAgentBody', () => {
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		const playground = result.sections.find((s) => s.id === 'playground');
-		expect(playground?.content).toContain(AGENT_SECTION_HEADINGS.playground);
+		expect(playground?.content).toContain(sectionHeading('playground'));
 		expect(playground?.content).toContain(PLAYGROUND_FENCE_OPEN);
 		expect(playground?.content).toContain(PLAYGROUND_FENCE_CLOSE);
 	});
@@ -319,7 +319,7 @@ describe('generateReferenceNoticeSectionContent', () => {
 	it('joins the heading, a blank line, and the reference-only warning paragraph', () => {
 		const content = generateReferenceNoticeSectionContent();
 		const lines = content.split('\n');
-		expect(lines[0]).toBe(AGENT_SECTION_HEADINGS['reference-notice']);
+		expect(lines[0]).toBe(sectionHeading('reference-notice'));
 		expect(lines[1]).toBe('');
 		expect(content).toContain('apenas referência');
 		expect(content).toContain('destinos');
@@ -404,16 +404,16 @@ describe('appendPlaygroundSection', () => {
 	it('preserves the three original sections byte-for-byte when appending to a legacy note with real content', () => {
 		const legacyLines = [
 			openAnchor('system-prompt'),
-			AGENT_SECTION_HEADINGS['system-prompt'],
+			sectionHeading('system-prompt'),
 			'',
 			'Você é um revisor de código.',
 			closeAnchor('system-prompt'),
 			openAnchor('exemplos'),
-			AGENT_SECTION_HEADINGS.exemplos,
+			sectionHeading('exemplos'),
 			'',
 			closeAnchor('exemplos'),
 			openAnchor('changelog'),
-			AGENT_SECTION_HEADINGS.changelog,
+			sectionHeading('changelog'),
 			'',
 			'- 2026-07-27 10:00 — System Prompt',
 			closeAnchor('changelog'),
@@ -459,7 +459,7 @@ describe('appendReferenceNoticeSection', () => {
 			'reference-notice',
 		]);
 		const referenceNotice = result.sections.find((s) => s.id === 'reference-notice');
-		expect(referenceNotice?.content).toContain(AGENT_SECTION_HEADINGS['reference-notice']);
+		expect(referenceNotice?.content).toContain(sectionHeading('reference-notice'));
 		expect(referenceNotice?.content).toContain('apenas referência');
 	});
 

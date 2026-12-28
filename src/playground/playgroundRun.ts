@@ -13,7 +13,7 @@ import { Notice } from 'obsidian';
 import type { App, TFile } from 'obsidian';
 import type { VaultStorage } from '../storage/vaultStorage';
 import type { PluginSettings } from '../settings/settingsSchema';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
+import { providerName } from '../providers/profiles';
 import { addressProblem, getProviderAccess } from '../settings/providerKeys';
 import { parseAgentSections, replaceSectionContent } from '../agents/agentAnchors';
 import { errorText, t } from '../i18n';
@@ -199,7 +199,7 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 		return refuse('write-failed', t('play.saveFailed', { error: errorText(error) }));
 	}
 
-	let choice: ProviderModelChoice | undefined = readModelChoice(frontmatter);
+	let choice: ProviderModelChoice | undefined = readModelChoice(frontmatter, settings);
 	if (!choice) {
 		try {
 			const picked = await openModal();
@@ -211,15 +211,16 @@ async function runPlaygroundRunBody(deps: PlaygroundRunDeps): Promise<Playground
 		}
 	}
 
-	const provider = PROVIDER_LABELS[choice.provider];
+	const provider = providerName(settings.providers, choice.provider);
 	const access = getProviderAccess(app, settings, choice.provider);
 	if (!access.ok) return refuse('no-key', addressProblem(access.missing) ?? t('play.noKey', { provider }));
-	const { apiKey } = access;
+	const { apiKey, profile } = access;
+	const { model } = choice;
 
-	const outcome = await executeRun({ ...choice, apiKey, prompt: trimmedInput, systemPrompt, settings });
+	const outcome = await executeRun({ profile, model, apiKey, prompt: trimmedInput, systemPrompt, settings });
 	if (!outcome.ok) {
 		const { reason, error } = outcome;
 		return refuse(reason, t('play.failed', { error }), t('play.failedNotice', { provider, error }));
 	}
-	return { ok: true, text: answerText(outcome, choice.provider) };
+	return { ok: true, text: answerText(outcome, profile) };
 }

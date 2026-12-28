@@ -13,10 +13,12 @@ import { lastValues, moveLastValues, rememberValues } from '../src/prompts/lastV
 import { detectVariables, parseVariables, substituteVariables } from '../src/prompts/variables';
 import * as compatible from '../src/providers/compatible';
 import { ModelCatalog } from '../src/providers/models';
-import { executeRun, redact } from '../src/runs/executeRun';
+import { executeRun } from '../src/runs/executeRun';
+import { redact } from '../src/runs/redact';
 import { costOf, parsePrices } from '../src/runs/pricing';
 import { generateRunsBase } from '../src/runs/runLog';
-import { getProviderAccess, setProviderKey } from '../src/settings/providerKeys';
+import type { ProviderProfile } from '../src/providers/profiles';
+import { getProviderAccess } from '../src/settings/providerKeys';
 import { readNote } from '../src/storage/readNote';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { listSnapshots, restoreSnapshot, saveSnapshot, updateNoteReferences, versionLabel } from '../src/versions/snapshots';
@@ -98,12 +100,13 @@ describe('variables', () => {
 });
 
 describe('OpenAI-compatible provider', () => {
-	const settings = makeSettings({ customBaseUrl: 'http://localhost:11434/v1/' });
+	const profile: ProviderProfile = { id: 'custom', name: 'Local', format: 'compatible', baseUrl: 'http://localhost:11434/v1/' };
+	const settings = makeSettings({ providers: [profile], providerBindings: { custom: { server: 'http://localhost:11434' } } });
 
 	it('runs without a key and reads text and tokens', async () => {
 		requestUrl.mockResolvedValueOnce(chat('oi', { prompt_tokens: 3, completion_tokens: 5 }));
 		const outcome = await executeRun({
-			provider: 'custom', model: 'llama', apiKey: '', prompt: 'p', systemPrompt: 's', settings,
+			profile, model: 'llama', apiKey: '', prompt: 'p', systemPrompt: 's', settings,
 		});
 		expect(outcome).toEqual({ ok: true, text: 'oi', truncated: false, usage: { inputTokens: 3, outputTokens: 5 } });
 		const request = requestUrl.mock.calls[0]?.[0];
@@ -135,8 +138,8 @@ describe('OpenAI-compatible provider', () => {
 
 	it('needs an address, not a key', () => {
 		const app = asApp(new App());
-		expect(getProviderAccess(app, makeSettings(), 'custom')).toEqual({ ok: false, missing: 'url' });
-		expect(getProviderAccess(app, settings, 'custom')).toEqual({ ok: true, apiKey: '' });
+		expect(getProviderAccess(app, makeSettings(), 'custom')).toEqual({ ok: false, missing: 'profile' });
+		expect(getProviderAccess(app, settings, 'custom')).toEqual({ ok: true, apiKey: '', profile });
 		expect(getProviderAccess(app, settings, 'openai')).toEqual({ ok: false, missing: 'key' });
 	});
 
@@ -151,15 +154,16 @@ describe('OpenAI-compatible provider', () => {
 	it('lists the models of the current address only', async () => {
 		const app = asApp(new App());
 		let url = 'http://a/v1';
-		const catalog = new ModelCatalog(app, () => '', () => url);
+		const at = () => ({ ...profile, baseUrl: url });
+		const catalog = new ModelCatalog(app, () => ({ profile: at(), apiKey: '' }));
 		const list = async (id: string) => {
 			requestUrl.mockResolvedValueOnce({ status: 200, json: { data: [{ id }] } });
-			return (await catalog.list('custom')).map((model) => model.id);
+			return (await catalog.list(at())).map((model) => model.id);
 		};
 		expect(await list('one')).toEqual(['one']);
 		url = 'http://b/v1';
 		expect(await list('two')).toEqual(['two']);
-		expect((await catalog.list('custom')).map((model) => model.id)).toEqual(['two']);
+		expect((await catalog.list(at())).map((model) => model.id)).toEqual(['two']);
 		expect(requestUrl).toHaveBeenCalledTimes(2);
 	});
 });
@@ -427,7 +431,7 @@ describe('Lab, end to end', () => {
 
 	it('creates a test, asks before spending, runs it and records the result', async () => {
 		const { app, lab, file, openNote, paths, saveSettings } = await start();
-		setProviderKey(asApp(app), 'openai', 'segredo-123');
+		app.secretStorage.setSecret('prompt-agent-studio-openai', 'segredo-123');
 		await lab.createEval(file);
 		const evalFile = openNote.mock.calls[0]![0];
 		expect(evalFile.path).toBe('Agentes de IA/Studio/saudar-teste.md');

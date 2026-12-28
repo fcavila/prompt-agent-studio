@@ -1,16 +1,17 @@
 /** Turns agent and skill files that already exist on disk into linked notes. */
 
 import type { App, TFile } from 'obsidian';
-import { AGENT_SECTION_HEADINGS, bodyHasAnyAgentAnchor, generateAgentBody, replaceSectionContent } from '../agents/agentAnchors';
+import { sectionHeading, bodyHasAnyAgentAnchor, generateAgentBody, replaceSectionContent } from '../agents/agentAnchors';
 import { errorText, t } from '../i18n';
 import type { PluginSettings } from '../settings/settingsSchema';
 import { buildAgentFrontmatter, buildSkillFrontmatter } from '../storage/frontmatterSchema';
 import type { AgentPlatform } from '../storage/frontmatterSchema';
+import { propertyName } from '../storage/properties';
 import { slugify } from '../storage/slugify';
 import type { VaultStorage } from '../storage/vaultStorage';
 import * as externalFiles from '../sync/claudeCodeSync';
 import { strictName } from './names';
-import { DESTINATIONS_PROPERTY, TARGETS, getTarget } from './registry';
+import { TARGETS, getTarget } from './registry';
 import { folderOf, marksOf } from './targetState';
 import type { ParsedFile, TargetId } from './types';
 
@@ -115,7 +116,7 @@ export async function importItems(deps: ImportDeps, chosen: ImportCandidate[]): 
 				...(kind === 'skill'
 					? buildSkillFrontmatter(parsed.description)
 					: buildAgentFrontmatter(targetId as AgentPlatform, parsed.description)),
-				[DESTINATIONS_PROPERTY]: [targetId],
+				[propertyName('destinations')]: [targetId],
 				...parsed.properties,
 			};
 			const file = await vaultStorage.createNote(folder, name, noteBody(kind, parsed.instructions), () => frontmatter);
@@ -140,6 +141,6 @@ function noteBody(kind: 'agent' | 'skill', instructions: string): string {
 	return replaceSectionContent(
 		generateAgentBody(),
 		'system-prompt',
-		`${AGENT_SECTION_HEADINGS['system-prompt']}\n\n${instructions}\n`
+		`${sectionHeading('system-prompt')}\n\n${instructions}\n`
 	);
 }

@@ -12,6 +12,7 @@ import type { App, TFile } from 'obsidian';
 import { errorText, t } from '../i18n';
 import { findSecret } from '../quality/secrets';
 import type { ClaudeCodeSyncMark, PluginSettings } from '../settings/settingsSchema';
+import { propertyName } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import * as externalFiles from '../sync/claudeCodeSync';
 import { compareWithDisk, locateTargetFile } from './locate';
@@ -90,7 +91,7 @@ export async function syncNoteToTarget(deps: SyncTargetDeps): Promise<SyncTarget
 	if (!read.ok) return refuse(read.reason, read.message);
 	const { source } = read;
 	if (target.needsDescription && !source.description) {
-		return refuse('no-description', t('sync.noDescription', { target: target.label }));
+		return refuse('no-description', t('sync.noDescription', { target: target.label, property: propertyName('description') }));
 	}
 	if (target.maxInstructions !== undefined && source.instructions.length > target.maxInstructions) {
 		return refuse('too-long', t('sync.tooLong', { target: target.label, max: target.maxInstructions }));
@@ -138,7 +139,8 @@ export async function syncNoteToTarget(deps: SyncTargetDeps): Promise<SyncTarget
 	};
 	await deps.saveSettings();
 
-	new Notice(`Prompt and Agent Studio: ${t(source.description ? 'sync.done' : 'sync.doneNoDescription', { path })}`);
+	const property = propertyName('description');
+	new Notice(`Prompt and Agent Studio: ${t(source.description ? 'sync.done' : 'sync.doneNoDescription', { path, property })}`);
 	await retirePreviousFile(deps, notePath, previous, path, located.folder);
 	return { ok: true, path };
 }

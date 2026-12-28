@@ -392,3 +392,25 @@
 .studio-eval-table tr.is-best td {
 	font-weight: var(--font-semibold);
 }
+
+/* Result of "Test connection", under the provider's row. */
+.studio-provider-status:empty,
+.studio-form-problem:empty {
+	display: none;
+}
+
+.studio-provider-status {
+	margin-bottom: var(--size-4-3);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	text-align: end;
+}
+
+.studio-provider-status.is-error,
+.studio-form-problem {
+	color: var(--text-error);
+}
+
+.studio-provider {
+	overflow-wrap: anywhere;
+}

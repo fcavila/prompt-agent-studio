@@ -1,12 +1,12 @@
-import type { ProviderId } from '../settings/settingsSchema';
+import type { ProviderFormat } from './profiles';
 import type { ProviderAdapter } from './types';
 import * as openai from './openai';
 import * as anthropic from './anthropic';
 import * as google from './google';
-import * as custom from './compatible';
+import * as compatible from './compatible';
 
-const ADAPTERS: Record<ProviderId, ProviderAdapter> = { openai, anthropic, google, custom };
+const ADAPTERS: Record<ProviderFormat, ProviderAdapter> = { openai, anthropic, google, compatible };
 
-export function getAdapter(providerId: ProviderId): ProviderAdapter {
-	return ADAPTERS[providerId];
+export function getAdapter(format: ProviderFormat): ProviderAdapter {
+	return ADAPTERS[format];
 }

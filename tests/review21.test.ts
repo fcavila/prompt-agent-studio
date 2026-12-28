@@ -8,7 +8,7 @@ import { generateAgentBody, replaceSectionContent } from '../src/agents/agentAnc
 import { loadLibrary } from '../src/library/library';
 import PromptAgentStudioPlugin from '../src/main';
 import { isPrivateAddress } from '../src/providers/compatible';
-import { getProviderAccess, peekProviderKey, setProviderKey } from '../src/settings/providerKeys';
+import { approveServer, getProviderAccess } from '../src/settings/providerKeys';
 import { DEFAULT_SETTINGS } from '../src/settings/settingsSchema';
 import type { PluginSettings } from '../src/settings/settingsSchema';
 import StudioSettingTab from '../src/settings/StudioSettingTab';
@@ -240,30 +240,12 @@ describe('L1: the key of the compatible server', () => {
 		['http://127.example.com/v1', false],
 	])('%s may receive it: %s', (url, allowed) => {
 		expect(isPrivateAddress(url)).toBe(allowed);
-		const withUrl = makeSettings({ customBaseUrl: url });
-		expect(getProviderAccess(asApp(app), withUrl, 'custom').ok).toBe(true);
-		setProviderKey(asApp(app), 'custom', 'k');
-		expect(getProviderAccess(asApp(app), withUrl, 'custom').ok).toBe(allowed);
-	});
-
-	it('is removed when the server changes, not when only the path does', () => {
-		const plugin = {
-			settings: { ...DEFAULT_SETTINGS, customBaseUrl: 'https://a.com/v1' },
-			saveSettings: () => Promise.resolve(),
-		} as unknown as PromptAgentStudioPlugin;
-		const tab = new StudioSettingTab(asApp(app), plugin);
-		tab.display();
-		setProviderKey(asApp(app), 'custom', 'k');
-		const change = (url: string) => {
-			const row = (tab.containerEl as unknown as ElementStub).children.find(
-				(child): child is Setting => child instanceof Setting && child.nameText.startsWith('Address of the')
-			);
-			row?.components[0]?.setValue(url);
-			row?.components[0]?.inputEl.dispatch('blur');
-			return peekProviderKey(asApp(app), plugin.settings, 'custom');
-		};
-		expect(change('https://a.com/v2')).toBe('k');
-		expect(change('https://b.com/v2')).toBeNull();
+		const profile = { id: 'custom', name: 'x', format: 'compatible' as const, baseUrl: url };
+		const settings = makeSettings({ providers: [profile] });
+		approveServer(settings, profile);
+		expect(getProviderAccess(asApp(app), settings, 'custom').ok).toBe(true);
+		app.secretStorage.setSecret('prompt-agent-studio-custom', 'k');
+		expect(getProviderAccess(asApp(app), settings, 'custom').ok).toBe(allowed);
 	});
 });
 

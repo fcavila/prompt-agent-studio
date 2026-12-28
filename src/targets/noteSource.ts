@@ -1,6 +1,7 @@
 import type { App, TFile } from 'obsidian';
 import { parseAgentSections } from '../agents/agentAnchors';
 import { t } from '../i18n';
+import { readProperty } from '../storage/properties';
 import { readNote } from '../storage/readNote';
 import type { NoteKind, NoteSource } from './types';
 
@@ -39,7 +40,8 @@ export function toNoteSource(
 			message: t(kind === 'agent' ? 'sync.noSystemPrompt' : 'sync.noSkillBody'),
 		};
 	}
-	const description = typeof frontmatter.descricao === 'string' ? frontmatter.descricao.trim() : '';
+	const written = readProperty(frontmatter, 'description');
+	const description = typeof written === 'string' ? written.trim() : '';
 	return { ok: true, source: { kind, baseName, description, instructions, frontmatter } };
 }
 

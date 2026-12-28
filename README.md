@@ -4,25 +4,25 @@
 
 Create, organize, test and reuse AI prompts, agents and skills in Obsidian. Everything is stored as Markdown notes in your vault, and the plugin writes the files each AI tool reads.
 
-Desktop only. Requires Obsidian 1.11.4 or later. The interface follows Obsidian's language (English or Portuguese).
+Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or Portuguese: it follows Obsidian, or the language you choose in the settings.
 
 ## Network use, accounts and external files
 
-- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or the server whose address you enter. The text of the prompt is sent to that provider. There is no telemetry.
-- **Accounts:** the three providers require your own account and API key, and charge for use under their own terms. Organizing notes, versions and destinations needs no account.
+- **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. There is no telemetry.
+- **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
 - **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders.
-- **API keys** are kept in Obsidian's secret storage, on each device, outside the files of the vault.
+- **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
 
 ## Installation
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/fcavila/prompt-agent-studio/releases/latest).
 2. Put the three files in `<your vault>/.obsidian/plugins/prompt-agent-studio/`.
 3. In Obsidian, turn the plugin on in **Settings → Community plugins**.
-4. In **Settings → Prompt and Agent Studio**, enter the key of each provider you want to use.
+4. In **Settings → Prompt and Agent Studio**, choose or create a key for each provider you want to use, and use **Test connection**.
 
 ## Commands
 
-Notes are created in the folder `Agentes de IA/Studio`. All commands are in the command palette (Ctrl/Cmd+P).
+Notes are created in `AI Studio/Studio`; you can choose another main folder in the settings. All commands are in the command palette (Ctrl/Cmd+P).
 
 | Command | What it does |
 |---|---|
@@ -39,7 +39,7 @@ Notes are created in the folder `Agentes de IA/Studio`. All commands are in the 
 | Sync note with its destinations | Writes the files |
 | Import agents and skills from disk | Turns files that already exist in the configured folders into notes |
 | Check note quality | Points out a vague description, an invalid name, text that is too long and a possible access key |
-| Export prompt as file | Copies only the prompt text to `Agentes de IA/Exportados` |
+| Export prompt as file | Copies only the prompt text to `AI Studio/Exports` |
 | Export prompt as skill | Creates a skill note from the prompt |
 | Open Studio panel | Lists everything beside the editor, with the state of each destination |
 | Save version | Keeps a copy of the text and model of the open note |
@@ -80,11 +80,15 @@ Answers go below the line `<!-- pas:response -->`. Nothing below it is sent to t
 - In agent, skill and instructions notes, use `### Input` for the user's message.
 - `judge` makes one more call per answer and receives the prompt and the answer.
 - Before a test runs, a window shows how many calls it will make. Nothing is sent until you confirm.
-- Each combination of version and model becomes a note in `Agentes de IA/Runs`. Costs only appear if you enter prices in **Model prices**, in the settings.
+- Each combination of version and model becomes a note in `AI Studio/Runs`. Costs only appear if you enter prices in **Model prices**, in the settings.
 
-## Local models and OpenRouter
+## AI providers
 
-In **Address of the OpenAI-compatible server**, enter for example `http://localhost:11434/v1` (Ollama) or `https://openrouter.ai/api/v1`. The key is optional and is only sent over `https://` or to this same computer.
+OpenAI, Anthropic and Google are always listed. **Add provider** fills in the address of OpenRouter, Mistral, DeepSeek, Groq, xAI, Ollama and LM Studio, and accepts any other server compatible with the OpenAI Chat Completions format. For those, the key is optional and is only sent over `https://` or to this same computer.
+
+## Folder and language of the notes
+
+A new installation uses the folder `AI Studio` and names Properties, headings and folders in your language. A vault that already used an older version keeps `Agentes de IA` and the Portuguese names. Notes in both languages work side by side.
 
 ## Destinations
 
@@ -99,7 +103,7 @@ Enter the folder of each tool in the settings.
 | Cursor | `<name>.md` | `cursor_model`, `cursor_readonly`, `cursor_background` |
 | Skills (Claude Code and `.agents`) | `<name>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; Claude Code only: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
 
-- The property `descricao` is the description in every destination, and `destinos` holds the chosen destinations. An empty property is left out of the file. Models and tools are never converted between platforms.
+- The property `description` (or `descricao`) is the description in every destination, and `destinations` (or `destinos`) holds the chosen destinations. An empty property is left out of the file. Models and tools are never converted between platforms.
 - If a file changed outside the plugin, you see the difference before it is overwritten.
 - Two notes with the same name cannot write to the same file: the second is blocked.
 - After you rename a note, the plugin asks before deleting the old file, and only if that file was not changed.

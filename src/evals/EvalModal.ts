@@ -3,8 +3,9 @@
 import { Modal, Notice, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { errorText, t } from '../i18n';
+import type { ProviderId } from '../providers/profiles';
+import { runsFolder } from '../storage/paths';
 import type { OpenModelModal, ProviderModelChoice } from '../runs/modelChoice';
-import { PROVIDER_LABELS } from '../settings/settingsSchema';
 import { countCalls, findPlanProblems } from './runEval';
 import type { EvalPlan, VersionUnderTest } from './runEval';
 
@@ -28,6 +29,7 @@ export interface EvalModalOptions {
 	cases: EvalPlan['cases'];
 	versions: VersionUnderTest[];
 	model?: ProviderModelChoice;
+	providerName: (id: ProviderId) => string;
 	pickModel: OpenModelModal;
 	/** Resolves with one row per variant. */
 	run: (
@@ -37,7 +39,6 @@ export interface EvalModalOptions {
 	) => Promise<EvalResultRow[]>;
 }
 
-const nameOf = ({ provider, model }: ProviderModelChoice) => `${PROVIDER_LABELS[provider]} / ${model}`;
 
 export class EvalModal extends Modal {
 	private versions: Set<VersionUnderTest>;
@@ -56,6 +57,10 @@ export class EvalModal extends Modal {
 		this.models = options.model ? [options.model] : [];
 		this.judge = options.model;
 		this.modalEl.addClass('studio-wide-modal');
+	}
+
+	private nameOf({ provider, model }: ProviderModelChoice): string {
+		return `${this.options.providerName(provider)} / ${model}`;
 	}
 
 	onOpen(): void {
@@ -100,14 +105,14 @@ export class EvalModal extends Modal {
 			.addButton((btn) =>
 				btn.setButtonText(t('eval.addModel')).onClick(async () => {
 					const choice = await options.pickModel();
-					if (!choice || this.models.some((other) => nameOf(other) === nameOf(choice))) return;
+					if (!choice || this.models.some((other) => this.nameOf(other) === this.nameOf(choice))) return;
 					this.models.push(choice);
 					this.judge ??= choice;
 					this.renderSetup();
 				})
 			);
 		for (const choice of this.models) {
-			new Setting(contentEl).setName(nameOf(choice)).addExtraButton((btn) =>
+			new Setting(contentEl).setName(this.nameOf(choice)).addExtraButton((btn) =>
 				btn
 					.setIcon('trash')
 					.setTooltip(t('eval.removeModel'))
@@ -132,7 +137,7 @@ export class EvalModal extends Modal {
 		if (this.needsJudge()) {
 			new Setting(contentEl)
 				.setName(t('eval.judgeModel'))
-				.setDesc(`${this.judge ? nameOf(this.judge) : t('eval.none')}. ${t('eval.judgeReceives')}`)
+				.setDesc(`${this.judge ? this.nameOf(this.judge) : t('eval.none')}. ${t('eval.judgeReceives')}`)
 				.addButton((btn) =>
 					btn.setButtonText(t('eval.choose')).onClick(async () => {
 						this.judge = (await options.pickModel()) ?? this.judge;
@@ -176,7 +181,7 @@ export class EvalModal extends Modal {
 		const { contentEl } = this;
 		this.stopped = false;
 		contentEl.empty();
-		contentEl.createEl('h2', { text: t('eval.heading', { title: this.options.title }) });
+		contentEl.createEl('h2', { text: t('eval.heading', { title: this.options.title, folder: runsFolder() }) });
 		const progress = contentEl.createEl('p');
 		contentEl.createEl('p', { cls: 'studio-hint', text: t('eval.background') });
 		new Setting(contentEl).addButton((btn) =>
@@ -191,7 +196,7 @@ export class EvalModal extends Modal {
 				() => this.stopped,
 				(done, total) => progress.setText(t('eval.progress', { done, total }))
 			);
-			if (this.closed) new Notice(t('eval.finished', { title: this.options.title }), 0);
+			if (this.closed) new Notice(t('eval.finished', { title: this.options.title, folder: runsFolder() }), 0);
 			else this.renderResults(rows);
 		} catch (error) {
 			new Notice(t('eval.failed', { error: errorText(error) }), 0);
@@ -203,7 +208,7 @@ export class EvalModal extends Modal {
 	private renderResults(rows: EvalResultRow[]): void {
 		const { contentEl } = this;
 		contentEl.empty();
-		contentEl.createEl('h2', { text: t('eval.results', { title: this.options.title }) });
+		contentEl.createEl('h2', { text: t('eval.results', { title: this.options.title, folder: runsFolder() }) });
 		if (rows.length === 0) contentEl.createEl('p', { text: t('eval.nothingRan') });
 		const table = contentEl.createEl('table', { cls: 'studio-eval-table' });
 		const head = table.createEl('tr');

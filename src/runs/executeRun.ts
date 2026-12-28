@@ -9,12 +9,15 @@ import { requestUrl } from 'obsidian';
 import type { RequestUrlResponse } from 'obsidian';
 import { errorText, t } from '../i18n';
 import { getAdapter } from '../providers/registry';
+import type { ProviderProfile } from '../providers/profiles';
 import type { ProviderReply } from '../providers/types';
+import { redact } from './redact';
 import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_TIMEOUT_MINUTES } from '../settings/settingsSchema';
-import type { PluginSettings, ProviderId } from '../settings/settingsSchema';
+import type { PluginSettings } from '../settings/settingsSchema';
 
 export interface RunRequest {
-	provider: ProviderId;
+	/** As returned by `getProviderAccess`, together with the key: its address is the approved one. */
+	profile: ProviderProfile;
 	model: string;
 	apiKey: string;
 	prompt: string;
@@ -28,13 +31,6 @@ export type RunOutcome =
 
 export function timeoutMinutes(settings: PluginSettings): number {
 	return settings.requestTimeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES;
-}
-
-/** Removes the key, raw and percent-encoded, from text about to be shown or saved. */
-export function redact(text: string, secret: string): string {
-	// Splitting by nothing would put the mark between every character.
-	if (!secret) return text;
-	return text.split(secret).join('[REDACTED]').split(encodeURIComponent(secret)).join('[REDACTED]');
 }
 
 /** `response.json` is a getter that throws on a non-JSON body (a proxy's HTML error page, for one). */
@@ -72,8 +68,8 @@ function withTimeout<T>(promise: Promise<T>, minutes: number): Promise<T> {
 }
 
 export async function executeRun(request: RunRequest): Promise<RunOutcome> {
-	const { provider, model, apiKey, prompt, systemPrompt, settings } = request;
-	const adapter = getAdapter(provider);
+	const { profile, model, apiKey, prompt, systemPrompt, settings } = request;
+	const adapter = getAdapter(profile.format);
 
 	let response: RequestUrlResponse;
 	try {
@@ -82,7 +78,7 @@ export async function executeRun(request: RunRequest): Promise<RunOutcome> {
 				requestUrl({
 					...adapter.buildRequest(apiKey, model, prompt, systemPrompt, {
 						maxOutputTokens: settings.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-						baseUrl: settings.customBaseUrl,
+						baseUrl: profile.baseUrl,
 					}),
 					throw: false,
 				})
@@ -105,16 +101,16 @@ export async function executeRun(request: RunRequest): Promise<RunOutcome> {
 	}
 
 	try {
-		return { ok: true, ...adapter.parseResponse(body) };
+		return { ok: true, ...adapter.parseResponse(body, profile.name) };
 	} catch (error) {
 		return { ok: false, reason: 'parse-failed', error: redact(errorText(error), apiKey) };
 	}
 }
 
 /** The answer as shown to the user, with a warning appended when it is incomplete. */
-export function answerText(reply: ProviderReply, provider: ProviderId): string {
+export function answerText(reply: ProviderReply, { format }: ProviderProfile): string {
 	if (!reply.truncated) return reply.text;
 	// Only Anthropic is sent the plugin's own limit; elsewhere the limit is the model's.
-	const hint = provider === 'anthropic' ? ` ${t('run.raiseLimit')}` : '';
+	const hint = format === 'anthropic' ? ` ${t('run.raiseLimit')}` : '';
 	return `${reply.text}\n\n_${t('run.truncated')}${hint}_`;
 }

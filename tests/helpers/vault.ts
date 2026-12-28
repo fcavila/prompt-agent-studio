@@ -15,6 +15,8 @@ export const makeSettings = (over: Partial<PluginSettings> = {}): PluginSettings
 	categoryMigrationComplete: true,
 	claudeCodeSyncFolder: '',
 	claudeCodeSyncMarks: {},
+	rootFolder: 'Agentes de IA',
+	noteLanguage: 'pt',
 	...over,
 });
 

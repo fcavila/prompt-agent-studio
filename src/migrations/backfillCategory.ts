@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import type { VaultStorage } from '../storage/vaultStorage';
-import { DEFAULT_CATEGORY } from '../storage/frontmatterSchema';
+import { defaultCategory } from '../storage/frontmatterSchema';
 
 /**
  * D-06 one-time migration: backfills `category: "Geral"` onto every
@@ -27,7 +27,7 @@ export async function backfillCategory(app: App, vaultStorage: VaultStorage): Pr
 		try {
 			await vaultStorage.updateFrontMatter(file, (fm) => {
 				if (fm.category === undefined || fm.category === null) {
-					fm.category = DEFAULT_CATEGORY;
+					fm.category = defaultCategory();
 				}
 			});
 		} catch {

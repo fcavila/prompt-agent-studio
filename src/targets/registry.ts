@@ -1,3 +1,4 @@
+import { readProperty } from '../storage/properties';
 import { slugify } from '../storage/slugify';
 import { codexTarget } from './codexTarget';
 import { markdownTarget } from './markdownTarget';
@@ -170,11 +171,9 @@ export function targetsFor(kind: NoteKind): Target[] {
 	return TARGETS.filter((target) => target.kind === kind);
 }
 
-/** Property listing where a note is written. Without it, an agent goes to its own `platform`. */
-export const DESTINATIONS_PROPERTY = 'destinos';
-
+/** Without a list of destinations, an agent goes to its own `platform`. */
 export function destinationsOf(kind: NoteKind, frontmatter: Record<string, unknown>): TargetId[] {
-	const listed = frontmatter[DESTINATIONS_PROPERTY];
+	const listed = readProperty(frontmatter, 'destinations');
 	const values: unknown[] = Array.isArray(listed)
 		? listed
 		: typeof listed === 'string'

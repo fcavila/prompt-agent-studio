@@ -3,7 +3,7 @@ import {
 	buildAgentFrontmatter,
 	AgentPlatform,
 	AgentFrontmatter,
-	DEFAULT_CATEGORY,
+	defaultCategory,
 	AGENT_PLATFORMS,
 } from '../src/storage/frontmatterSchema';
 
@@ -28,11 +28,11 @@ describe('buildPromptFrontmatter', () => {
 		expect(Object.keys(fm).sort()).toEqual(['aliases', 'category', 'created', 'tags', 'type', 'updated']);
 	});
 
-	it('sets category to DEFAULT_CATEGORY ("Geral") for new notes (D-04/D-05)', () => {
+	it('sets category to the default ("Geral") for new notes (D-04/D-05)', () => {
 		const fm = buildPromptFrontmatter();
 		expect(fm.category).toBe('Geral');
-		expect(fm.category).toBe(DEFAULT_CATEGORY);
-		expect(DEFAULT_CATEGORY).toBe('Geral');
+		expect(fm.category).toBe(defaultCategory());
+		expect(defaultCategory()).toBe('Geral');
 	});
 
 	it('never emits variaveis — the field is written later by Run/Copy, not at note creation (D-06)', () => {

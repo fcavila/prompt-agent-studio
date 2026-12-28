@@ -2,7 +2,7 @@ import type { App as ObsidianApp } from 'obsidian';
 import { adoptAgentNote } from '../src/commands/adoptAgentNote';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import {
-	AGENT_SECTION_HEADINGS,
+	sectionHeading,
 	REQUIRED_AGENT_SECTION_IDS,
 	appendReferenceNoticeSection,
 	closeAnchor,
@@ -37,7 +37,7 @@ function makeThreeSectionBody(systemPromptText: string, changelogText = ''): str
 	const lines: string[] = [];
 	for (const id of REQUIRED_AGENT_SECTION_IDS) {
 		lines.push(openAnchor(id));
-		lines.push(AGENT_SECTION_HEADINGS[id]);
+		lines.push(sectionHeading(id));
 		lines.push('');
 		if (id === 'system-prompt' && systemPromptText) {
 			lines.push(systemPromptText);

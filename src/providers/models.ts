@@ -6,15 +6,17 @@
 
 import { requestUrl } from 'obsidian';
 import type { App, RequestUrlParam } from 'obsidian';
+import { errorText } from '../i18n';
+import { redact } from '../runs/redact';
 import { bearer, endpoint } from './compatible';
-import type { ProviderId } from '../settings/settingsSchema';
+import type { ProviderFormat, ProviderId, ProviderProfile } from './profiles';
 
 export interface ProviderModel {
 	id: string;
 	label: string;
 }
 
-export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
+export const PROVIDER_MODELS: Record<ProviderFormat, ProviderModel[]> = {
 	openai: [
 		{ id: 'gpt-6-luna', label: 'GPT-6 Luna' },
 		{ id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
@@ -33,7 +35,7 @@ export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
 		{ id: 'gemini-pro-latest', label: 'Gemini Pro' },
 	],
 	// Depends on the server; there is nothing sensible to suggest.
-	custom: [],
+	compatible: [],
 };
 
 const CACHE_KEY = 'prompt-agent-studio-models';
@@ -42,8 +44,8 @@ const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** OpenAI lists every model it hosts; these are not text-chat models. */
 const OPENAI_NON_TEXT = /audio|image|tts|transcribe|realtime|embedding|moderation|search|instruct|live/;
 
-export function buildListRequest(provider: ProviderId, apiKey: string, baseUrl = ''): RequestUrlParam {
-	switch (provider) {
+export function buildListRequest({ format, baseUrl = '' }: ProviderProfile, apiKey: string): RequestUrlParam {
+	switch (format) {
 		case 'openai':
 			return {
 				url: 'https://api.openai.com/v1/models',
@@ -66,13 +68,13 @@ export function buildListRequest(provider: ProviderId, apiKey: string, baseUrl =
 				headers: { 'x-goog-api-key': apiKey },
 				throw: false,
 			};
-		case 'custom':
+		case 'compatible':
 			return { url: endpoint(baseUrl, 'models'), headers: bearer(apiKey), throw: false };
 	}
 }
 
-export function parseModelList(provider: ProviderId, body: unknown): ProviderModel[] {
-	if (provider === 'google') {
+export function parseModelList(format: ProviderFormat, body: unknown): ProviderModel[] {
+	if (format === 'google') {
 		const { models = [] } = (body ?? {}) as {
 			models?: Array<{ name: string; displayName?: string; supportedGenerationMethods?: string[] }>;
 		};
@@ -86,10 +88,10 @@ export function parseModelList(provider: ProviderId, body: unknown): ProviderMod
 	const { data = [] } = (body ?? {}) as {
 		data?: Array<{ id: string; display_name?: string; created?: number }>;
 	};
-	if (provider === 'anthropic') {
+	if (format === 'anthropic') {
 		return data.map((m) => ({ id: m.id, label: m.display_name ?? m.id }));
 	}
-	if (provider === 'custom') return data.map((m) => ({ id: m.id, label: m.id }));
+	if (format === 'compatible') return data.map((m) => ({ id: m.id, label: m.id }));
 	return data
 		.filter((m) => /^(gpt-|o\d|chatgpt-)/.test(m.id) && !OPENAI_NON_TEXT.test(m.id))
 		.sort((a, b) => (b.created ?? 0) - (a.created ?? 0))
@@ -98,34 +100,59 @@ export function parseModelList(provider: ProviderId, body: unknown): ProviderMod
 
 type ModelCache = Partial<Record<ProviderId, { fetchedAt: number; models: ProviderModel[]; baseUrl?: string }>>;
 
+export type ConnectionTest = { ok: true; models: number } | { ok: false; error: string };
+
 export class ModelCatalog {
 	constructor(
 		private app: App,
-		private getKey: (provider: ProviderId) => string | null,
-		private getBaseUrl: () => string = () => ''
+		/** The profile and key when a call is allowed right now; null otherwise. Shows no message. */
+		private getAccess: (provider: ProviderId) => { profile: ProviderProfile; apiKey: string } | null
 	) {}
 
 	/** Never rejects: no key, no network or an unexpected body all fall back to the built-in list. */
-	async list(provider: ProviderId): Promise<ProviderModel[]> {
+	async list(profile: ProviderProfile): Promise<ProviderModel[]> {
+		const { id, format, baseUrl } = profile;
 		const cache = (this.app.loadLocalStorage(CACHE_KEY) ?? {}) as ModelCache;
-		const baseUrl = provider === 'custom' ? this.getBaseUrl() : undefined;
 		// A list fetched from another address says nothing about this one.
-		const cached = cache[provider]?.baseUrl === baseUrl ? cache[provider] : undefined;
+		const cached = cache[id]?.baseUrl === baseUrl ? cache[id] : undefined;
 		if (cached && Date.now() - cached.fetchedAt < CACHE_MAX_AGE_MS) return cached.models;
 
-		const fallback = cached?.models ?? PROVIDER_MODELS[provider];
-		const key = this.getKey(provider);
-		if (key === null || key === undefined) return fallback;
+		const fallback = cached?.models ?? PROVIDER_MODELS[format];
+		const access = this.getAccess(id);
+		if (!access) return fallback;
 		try {
-			const response = await requestUrl(buildListRequest(provider, key, baseUrl));
+			const response = await requestUrl(buildListRequest(access.profile, access.apiKey));
 			if (response.status !== 200) return fallback;
-			const models = parseModelList(provider, response.json);
+			const models = parseModelList(format, response.json);
 			if (models.length === 0) return fallback;
-			const latest = (this.app.loadLocalStorage(CACHE_KEY) ?? {}) as ModelCache;
-			this.app.saveLocalStorage(CACHE_KEY, { ...latest, [provider]: { fetchedAt: Date.now(), models, baseUrl } });
+			this.remember(access.profile, models);
 			return models;
 		} catch {
 			return fallback;
 		}
+	}
+
+	/** Asks the provider now, ignoring the cache, and reports what it answered. Sends no prompt, so it costs nothing. */
+	async test(profile: ProviderProfile, apiKey: string): Promise<ConnectionTest> {
+		const fail = (error: string): ConnectionTest => ({ ok: false, error: redact(error, apiKey) });
+		try {
+			// OpenRouter lists its models to anyone, so only this address says whether the key is valid.
+			if (apiKey && profile.baseUrl && new URL(profile.baseUrl).hostname === 'openrouter.ai') {
+				const key = await requestUrl({ url: endpoint(profile.baseUrl, 'key'), headers: bearer(apiKey), throw: false });
+				if (key.status !== 200) return fail(`HTTP ${key.status}`);
+			}
+			const response = await requestUrl(buildListRequest(profile, apiKey));
+			if (response.status !== 200) return fail(`HTTP ${response.status}`);
+			const models = parseModelList(profile.format, response.json);
+			if (models.length > 0) this.remember(profile, models);
+			return { ok: true, models: models.length };
+		} catch (error) {
+			return fail(errorText(error));
+		}
+	}
+
+	private remember({ id, baseUrl }: ProviderProfile, models: ProviderModel[]): void {
+		const latest = (this.app.loadLocalStorage(CACHE_KEY) ?? {}) as ModelCache;
+		this.app.saveLocalStorage(CACHE_KEY, { ...latest, [id]: { fetchedAt: Date.now(), models, baseUrl } });
 	}
 }

@@ -1,30 +1,27 @@
-import { Notice, Platform, PluginSettingTab, Setting } from 'obsidian';
-import type { App, ExtraButtonComponent, TextComponent } from 'obsidian';
-import { errorText, t } from '../i18n';
+import { Notice, Platform, PluginSettingTab, SecretComponent, Setting } from 'obsidian';
+import type { App } from 'obsidian';
+import { errorText, setLanguage, t } from '../i18n';
+import type { LanguageChoice } from '../i18n';
 import type PromptAgentStudioPlugin from '../main';
-import { isSameServer, isUsableBaseUrl } from '../providers/compatible';
+import { freeProfileId, listProfiles } from '../providers/profiles';
+import type { ProviderProfile } from '../providers/profiles';
 import { parsePrices } from '../runs/pricing';
+import { moveProblem, moveRootFolder } from '../storage/moveRoot';
+import { changelogsFolder, cleanRootFolder, movedPath, runsFolder } from '../storage/paths';
 import { checkSyncFolder } from '../sync/claudeCodeSync';
 import { TARGETS } from '../targets/registry';
 import { folderOf, setFolder } from '../targets/targetState';
-import { peekProviderKey, removeProviderKey, setProviderKey } from './providerKeys';
-import {
-	DEFAULT_CHANGELOG_FOLDER,
-	DEFAULT_MAX_OUTPUT_TOKENS,
-	DEFAULT_TIMEOUT_MINUTES,
-	PROVIDER_IDS,
-	PROVIDER_LABELS,
-	type ProviderId,
-} from './settingsSchema';
+import { ChoiceModal } from './ChoiceModal';
+import { ProviderFormModal } from './ProviderFormModal';
+import type { ProviderForm } from './ProviderFormModal';
+import { addressProblem, approveServer, bind, getProviderAccess, isApproved, peekProviderKey, secretNameOf } from './providerKeys';
+import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_TIMEOUT_MINUTES } from './settingsSchema';
 
 const FOLDER_PROBLEM_KEYS = {
 	'not-configured': 'folderNone',
 	missing: 'folderMissing',
 	'not-a-directory': 'folderNotDir',
 } as const;
-
-const MASKED_PLACEHOLDER_CHAR = '•';
-const MASKED_PLACEHOLDER = MASKED_PLACEHOLDER_CHAR.repeat(8);
 
 export default class StudioSettingTab extends PluginSettingTab {
 	constructor(
@@ -38,15 +35,212 @@ export default class StudioSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		const banner = containerEl.createDiv({ cls: 'studio-key-notice' });
-		banner.createEl('strong', { text: t('set.keysHeading') });
-		banner.createEl('p', { text: t('set.keysBody') });
+		this.renderGeneral(containerEl);
+		this.renderProviders(containerEl);
+		this.renderCosts(containerEl);
+		this.renderTargetFolders(containerEl);
+		this.renderRunLog(containerEl);
+		this.renderAdvanced(containerEl);
+	}
 
-		for (const id of PROVIDER_IDS) {
-			this.renderProviderRow(containerEl, id);
+	private renderGeneral(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl)
+			.setName(t('set.language'))
+			.setDesc(t('set.languageDesc'))
+			.addDropdown((dropdown) => {
+				dropdown.addOption('auto', t('set.languageAuto'));
+				dropdown.addOption('en', 'English');
+				dropdown.addOption('pt', 'Português (Brasil)');
+				dropdown.setValue(settings.language ?? 'auto');
+				dropdown.onChange(async (value) => {
+					settings.language = value as LanguageChoice;
+					setLanguage(settings.language);
+					await this.plugin.saveSettings();
+					new Notice(t('set.languageChanged'));
+					this.display();
+				});
+			});
+		new Setting(containerEl)
+			.setName(t('set.root'))
+			.setDesc(t('set.rootDesc'))
+			.addText((text) => {
+				text.setValue(settings.rootFolder);
+				text.inputEl.addEventListener('blur', () => {
+					const typed = text.getValue();
+					const folder = cleanRootFolder(typed);
+					if (folder === settings.rootFolder) {
+						text.setValue(folder);
+						return;
+					}
+					// The new name is only shown once it is in use.
+					text.setValue(settings.rootFolder);
+					if (typed.trim() && folder) this.askAboutFolder(folder);
+					else if (typed.trim()) new Notice(t('folder.invalid'));
+				});
+			});
+	}
+
+	private askAboutFolder(to: string): void {
+		const { settings } = this.plugin;
+		const from = settings.rootFolder;
+		const use = async (): Promise<void> => {
+			settings.rootFolder = to;
+			settings.changelogFolder = movedPath(settings.changelogFolder, from, to) ?? settings.changelogFolder;
+			this.plugin.applyNoteFormat(settings);
+			await this.plugin.saveSettings();
+			this.display();
+		};
+		const move = async (): Promise<void> => {
+			await moveRootFolder(this.app, this.plugin.vaultStorage, from, to);
+			await use();
+			new Notice(t('folder.moved', { folder: to }));
+		};
+		const report = (error: unknown) => new Notice(t('folder.failed', { error: errorText(error) }), 0);
+		if (!this.app.vault.getAbstractFileByPath(from)) {
+			use().catch(report);
+			return;
 		}
-		this.renderCustomProvider(containerEl);
+		const problem = moveProblem(this.app, from, to);
+		const body = t('folder.body', { from, to });
+		new ChoiceModal(this.app, { heading: t('folder.heading'), body: problem ? `${body} ${problem}` : body }, [
+			{ label: t('folder.keep'), run: () => void use().catch(report) },
+			...(problem ? [] : [{ label: t('folder.move'), main: true, run: () => void move().catch(report) }]),
+		]).open();
+	}
 
+	private renderProviders(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.providers')).setDesc(t('set.providersDesc')).setHeading();
+		for (const profile of listProfiles(settings.providers)) this.renderProvider(containerEl, profile);
+		new Setting(containerEl).addButton((btn) =>
+			btn.setButtonText(t('provider.add')).onClick(() => {
+				new ProviderFormModal(this.app, undefined, (form) => void this.addProvider(form)).open();
+			})
+		);
+	}
+
+	private renderProvider(containerEl: HTMLElement, profile: ProviderProfile): void {
+		const { settings } = this.plugin;
+		const { id, name, baseUrl } = profile;
+		const row = new Setting(containerEl).setName(name);
+		row.settingEl.addClass('studio-provider');
+		if (baseUrl) row.setDesc(baseUrl);
+
+		if (!isApproved(settings, profile)) {
+			row.setDesc(t('provider.notApproved', { address: baseUrl ?? '' }));
+			row.addButton((btn) =>
+				btn.setButtonText(t('provider.approve')).onClick(async () => {
+					approveServer(settings, profile);
+					await this.plugin.saveSettings();
+					this.display();
+				})
+			);
+		} else {
+			// Obsidian's own picker: chooses a secret of the keychain or creates one. Only its name comes here.
+			row.addComponent((el) =>
+				new SecretComponent(this.app, el).setValue(secretNameOf(this.app, settings, id)).onChange(async (secret) => {
+					bind(settings, id, { secret: secret ?? '' });
+					await this.plugin.saveSettings();
+				})
+			);
+			const status = containerEl.createDiv({ cls: 'studio-provider-status' });
+			row.addButton((btn) =>
+				btn.setButtonText(t('provider.test')).onClick(async () => {
+					btn.setDisabled(true);
+					status.removeClass('is-error');
+					status.setText(t('provider.testing'));
+					const result = await this.testProvider(profile);
+					status.setText(result.text);
+					status.toggleClass('is-error', !result.ok);
+					btn.setDisabled(false);
+				})
+			);
+			// A key saved by 1.0 on another computer: present, but unreadable here.
+			if (settings.providerKeys[id] !== undefined && peekProviderKey(this.app, settings, id) === null) {
+				row.setDesc(t('set.legacyKey', { provider: name }));
+				row.addExtraButton((btn) =>
+					btn
+						.setIcon('trash')
+						.setTooltip(t('set.removeKey'))
+						.onClick(async () => {
+							delete settings.providerKeys[id];
+							await this.plugin.saveSettings();
+							this.display();
+						})
+				);
+			}
+		}
+		if (!baseUrl) return;
+		row.addExtraButton((btn) =>
+			btn
+				.setIcon('pencil')
+				.setTooltip(t('provider.edit'))
+				.onClick(() => new ProviderFormModal(this.app, profile, (form) => void this.editProvider(profile, form)).open())
+		);
+		row.addExtraButton((btn) =>
+			btn
+				.setIcon('trash')
+				.setTooltip(t('provider.remove'))
+				.onClick(() => {
+					const question = { heading: t('provider.remove'), body: t('provider.removeBody', { provider: name }) };
+					new ChoiceModal(this.app, question, [
+						{ label: t('provider.remove'), run: () => void this.removeProvider(id) },
+					]).open();
+				})
+		);
+	}
+
+	private async testProvider(profile: ProviderProfile): Promise<{ ok: boolean; text: string }> {
+		const access = getProviderAccess(this.app, this.plugin.settings, profile.id);
+		if (!access.ok) {
+			const text = addressProblem(access.missing) ?? t('provider.chooseKey');
+			return { ok: false, text: text.replace(/^Prompt and Agent Studio: /, '') };
+		}
+		const result = await this.plugin.modelCatalog.test(access.profile, access.apiKey);
+		return result.ok
+			? { ok: true, text: t('provider.connected', { count: result.models }) }
+			: { ok: false, text: t('provider.failed', { error: result.error }) };
+	}
+
+	private async addProvider({ preset, name, baseUrl }: ProviderForm): Promise<void> {
+		const { settings } = this.plugin;
+		const providers = settings.providers ?? [];
+		const profile: ProviderProfile = { id: freeProfileId(providers, preset ?? name), name, format: 'compatible', baseUrl };
+		settings.providers = [...providers, profile];
+		// A new server starts without a key, even if an old one with the same id left a choice behind.
+		bind(settings, profile.id, { secret: '' });
+		approveServer(settings, profile);
+		await this.plugin.saveSettings();
+		this.display();
+	}
+
+	private async editProvider(profile: ProviderProfile, { name, baseUrl }: ProviderForm): Promise<void> {
+		const { settings } = this.plugin;
+		const edited = { ...profile, name, baseUrl };
+		settings.providers = (settings.providers ?? []).map((other) => (other.id === profile.id ? edited : other));
+		if (!isApproved(settings, edited)) {
+			// The key was chosen for the other server.
+			if (secretNameOf(this.app, settings, profile.id)) new Notice(t('provider.keyReset'), 0);
+			bind(settings, profile.id, { secret: '' });
+			approveServer(settings, edited);
+		}
+		await this.plugin.saveSettings();
+		this.display();
+	}
+
+	private async removeProvider(id: string): Promise<void> {
+		const { settings } = this.plugin;
+		settings.providers = (settings.providers ?? []).filter((profile) => profile.id !== id);
+		const { [id]: _removed, ...bindings } = settings.providerBindings ?? {};
+		settings.providerBindings = bindings;
+		await this.plugin.saveSettings();
+		this.display();
+	}
+
+	private renderAdvanced(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.advanced')).setHeading();
 		this.renderNumberSetting(containerEl, 'requestTimeoutMinutes', {
 			name: t('set.timeout'),
 			desc: t('set.timeoutDesc', { default: DEFAULT_TIMEOUT_MINUTES }),
@@ -59,10 +253,20 @@ export default class StudioSettingTab extends PluginSettingTab {
 			placeholder: DEFAULT_MAX_OUTPUT_TOKENS,
 			max: 1_000_000,
 		});
-
-		this.renderRunLog(containerEl);
-		this.renderTargetFolders(containerEl);
 		this.renderChangelogSettings(containerEl);
+		new Setting(containerEl)
+			.setName(t('set.noteLanguage'))
+			.setDesc(t('set.noteLanguageDesc'))
+			.addDropdown((dropdown) => {
+				dropdown.addOption('en', 'English (description, destinations)');
+				dropdown.addOption('pt', 'Português (descricao, destinos)');
+				dropdown.setValue(settings.noteLanguage);
+				dropdown.onChange(async (value) => {
+					settings.noteLanguage = value === 'pt' ? 'pt' : 'en';
+					this.plugin.applyNoteFormat(settings);
+					await this.plugin.saveSettings();
+				});
+			});
 	}
 
 	/**
@@ -100,10 +304,10 @@ export default class StudioSettingTab extends PluginSettingTab {
 			.setName(t('set.changelogFolder'))
 			.setDesc(t('set.changelogFolderDesc'))
 			.addText((text) => {
-				text.setPlaceholder(DEFAULT_CHANGELOG_FOLDER);
+				text.setPlaceholder(changelogsFolder());
 				text.setValue(this.plugin.settings.changelogFolder);
 				text.inputEl.addEventListener('blur', () => {
-					const value = text.getValue().trim() || DEFAULT_CHANGELOG_FOLDER;
+					const value = text.getValue().trim() || changelogsFolder();
 					text.setValue(value);
 					this.plugin.settings.changelogFolder = value;
 					void this.plugin.saveSettings();
@@ -114,46 +318,23 @@ export default class StudioSettingTab extends PluginSettingTab {
 		renderStatus(this.plugin.settings.changelogFolder);
 	}
 
-	/** Address of the OpenAI-compatible server. Its key is optional, hence the separate row. */
-	private renderCustomProvider(containerEl: HTMLElement): void {
-		const { settings } = this.plugin;
-		new Setting(containerEl)
-			.setName(t('set.customUrl'))
-			.setDesc(t('set.customUrlDesc'))
-			.addText((text) => {
-				text.setPlaceholder('http://localhost:11434/v1');
-				text.setValue(settings.customBaseUrl ?? '');
-				text.inputEl.addEventListener('blur', () => {
-					const typed = text.getValue().trim();
-					if (typed && !isUsableBaseUrl(typed)) {
-						new Notice(t('set.customUrlInvalid'));
-						text.setValue(settings.customBaseUrl ?? '');
-						return;
-					}
-					const previous = settings.customBaseUrl;
-					settings.customBaseUrl = typed;
-					void this.plugin.saveSettings();
-					// The key was given for the other server.
-					if (previous && typed && !isSameServer(previous, typed) && peekProviderKey(this.app, settings, 'custom')) {
-						removeProviderKey(this.app, 'custom');
-						new Notice(t('set.customKeyRemoved'), 0);
-						this.display();
-					}
-				});
-			});
-	}
-
 	private renderRunLog(containerEl: HTMLElement): void {
 		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.testsHeading')).setHeading();
 		new Setting(containerEl)
 			.setName(t('set.recordRuns'))
-			.setDesc(t('set.recordRunsDesc'))
+			.setDesc(t('set.recordRunsDesc', { folder: runsFolder() }))
 			.addToggle((toggle) =>
 				toggle.setValue(settings.recordRuns === true).onChange(async (on) => {
 					settings.recordRuns = on;
 					await this.plugin.saveSettings();
 				})
 			);
+	}
+
+	private renderCosts(containerEl: HTMLElement): void {
+		const { settings } = this.plugin;
+		new Setting(containerEl).setName(t('set.costsHeading')).setHeading();
 		new Setting(containerEl)
 			.setName(t('set.prices'))
 			.setDesc(t('set.pricesDesc'))
@@ -230,98 +411,6 @@ export default class StudioSettingTab extends PluginSettingTab {
 				statusEl.toggleClass('is-error', !check.ok && check.reason !== 'not-configured');
 			};
 			renderStatus(folderOf(settings, id));
-		}
-	}
-
-	/** Masked input, reveal toggle and remove button. Reveal always resets on the next `display()`. */
-	private renderProviderRow(containerEl: HTMLElement, id: ProviderId): void {
-		const label = PROVIDER_LABELS[id];
-		const { settings } = this.plugin;
-		const currentKey = () => peekProviderKey(this.app, settings, id);
-		// A key saved by 1.0 on another computer: present, but unreadable here.
-		const hasStoredKey = () => currentKey() !== null || settings.providerKeys[id] !== undefined;
-		let revealed = false;
-		let textComponent: TextComponent | undefined;
-		let removeBtn: ExtraButtonComponent | undefined;
-
-		const setting = new Setting(containerEl).setName(t('set.apiKey', { provider: label }));
-		if (currentKey() === null && settings.providerKeys[id] !== undefined) {
-			setting.setDesc(t('set.legacyKey', { provider: label }));
-		}
-
-		setting.addText((text) => {
-			textComponent = text;
-			text.inputEl.type = 'password';
-			text.inputEl.autocomplete = 'off';
-			text.setPlaceholder(t('set.notConfigured'));
-			if (currentKey() !== null) text.setValue(MASKED_PLACEHOLDER);
-			// The mask is a literal string, so editing it in place would save a
-			// corrupted key. Clearing on focus leaves "type a new key" as the
-			// only natural interaction; blur puts the mask back.
-			text.inputEl.addEventListener('focus', () => {
-				if (text.getValue() === MASKED_PLACEHOLDER) text.setValue('');
-			});
-			text.inputEl.addEventListener('blur', () => {
-				if (text.getValue() === '' && currentKey() !== null) text.setValue(MASKED_PLACEHOLDER);
-			});
-			text.onChange(async (value) => {
-				await this.saveProviderKey(id, value);
-				removeBtn?.setDisabled(!hasStoredKey());
-			});
-		});
-
-		setting.addExtraButton((btn) => {
-			btn.setIcon('eye').setTooltip(t('set.showKey'));
-			btn.onClick(() => {
-				revealed = !revealed;
-				const key = currentKey();
-				textComponent?.setValue(revealed ? (key ?? '') : key === null ? '' : MASKED_PLACEHOLDER);
-				if (textComponent) textComponent.inputEl.type = revealed ? 'text' : 'password';
-				btn.setIcon(revealed ? 'eye-off' : 'eye');
-			});
-		});
-
-		setting.addExtraButton((btn) => {
-			removeBtn = btn;
-			btn.setIcon('trash').setTooltip(t('set.removeKey'));
-			btn.setDisabled(!hasStoredKey());
-			btn.onClick(async () => {
-				if (!hasStoredKey()) return;
-				await this.clearProviderKey(id);
-				new Notice(t('set.keyRemoved', { provider: label }));
-				this.display();
-			});
-		});
-	}
-
-	private async clearProviderKey(id: ProviderId): Promise<void> {
-		removeProviderKey(this.app, id);
-		await this.dropLegacyKey(id);
-	}
-
-	private async dropLegacyKey(id: ProviderId): Promise<void> {
-		if (this.plugin.settings.providerKeys[id] === undefined) return;
-		delete this.plugin.settings.providerKeys[id];
-		await this.plugin.saveSettings();
-	}
-
-	/** Never puts the key itself in a Notice or log. */
-	private async saveProviderKey(id: ProviderId, value: string): Promise<void> {
-		const provider = PROVIDER_LABELS[id];
-		const trimmed = value.trim();
-		try {
-			if (!trimmed) {
-				await this.clearProviderKey(id);
-				return;
-			}
-			if (trimmed.includes(MASKED_PLACEHOLDER_CHAR)) {
-				new Notice(t('set.keyMasked', { provider }));
-				return;
-			}
-			setProviderKey(this.app, id, trimmed);
-			await this.dropLegacyKey(id);
-		} catch (error) {
-			new Notice(t('set.keySaveFailed', { provider, error: errorText(error) }));
 		}
 	}
 }

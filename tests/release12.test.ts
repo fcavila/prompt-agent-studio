@@ -5,6 +5,7 @@ import { t } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import type { MessageKey } from '../src/i18n/en';
 import { ptBR } from '../src/i18n/ptBR';
+import { findProfile, listProfiles } from '../src/providers/profiles';
 import { ModelCatalog, PROVIDER_MODELS, parseModelList } from '../src/providers/models';
 import { executeRun } from '../src/runs/executeRun';
 import { appendRun, clearInterruptedRuns, insertPlaceholder, replacePlaceholder } from '../src/runs/responseSection';
@@ -80,7 +81,7 @@ describe('responseSection', () => {
 });
 
 describe('executeRun', () => {
-	const request = { provider: 'google' as const, model: 'm', apiKey: 'a+b/c', prompt: 'p', settings: DEFAULT_SETTINGS };
+	const request = { profile: findProfile([], 'google')!, model: 'm', apiKey: 'a+b/c', prompt: 'p', settings: DEFAULT_SETTINGS };
 
 	it('survives an error page that is not JSON', async () => {
 		requestUrl.mockResolvedValueOnce({
@@ -126,18 +127,18 @@ describe('model catalog', () => {
 
 	it('asks the provider once a day, and falls back to the built-in list on failure', async () => {
 		const app = new App();
-		const catalog = new ModelCatalog(asApp(app), () => 'key');
+		const catalog = new ModelCatalog(asApp(app), (id) => ({ profile: findProfile([], id)!, apiKey: 'key' }));
 		requestUrl.mockRejectedValueOnce(new Error('offline'));
-		expect(await catalog.list('anthropic')).toEqual(PROVIDER_MODELS.anthropic);
+		expect(await catalog.list(findProfile([], 'anthropic')!)).toEqual(PROVIDER_MODELS.anthropic);
 
 		requestUrl.mockResolvedValue({ status: 200, json: { data: [{ id: 'claude-x', display_name: 'X' }] } });
-		await catalog.list('anthropic');
-		expect(await catalog.list('anthropic')).toEqual([{ id: 'claude-x', label: 'X' }]);
+		await catalog.list(findProfile([], 'anthropic')!);
+		expect(await catalog.list(findProfile([], 'anthropic')!)).toEqual([{ id: 'claude-x', label: 'X' }]);
 		expect(requestUrl).toHaveBeenCalledTimes(2);
 	});
 
 	it('makes no request without a key', async () => {
-		await new ModelCatalog(asApp(new App()), () => null).list('openai');
+		await new ModelCatalog(asApp(new App()), () => null).list(findProfile([], 'openai')!);
 		expect(requestUrl).not.toHaveBeenCalled();
 	});
 });
@@ -149,21 +150,22 @@ describe('ProviderModelModal', () => {
 	it('keeps the note\'s current model even when no list contains it', async () => {
 		const onSubmit = jest.fn();
 		const modal = new ProviderModelModal(asApp(new App()), onSubmit, {
+			profiles: listProfiles(),
 			initial: { provider: 'google', model: 'my-tuned-model' },
 			loadModels: () => Promise.resolve([{ id: 'gemini-x', label: 'X' }]),
 		});
 		modal.open();
 		await flush();
-		rows(modal)[3]?.components[1]?.onClickHandler?.();
+		rows(modal)[4]?.components[1]?.onClickHandler?.();
 		expect(onSubmit.mock.calls).toEqual([[{ provider: 'google', model: 'my-tuned-model' }]]);
 	});
 
 	it('a typed ID wins over the list', () => {
 		const onSubmit = jest.fn();
-		const modal = new ProviderModelModal(asApp(new App()), onSubmit);
+		const modal = new ProviderModelModal(asApp(new App()), onSubmit, { profiles: listProfiles() });
 		modal.open();
-		void rows(modal)[2]?.components[0]?.onChangeHandler?.(' gpt-next ');
-		rows(modal)[3]?.components[1]?.onClickHandler?.();
+		void rows(modal)[3]?.components[0]?.onChangeHandler?.(' gpt-next ');
+		rows(modal)[4]?.components[1]?.onClickHandler?.();
 		expect(onSubmit.mock.calls).toEqual([[{ provider: 'openai', model: 'gpt-next' }]]);
 	});
 });

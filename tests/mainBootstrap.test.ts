@@ -21,8 +21,8 @@ import { PromptIndex } from '../src/search/promptIndex';
  * `onload()` down a second time.
  */
 
-const BASES_FOLDER = 'Agentes de IA';
-const EXAMPLE_BASE_PATH = 'Agentes de IA/prompt-agent-studio.base';
+const BASES_FOLDER = 'AI Studio';
+const EXAMPLE_BASE_PATH = 'AI Studio/prompt-agent-studio.base';
 
 /** Flushes a handful of microtask ticks — same helper/convention as tests/mainChangelogWiring.test.ts. */
 async function flushMicrotasks(): Promise<void> {
