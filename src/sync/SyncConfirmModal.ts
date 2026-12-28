@@ -1,20 +1,16 @@
-/**
- * Yes/no dialog for every step that could lose or leak something: overwriting
- * a file that changed outside the plugin, removing the file a renamed note
- * left behind, and writing what looks like a key. It only answers a boolean.
- */
+/** Yes/no dialog before an undo replaces or deletes a file. It only answers a boolean. */
 
 import { Modal, Setting } from 'obsidian';
 import type { App } from 'obsidian';
 import { t } from '../i18n';
 import { renderDiff } from '../views/renderDiff';
 
-export type SyncConfirmKind = 'overwrite' | 'remove' | 'secret';
+export type SyncConfirmKind = 'restore' | 'delete';
 
 export interface SyncConfirmDetails {
 	change?: { current: string; next: string };
-	/** The start of the credential found. */
-	sample?: string;
+	/** The file is no longer as the sync left it. */
+	changedSince?: boolean;
 }
 
 export class SyncConfirmModal extends Modal {
@@ -24,7 +20,7 @@ export class SyncConfirmModal extends Modal {
 		app: App,
 		private targetPath: string,
 		private onSubmit: (confirmed: boolean) => void,
-		private kind: SyncConfirmKind = 'overwrite',
+		private kind: SyncConfirmKind = 'restore',
 		private details: SyncConfirmDetails = {}
 	) {
 		super(app);
@@ -33,22 +29,17 @@ export class SyncConfirmModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl, kind, details } = this;
-		contentEl.createEl('h2', { text: t(`sync.${kind}Heading`) });
-		contentEl.createEl('p', {
-			text: t(`sync.${kind}Body`, { path: this.targetPath, sample: details.sample ?? '' }),
-		});
+		contentEl.createEl('h2', { text: t(`undo.${kind}Heading`) });
+		contentEl.createEl('p', { text: t(`undo.${kind}Body`, { path: this.targetPath }) });
+		if (details.changedSince) contentEl.createEl('p', { cls: 'studio-warning', text: t('undo.changedSince') });
 		if (details.change) renderDiff(contentEl, details.change.current, details.change.next);
 
 		// The risky action is never the first thing under the cursor.
 		new Setting(contentEl)
-			.addButton((btn) =>
-				btn.setButtonText(t(kind === 'remove' ? 'sync.keep' : 'ui.cancel')).onClick(() => {
-					this.close();
-				})
-			)
+			.addButton((btn) => btn.setButtonText(t('ui.cancel')).onClick(() => this.close()))
 			.addButton((btn) =>
 				btn
-					.setButtonText(t(`sync.${kind}`))
+					.setButtonText(t(`undo.${kind}`))
 					.setWarning()
 					.onClick(() => {
 						this.submitted = true;

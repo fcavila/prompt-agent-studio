@@ -10,7 +10,7 @@ Desktop only. Requires Obsidian 1.11.4 or later. The interface is in English or 
 
 - **Network:** the plugin only connects to the provider you choose, to run prompts and tests and to list models: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) or a provider you add, at the address shown in the settings. The text of the prompt is sent to that provider. When you click **Update prices**, it also downloads the public price list of the LiteLLM project (`raw.githubusercontent.com`); nothing about you or your vault is sent. There is no telemetry.
 - **Accounts:** AI providers require your own account and API key, and may charge for use under their own terms. Models that run on your computer need neither. Organizing notes, versions and destinations needs no account.
-- **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders.
+- **Files outside the vault:** when it syncs, imports or shows the state of a destination, the plugin reads and writes files in the folders and instruction files you configure, because that is where each tool looks for agents and skills. It does not create those folders. The settings also check whether each tool's usual folder exists in your home folder, and importing a skill reads the other files in its folder to warn about programs and hidden text.
 - **API keys** stay in Obsidian's keychain, on each device, outside the files of the vault. The plugin saves only the name of the key you choose. If the address of a provider changes, or arrives from another device, nothing is sent to it until you approve it.
 
 ## Installation
@@ -99,7 +99,7 @@ A new installation uses the folder `AI Studio` and names Properties, headings an
 
 ## Destinations
 
-Enter the folder of each tool in the settings.
+Enter the folder of each tool in the settings. When the tool's usual folder already exists on this computer, a button fills it in. The `.agents/skills` folder is shared by several tools, including Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode and Goose.
 
 | Destination | File written | Own properties |
 |---|---|---|
@@ -108,14 +108,18 @@ Enter the folder of each tool in the settings.
 | GitHub Copilot | `<name>.agent.md` | `copilot_tools`, `copilot_model`, `copilot_target`, `copilot_disable_model_invocation`, `copilot_user_invocable` |
 | Gemini CLI | `<name>.md` | `gemini_tools`, `gemini_model`, `gemini_temperature`, `gemini_max_turns`, `gemini_timeout_mins` |
 | Cursor | `<name>.md` | `cursor_model`, `cursor_readonly`, `cursor_background` |
-| Skills (Claude Code and `.agents`) | `<name>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; Claude Code only: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
+| OpenCode | `<name>.md` | `opencode_mode`, `opencode_model`, `opencode_steps`, `opencode_hidden`, `opencode_color` |
+| Goose | `<name>.md` | `goose_model` |
+| Skills (Claude Code, `.agents` and Cline) | `<name>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; Claude Code only: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
 
 - The property `description` (or `descricao`) is the description in every destination, and `destinations` (or `destinos`) holds the chosen destinations. An empty property is left out of the file. Models and tools are never converted between platforms.
-- If a file changed outside the plugin, you see the difference before it is overwritten.
+- **Before writing**, a list shows every new, changed or blocked file, with the differences. Only what you leave on is written. Files changed outside the plugin, and texts that seem to contain a key, start off.
+- **Sync all notes** does the same for every agent, skill and instructions note.
+- **Undo sync** brings back earlier content. The last 10 changes of each file are kept in Obsidian's local storage on this device, outside the vault.
 - Two notes with the same name cannot write to the same file: the second is blocked.
-- After you rename a note, the plugin asks before deleting the old file, and only if that file was not changed.
+- After you rename a note, the list offers to delete the old file, but only if that file was not changed.
 - Instructions take up a marked section of the file. The rest of the file is not touched.
-- When importing, items that run commands or skip permissions start unchecked.
+- When importing, items that run commands, skip permissions, come with programs or have invisible characters start unchecked. This is a help, not a guarantee: read what comes from others.
 
 ## Development
 

@@ -9,7 +9,7 @@
  *
  * `fs`/`path`/`crypto` imports MUST stay lazy (inside each function body),
  * never top-level — same discipline as `src/settings/secretStore.ts`. The `Platform.isDesktopApp` gate is the
- * CALLER's responsibility (`targets/syncTarget.ts`), not this module's —
+ * CALLER's responsibility (`targets/applySync.ts`), not this module's —
  * this file has no `obsidian` import, and is
  * independently unit-testable against a real filesystem, same discipline as
  * `src/storage/slugify.ts`.
@@ -93,7 +93,7 @@ export function hashContent(content: string): string {
  * reloads a subagent within seconds of any change to `.claude/agents/`)
  * never observes a half-written file. On any failure the tmp file is
  * best-effort removed and the error is RE-THROWN — this module never emits
- * a `Notice`; the orchestrator (`targets/syncTarget.ts`) is the layer that
+ * a `Notice`; the orchestrator (`targets/applySync.ts`) is the layer that
  * has `Notice` access and turns this throw into a named `write-failed`
  * refusal (T-8-05, RESEARCH.md Pitfall 2 — Windows can EPERM/EBUSY a rename
  * over a file another process has open).
@@ -189,15 +189,58 @@ export function listFiles(folder: string): string[] {
 	return found.sort();
 }
 
+const MAX_LISTED_FILES = 300;
+
+/** Every file under `folder`, `/`-separated. Links are listed, not followed. `complete` is false when there were too many. */
+export function listTree(folder: string): { files: string[]; complete: boolean } {
+	const fs = lazyFs();
+	const path = lazyPath();
+	const files: string[] = [];
+	const pending = [''];
+	let visited = 0;
+	for (let inside = pending.pop(); inside !== undefined; inside = pending.pop()) {
+		if (++visited > MAX_LISTED_FILES) return { files, complete: false };
+		for (const entry of fs.readdirSync(path.join(folder, inside), { withFileTypes: true })) {
+			const relative = inside ? `${inside}/${entry.name}` : entry.name;
+			if (entry.isDirectory()) pending.push(relative);
+			else if (files.length < MAX_LISTED_FILES) files.push(relative);
+			else return { files, complete: false };
+		}
+	}
+	return { files: files.sort(), complete: true };
+}
+
+/** The text of a file, or `undefined` when it is a link, too large to inspect, or not text. */
+export function readSmallText(targetPath: string, maxBytes: number): string | undefined {
+	const fs = lazyFs();
+	const stat = fs.lstatSync(targetPath);
+	if (!stat.isFile() || stat.size > maxBytes) return undefined;
+	const text = fs.readFileSync(targetPath, 'utf8');
+	return text.includes('\0') ? undefined : text;
+}
+
+export function folderNameOf(targetPath: string): string {
+	return lazyPath().dirname(targetPath);
+}
+
+/** A folder inside the user's home, when it exists. */
+export function existingHomeFolder(relativePath: string): string | undefined {
+	// eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load, see file doc comment
+	const os = require('os') as typeof import('os');
+	const folder = lazyPath().join(os.homedir(), ...relativePath.split('/'));
+	return lazyFs().statSync(folder, { throwIfNoEntry: false })?.isDirectory() ? folder : undefined;
+}
+
 /**
  * Deletes one file the plugin itself wrote; the caller has already checked its
  * content and asked the user. A skill's own folder goes too, but only when
  * nothing else is left in it.
  */
-export function removeTargetFile(targetPath: string, folder: string): void {
+export function removeTargetFile(targetPath: string, folder?: string): void {
 	const fs = lazyFs();
 	const path = lazyPath();
 	fs.rmSync(targetPath);
+	if (folder === undefined) return;
 	const parent = path.dirname(targetPath);
 	if (path.dirname(parent) === path.resolve(folder) && fs.readdirSync(parent).length === 0) fs.rmdirSync(parent);
 }

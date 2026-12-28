@@ -13,6 +13,8 @@ export interface StudioViewActions {
 	open(file: TFile): void;
 	/** Refreshes the panel by itself when it ends. */
 	sync(file: TFile): Promise<void>;
+	syncAll(): Promise<void>;
+	showHistory(): void;
 	editDestinations(file: TFile): void;
 	showChange(status: DestinationStatus): void;
 	showIssues(item: LibraryItem): void;
@@ -65,6 +67,8 @@ export class StudioView extends ItemView {
 			this.renderList();
 		});
 		this.iconButton(toolbar, 'refresh-cw', t('panel.refresh'), () => void this.refresh());
+		this.iconButton(toolbar, 'folder-sync', t('cmd.syncAll'), () => void this.actions.syncAll());
+		this.iconButton(toolbar, 'undo-2', t('cmd.undoSync'), () => this.actions.showHistory());
 		this.iconButton(toolbar, 'download', t('cmd.import'), () => this.actions.importFiles());
 		this.listEl = contentEl.createDiv();
 

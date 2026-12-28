@@ -12,7 +12,8 @@ export interface SensitiveItem {
 
 /**
  * Every quantifier is bounded or cannot overlap its neighbour, so a long text
- * stays linear. When a pattern has a group, only the group is the value.
+ * stays linear. When a pattern has a group, only the group is the value. No
+ * lookbehind: iOS before 16.4 cannot load a file that has one.
  */
 const PATTERNS: ReadonlyArray<{ kind: SensitiveKind; pattern: RegExp; valid?: (value: string) => boolean }> = [
 	...SECRET_PATTERNS.map((pattern) => ({ kind: 'SECRET' as const, pattern })),
@@ -20,11 +21,11 @@ const PATTERNS: ReadonlyArray<{ kind: SensitiveKind; pattern: RegExp; valid?: (v
 	{ kind: 'PASSWORD', pattern: /[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@]{1,100}:([^\s/@]{1,200})@/i },
 	{ kind: 'PASSWORD', pattern: /(?:password|passwd|passphrase|pwd|senha)["']?[ \t]{0,5}[:=][ \t]{0,5}["']?([^\s"'`]{4,200})/i },
 	{ kind: 'EMAIL', pattern: /[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){1,8}/i },
-	{ kind: 'CPF', pattern: /(?<![\d.-])\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/, valid: isCpf },
+	{ kind: 'CPF', pattern: /(?:^|[^\d.-])(\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)/, valid: isCpf },
 	// Since 2026 a CNPJ may have letters. Those are only recognized with punctuation: 14 loose characters are too common.
 	{
 		kind: 'CNPJ',
-		pattern: /(?<![A-Z\d.-])(?:\d{14}|[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})(?!\d)/i,
+		pattern: /(?:^|[^A-Z\d.-])(\d{14}|[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2})(?!\d)/i,
 		valid: isCnpj,
 	},
 ];

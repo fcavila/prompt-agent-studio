@@ -102,7 +102,7 @@ Se o endereço de um provedor mudar, ou chegar de outro dispositivo, nada é env
 
 ## Destinos
 
-Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas pastas.
+Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas pastas. Quando a pasta usual da ferramenta já existe neste computador, um botão preenche o caminho. A pasta `.agents/skills` é compartilhada por várias ferramentas, entre elas Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode e Goose.
 
 | Destino | Arquivo gravado | Properties próprias |
 |---|---|---|
@@ -111,22 +111,26 @@ Informe a pasta de cada ferramenta nas configurações. O plugin não cria essas
 | GitHub Copilot | `<nome>.agent.md` | `copilot_tools`, `copilot_model`, `copilot_target`, `copilot_disable_model_invocation`, `copilot_user_invocable` |
 | Gemini CLI | `<nome>.md` | `gemini_tools`, `gemini_model`, `gemini_temperature`, `gemini_max_turns`, `gemini_timeout_mins` |
 | Cursor | `<nome>.md` | `cursor_model`, `cursor_readonly`, `cursor_background` |
-| Skills (Claude Code e `.agents`) | `<nome>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; só no Claude Code: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
+| OpenCode | `<nome>.md` | `opencode_mode`, `opencode_model`, `opencode_steps`, `opencode_hidden`, `opencode_color` |
+| Goose | `<nome>.md` | `goose_model` |
+| Skills (Claude Code, `.agents` e Cline) | `<nome>/SKILL.md` | `skill_license`, `skill_compatibility`, `skill_allowed_tools`; só no Claude Code: `cc_when_to_use`, `cc_argument_hint`, `cc_disable_model_invocation`, `cc_user_invocable`, `cc_disallowed_tools`, `cc_model`, `cc_effort`, `cc_context`, `cc_agent`, `cc_paths` |
 
 - A Property `descricao` (ou `description`) vira a descrição em todos os destinos. Uma Property própria vazia fica fora do arquivo, e vale o padrão da ferramenta. Modelos e ferramentas nunca são convertidos de uma plataforma para outra.
 - A Property `destinos` (ou `destinations`) guarda a escolha. Sem ela, um agente vai para a ferramenta indicada em `platform`.
 - Campos e comentários TOML que o plugin não gerencia são mantidos quando ele regrava um arquivo. Comentários no cabeçalho YAML se perdem.
-- Se o arquivo mudou fora do plugin, você vê a diferença antes de sobrescrever. Se ele mudar de novo com a janela aberta, ela reaparece com o conteúdo novo.
+- **Antes de gravar**, uma lista mostra cada arquivo novo, alterado ou bloqueado, com as diferenças. Só o que ficar ligado é gravado. Arquivos que mudaram fora do plugin e textos que parecem ter uma chave vêm desligados. Se algo mudar com a lista aberta, ela reaparece com o conteúdo novo.
+- **Sincronizar tudo** faz o mesmo com todas as notas de agente, skill e instruções.
+- **Desfazer sincronização** traz de volta o conteúdo anterior. As últimas 10 mudanças de cada arquivo ficam no armazenamento local do Obsidian, neste dispositivo e fora do cofre.
 - Duas notas com o mesmo nome não gravam no mesmo arquivo: o plugin bloqueia a segunda e diz qual é a primeira.
-- Depois de renomear uma nota, o plugin pergunta se pode apagar o arquivo antigo, e só se ele não foi alterado.
+- Depois de renomear uma nota, a lista oferece apagar o arquivo antigo, e só se ele não foi alterado.
 - Instruções ocupam um trecho marcado do arquivo. O resto do arquivo não é tocado.
-- Ao importar, itens que executam comandos ou dispensam permissões vêm desmarcados. Leia o arquivo antes de marcar.
+- Ao importar, itens que executam comandos, dispensam permissões, trazem programas ou têm caracteres invisíveis vêm desmarcados. É uma ajuda, não uma garantia: leia o que vier de outras pessoas.
 
 ## Rede, contas e arquivos externos
 
 - **Rede:** o plugin só se conecta ao provedor que você escolher, para rodar prompts e testes e para listar modelos: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), Google (`generativelanguage.googleapis.com`) ou um provedor que você adicionar, no endereço que aparece nas configurações. Quando você clica em **Atualizar preços**, ele também baixa a lista pública de preços do projeto LiteLLM (`raw.githubusercontent.com`), sem enviar nada sobre você ou o cofre. Não há telemetria.
 - **Contas:** provedores de IA exigem uma conta e uma chave de API suas, e podem cobrar pelo uso conforme as regras deles. Modelos que rodam no seu computador não exigem nada disso. Organizar notas, versões e destinos não exige conta.
-- **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills.
+- **Arquivos fora do cofre:** ao sincronizar, importar ou mostrar o estado dos destinos, o plugin lê e grava arquivos nas pastas e nos arquivos de instruções que você configurar, porque é ali que cada ferramenta procura agentes e skills. As configurações também verificam se a pasta usual de cada ferramenta existe na sua pasta de usuário, e importar uma skill lê os outros arquivos da pasta dela, para avisar sobre programas e texto escondido.
 
 ## Chaves e dados
 

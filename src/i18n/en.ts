@@ -166,14 +166,7 @@ export const en = {
 		"This note's filename would resolve outside the configured folder ({folder}) — rename the note before syncing.",
 	'sync.readFailed': 'Could not read {path} ({error}).',
 	'sync.writeFailed': 'Could not write {path} ({error}).',
-	'sync.cancelled': 'Sync cancelled — {path} was left untouched.',
 	'sync.done': 'Synchronized: {path}',
-	'sync.oldRemoved': 'Removed the previous file: {path}',
-	'sync.overwriteHeading': 'File changed since the last sync',
-	'sync.overwrite': 'Overwrite',
-	'sync.removeHeading': 'Remove the previous file?',
-	'sync.remove': 'Remove file',
-	'sync.keep': 'Keep file',
 
 	// Settings
 	'set.legacyKey':
@@ -241,20 +234,10 @@ export const en = {
 		'The {target} folder does not exist: {folder}. Create it yourself or fix the path in Settings.',
 	'sync.notDirectory':
 		'The {target} path is not a folder: {folder}.',
-	'sync.doneNoDescription':
-		'Synchronized: {path} — heads up: the "{property}" Property is empty, so the tool cannot tell when to use this agent.',
 	'sync.oldKept':
 		'The previous file is still there: {path}. The tool will load both until you delete it.',
-	'sync.overwriteBody':
-		'{path} was created or modified outside Prompt and Agent Studio since the last sync. These are the lines that would change:',
-	'sync.removeBody':
-		'This note was renamed. The file from its previous name is still at {path}, unchanged since the plugin wrote it. If you keep it, the tool will load both.',
-	'sync.secretHeading':
-		'Is there a key in this text?',
 	'sync.secretBody':
 		'The text contains something that looks like an access key ({sample}). It would be written to {path}, outside the vault, where it may end up in a repository.',
-	'sync.secret':
-		'Write anyway',
 	'instructions.heading':
 		'Files for these instructions',
 	'instructions.explain':
@@ -768,6 +751,108 @@ export const en = {
 		'Record only numbers',
 	'set.metricsOnlyDesc':
 		'Run and test notes keep the model, tokens, time, cost and results, without the prompts, answers, variables or criteria.',
+
+	// Sync preview, undo, inspection (2.1.5)
+	'cmd.syncAll':
+		'Sync all notes',
+	'cmd.undoSync':
+		'Undo sync',
+	'sync.doneMany':
+		'{count} files updated. To go back, use "Undo sync".',
+	'sync.upToDate':
+		'nothing to do, everything is already up to date.',
+	'sync.nothing':
+		'no note has a destination yet. Choose one with the command "Choose destinations".',
+	'sync.emptyDescription':
+		'The Property "{property}" is empty, so the tool does not know when to use this item.',
+	'preview.heading':
+		'Review before syncing',
+	'preview.explain':
+		'Only what is on will be written. The previous content is kept, so you can go back with "Undo sync".',
+	'preview.again':
+		'These changed while the list was open, so they were not written. Review them again.',
+	'preview.disk-changed':
+		'Changed outside the plugin',
+	'preview.disk-changedDesc':
+		'Writing replaces what is in the file now.',
+	'preview.remove':
+		'Old files of renamed notes',
+	'preview.removeDesc':
+		'Turned on, the old file is deleted after the new one is written. If it stays, the tool loads both.',
+	'preview.missing':
+		'New files',
+	'preview.missingDesc':
+		'They do not exist yet and will be created.',
+	'preview.vault-changed':
+		'Updates',
+	'preview.vault-changedDesc':
+		'Only the note changed since the last sync.',
+	'preview.blocked':
+		'Not possible yet',
+	'preview.blockedDesc':
+		'Fix the reason shown and sync again.',
+	'preview.showChange':
+		'Show changes',
+	'preview.apply':
+		'Write ({count})',
+	'undo.explain':
+		'Files changed by the plugin, newest first. The last {count} changes of each file are kept on this device only.',
+	'undo.empty':
+		'No file was changed on this device yet.',
+	'undo.unavailable':
+		'Could not read the saved copies ({error}).',
+	'undo.created':
+		'created',
+	'undo.changed':
+		'updated',
+	'undo.removed':
+		'deleted',
+	'undo.button':
+		'Undo',
+	'undo.clear':
+		'Delete copies',
+	'undo.clearDesc':
+		'Deletes the copies kept on this device. The files stay as they are.',
+	'undo.nothing':
+		'{path} is already as it was before.',
+	'undo.edited':
+		'{path} was created by the plugin but changed since, so it was not deleted. Delete it yourself if you no longer need it.',
+	'undo.moved':
+		'{path} changed while the question was open, so nothing was done. Try again.',
+	'undo.done':
+		'Undone: {path}',
+	'undo.restoreHeading':
+		'Bring back the previous content?',
+	'undo.restoreBody':
+		'{path} will have the content from before this sync. The note does not change.',
+	'undo.restore':
+		'Bring back',
+	'undo.deleteHeading':
+		'Delete the file that was created?',
+	'undo.deleteBody':
+		'{path} did not exist before this sync. The note does not change.',
+	'undo.delete':
+		'Delete file',
+	'undo.changedSince':
+		'The file changed after this sync. Those later changes would be replaced too.',
+	'import.notGuaranteed':
+		'The warnings help you decide, but they do not guarantee that a file is safe. Read what comes from others.',
+	'import.show':
+		'Read the file',
+	'import.hosts':
+		'Points to: {hosts}',
+	'import.riskPrograms':
+		'its folder has programs ({files})',
+	'import.riskUnread':
+		'files that could not be checked ({files})',
+	'import.riskTooMany':
+		'too many files to check them all',
+	'import.riskInvisible':
+		'has invisible characters, which can hide instructions ({characters})',
+	'import.andMore':
+		'and {count} more',
+	'set.useFolder':
+		'Use the folder found',
 };
 
 export type MessageKey = keyof typeof en;

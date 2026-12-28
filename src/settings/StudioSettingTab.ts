@@ -11,7 +11,7 @@ import { moveProblem, moveRootFolder } from '../storage/moveRoot';
 import { changelogsFolder, cleanRootFolder, movedPath, runsFolder } from '../storage/paths';
 import { checkSyncFolder } from '../sync/claudeCodeSync';
 import { TARGETS } from '../targets/registry';
-import { folderOf, setFolder } from '../targets/targetState';
+import { folderOf, setFolder, suggestFolder } from '../targets/targetState';
 import { ChoiceModal } from '../views/ChoiceModal';
 import { ProviderFormModal } from './ProviderFormModal';
 import type { ProviderForm } from './ProviderFormModal';
@@ -484,10 +484,23 @@ export default class StudioSettingTab extends PluginSettingTab {
 		const { settings } = this.plugin;
 		new Setting(containerEl).setName(t('set.foldersHeading')).setDesc(t('set.foldersDesc')).setHeading();
 		for (const { id, label, folderExample } of TARGETS) {
-			new Setting(containerEl)
+			const row = new Setting(containerEl)
 				.setName(label)
-				.setDesc(t('set.folderDesc', { example: folderExample }))
-				.addText((text) => {
+				.setDesc(t('set.folderDesc', { example: folderExample }));
+			const suggested = suggestFolder(settings, id);
+			if (suggested) {
+				row.addButton((btn) =>
+					btn
+						.setButtonText(t('set.useFolder'))
+						.setTooltip(suggested)
+						.onClick(async () => {
+							setFolder(settings, id, suggested);
+							await this.plugin.saveSettings();
+							this.display();
+						})
+				);
+			}
+			row.addText((text) => {
 					text.setPlaceholder(folderExample);
 					text.setValue(folderOf(settings, id));
 					text.inputEl.addEventListener('blur', () => {
@@ -496,7 +509,7 @@ export default class StudioSettingTab extends PluginSettingTab {
 						void this.plugin.saveSettings();
 						renderStatus(value);
 					});
-				});
+			});
 			const statusEl = containerEl.createDiv({ cls: 'studio-sync-folder-status' });
 			const renderStatus = (folder: string): void => {
 				const check = checkSyncFolder(folder);

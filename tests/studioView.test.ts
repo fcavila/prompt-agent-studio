@@ -30,6 +30,8 @@ async function open(load: () => Promise<LibraryItem[]>) {
 		load,
 		open: (file) => calls.push(`open ${file.basename}`),
 		sync: (file) => Promise.resolve(void calls.push(`sync ${file.basename}`)),
+		syncAll: () => Promise.resolve(void calls.push('sync all')),
+		showHistory: () => calls.push('history'),
 		editDestinations: (file) => calls.push(`destinations ${file.basename}`),
 		showChange: (status) => calls.push(`change ${status.label}`),
 		showIssues: (shown) => calls.push(`issues ${shown.issues.length}`),
@@ -53,10 +55,10 @@ describe('StudioView', () => {
 		const { click, calls } = await open(() => Promise.resolve(ITEMS));
 		click((el) => el.text === 'alfa');
 		click((el) => el.text?.startsWith('Skills: ') ?? false);
-		for (const icon of ['alert-triangle', 'map-pin', 'upload', 'download']) {
+		for (const icon of ['alert-triangle', 'map-pin', 'upload', 'download', 'folder-sync', 'undo-2']) {
 			click((el) => el.attrs['data-icon'] === icon);
 		}
-		expect(calls).toEqual(['open alfa', 'change Skills', 'issues 1', 'destinations alfa', 'sync alfa', 'import']);
+		expect(calls).toEqual(['open alfa', 'change Skills', 'issues 1', 'destinations alfa', 'sync alfa', 'import', 'sync all', 'history']);
 	});
 
 	it('filters by name', async () => {

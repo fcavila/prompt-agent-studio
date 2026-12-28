@@ -269,7 +269,7 @@ describe('syncClaudeCodeAgent', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) throw new Error('expected refusal');
-			expect(result.reason).toBe('not-agent');
+			expect(result.reason).toBe('not-syncable');
 			expect(Notice.instances.some((n) => n.message.includes('type: agent'))).toBe(true);
 			expect(fs.readdirSync(tmpDir)).toEqual([]);
 		});
@@ -290,7 +290,7 @@ describe('syncClaudeCodeAgent', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) throw new Error('expected refusal');
-			expect(result.reason).toBe('not-agent');
+			expect(result.reason).toBe('not-syncable');
 			expect(fs.readdirSync(tmpDir)).toEqual([]);
 		});
 
@@ -310,7 +310,7 @@ describe('syncClaudeCodeAgent', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) throw new Error('expected refusal');
-			expect(result.reason).toBe('wrong-platform');
+			expect(result.reason).toBe('no-destination');
 			expect(result.message).toContain('custom-gpt');
 			expect(Notice.instances.some((n) => n.message.includes('custom-gpt'))).toBe(true);
 			expect(fs.readdirSync(tmpDir)).toEqual([]);
@@ -335,7 +335,7 @@ describe('syncClaudeCodeAgent', () => {
 
 			expect(result.ok).toBe(false);
 			if (result.ok) throw new Error('expected refusal');
-			expect(result.reason).toBe('wrong-platform');
+			expect(result.reason).toBe('no-destination');
 			expect(result.message).not.toContain('undefined');
 			expect(result.message).toContain('no destination yet');
 			expect(Notice.instances.some((n) => n.message.includes('no destination yet'))).toBe(true);
@@ -538,7 +538,7 @@ describe('syncClaudeCodeAgent', () => {
 		});
 	});
 
-	it('empty descricao (Pitfall 3): sync still succeeds and the success Notice carries a non-blocking warning', async () => {
+	it('empty descricao (Pitfall 3): sync still succeeds and the preview carries a non-blocking warning', async () => {
 		const app = makeApp();
 		const raw = makeAgentRaw({ descricao: '', systemPrompt: 'Instrução de teste.' });
 		const file = await app.vault.create('Agentes de IA/Studio/silent-warning-agent.md', raw);
@@ -555,9 +555,8 @@ describe('syncClaudeCodeAgent', () => {
 		expect(result.ok).toBe(true);
 		if (!result.ok) throw new Error('expected ok:true');
 		expect(fs.existsSync(result.path)).toBe(true);
-		const successNotice = Notice.instances.find((n) => n.message.includes('Synchronized'));
-		expect(successNotice?.message).toContain('descricao');
-		expect(successNotice?.message).toContain('empty');
+		expect(result.notes.join()).toContain('descricao');
+		expect(result.notes.join()).toContain('empty');
 	});
 
 	it('non-empty descricao: the success Notice never carries the empty-descricao warning', async () => {
@@ -717,7 +716,7 @@ describe('syncClaudeCodeAgent', () => {
 			expect(openConfirmModal).toHaveBeenCalledWith(targetPath, expect.anything());
 		});
 
-		it('hook resolves false: cancelled, disk untouched, marks untouched, saveSettings never called, Notice names the path', async () => {
+		it('hook resolves false: cancelled, disk untouched, marks untouched, saveSettings never called', async () => {
 			const app = makeApp();
 			const raw = makeAgentRaw({ systemPrompt: 'Instrução de teste.' });
 			const file = await app.vault.create('Agentes de IA/Studio/cancel-me.md', raw);
@@ -743,7 +742,6 @@ describe('syncClaudeCodeAgent', () => {
 			expect(fs.readFileSync(targetPath, 'utf8')).toBe(handWrittenContent);
 			expect(settings.claudeCodeSyncMarks[file.path]).toBeUndefined();
 			expect(saveSettings).not.toHaveBeenCalled();
-			expect(Notice.instances.some((n) => n.message.includes(targetPath))).toBe(true);
 		});
 
 		it('hook resolves true: overwrites the file and records the mark', async () => {

@@ -414,3 +414,27 @@
 .studio-provider {
 	overflow-wrap: anywhere;
 }
+
+/* Sync preview and undo (2.1.5) */
+.studio-warning {
+	margin: 0 0 var(--size-4-2);
+	color: var(--text-warning);
+	font-size: var(--font-ui-smaller);
+}
+
+.studio-preview-details {
+	margin-bottom: var(--size-4-3);
+	font-size: var(--font-ui-smaller);
+}
+
+.studio-preview-details summary {
+	cursor: var(--cursor);
+	color: var(--text-muted);
+}
+
+.studio-file-text {
+	max-height: 40vh;
+	overflow: auto;
+	white-space: pre-wrap;
+	user-select: text;
+}

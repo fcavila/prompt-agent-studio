@@ -779,6 +779,7 @@ export class InputElStub {
  * directly invokes the caller's fn).
  */
 export class ComponentStub {
+	toggleEl = new ElementStub('div');
 	inputEl: InputElStub = new InputElStub();
 	value = '';
 	placeholder = '';
@@ -866,6 +867,10 @@ export class ComponentStub {
 export class ElementStub {
 	children: Array<ElementStub | Setting> = [];
 	text?: string;
+
+	setAttribute(name: string, value: string): void {
+		this.attrs[name] = value;
+	}
 
 	/** Playground Wave 0 addition (07-01, RESEARCH.md "Wave 0 Gaps"): mutable fields a `textarea`/`button` createEl() needs — mirrors the mock's "plain mutable field, no DOM emulation" convention already used by ComponentStub's `value`/`disabled`/`placeholder`. */
 	value = '';

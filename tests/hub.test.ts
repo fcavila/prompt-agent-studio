@@ -11,12 +11,16 @@ import type { PluginSettings } from '../src/settings/settingsSchema';
 import { VaultStorage } from '../src/storage/vaultStorage';
 import { importItems, scanForImport } from '../src/targets/importItems';
 import { findBlock, writeBlock } from '../src/targets/instructionBlock';
-import { syncInstructions } from '../src/targets/syncInstructions';
-import { syncNoteToTarget } from '../src/targets/syncTarget';
-import type { SyncTargetDeps } from '../src/targets/syncTarget';
+import { syncInstructions } from './helpers/sync';
+import { syncNoteToTarget } from './helpers/sync';
+import type { SyncTargetDeps } from './helpers/sync';
 import { moveNoteState } from '../src/targets/targetState';
 import type { NoteSource } from '../src/targets/types';
-import { App, Notice } from './__mocks__/obsidian';
+import { App, Notice, Setting } from './__mocks__/obsidian';
+import type { ElementStub } from './__mocks__/obsidian';
+import { FileHistory } from '../src/sync/fileHistory';
+import { memoryStore } from './helpers/sync';
+import { SyncPreviewModal } from '../src/sync/SyncPreviewModal';
 import { addNote, asApp, makeSettings, useMoment } from './helpers/vault';
 
 /** Skills, instructions, import, panel data, quality and export (2.0), against real files in a temporary folder. */
@@ -355,6 +359,8 @@ describe('commands', () => {
 			return command;
 		});
 		await plugin.onload();
+		// Jest has no IndexedDB.
+		Object.assign(plugin, { fileHistory: new FileHistory(memoryStore()) });
 		plugin.settings = makeSettings({
 			claudeCodeSyncFolder: path.join(dir, 'claude'),
 			targetFolders: { codex: path.join(dir, 'codex') },
@@ -364,6 +370,11 @@ describe('commands', () => {
 		const body = replaceSectionContent(generateAgentBody(), 'system-prompt', '## System Prompt\n\nReview.');
 		const file = await addNote(app, 'rev', { type: 'agent', descricao: 'd', destinos: ['claude-code', 'codex'] }, body);
 		app.workspace.activeFile = file;
+		jest.spyOn(SyncPreviewModal.prototype, 'open').mockImplementation(function (this: SyncPreviewModal) {
+			this.onOpen();
+			const rows = (this.contentEl as unknown as ElementStub).children.filter((child) => child instanceof Setting);
+			rows.at(-1)?.components.at(-1)?.onClickHandler?.();
+		});
 		commands.get('sync-claude-code-agent')?.();
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(read('claude', 'rev.md')).toContain('Review.');

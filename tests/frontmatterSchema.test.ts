@@ -72,6 +72,8 @@ describe('AGENT_PLATFORMS (IN-01, 06-09 gap closure)', () => {
 			'copilot',
 			'gemini-cli',
 			'cursor',
+			'opencode',
+			'goose',
 			'custom-gpt',
 			'gemini-gem',
 		]);

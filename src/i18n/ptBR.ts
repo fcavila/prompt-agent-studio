@@ -155,14 +155,7 @@ export const ptBR: Record<MessageKey, string> = {
 		'O nome desta nota levaria o arquivo para fora da pasta configurada ({folder}). Renomeie a nota antes de sincronizar.',
 	'sync.readFailed': 'Não foi possível ler {path} ({error}).',
 	'sync.writeFailed': 'Não foi possível gravar {path} ({error}).',
-	'sync.cancelled': 'Sincronização cancelada. {path} não foi alterado.',
 	'sync.done': 'Sincronizado: {path}',
-	'sync.oldRemoved': 'Arquivo anterior removido: {path}',
-	'sync.overwriteHeading': 'O arquivo mudou desde a última sincronização',
-	'sync.overwrite': 'Sobrescrever',
-	'sync.removeHeading': 'Remover o arquivo anterior?',
-	'sync.remove': 'Remover arquivo',
-	'sync.keep': 'Manter arquivo',
 
 	'set.legacyKey':
 		'Uma chave antiga da {provider} ainda está salva neste cofre por outro dispositivo. Ela sai quando o plugin abrir naquele dispositivo, ou você pode apagá-la com o botão da lixeira.',
@@ -229,20 +222,10 @@ export const ptBR: Record<MessageKey, string> = {
 		'A pasta de {target} não existe: {folder}. Crie-a ou corrija o caminho nas configurações.',
 	'sync.notDirectory':
 		'O caminho de {target} não é uma pasta: {folder}.',
-	'sync.doneNoDescription':
-		'Sincronizado: {path}. Atenção: a Property "{property}" está vazia, então a ferramenta não sabe quando usar este agente.',
 	'sync.oldKept':
 		'O arquivo anterior continua em {path}. A ferramenta vai carregar os dois até você apagá-lo.',
-	'sync.overwriteBody':
-		'{path} foi criado ou alterado fora do Prompt and Agent Studio desde a última sincronização. Estas são as linhas que mudariam:',
-	'sync.removeBody':
-		'Esta nota foi renomeada. O arquivo com o nome antigo ainda está em {path}, sem alterações desde que o plugin o gravou. Se ele ficar, a ferramenta vai carregar os dois.',
-	'sync.secretHeading':
-		'Há uma chave neste texto?',
 	'sync.secretBody':
 		'O texto contém algo parecido com uma chave de acesso ({sample}). Ela seria gravada em {path}, fora do cofre, e pode acabar em um repositório.',
-	'sync.secret':
-		'Gravar mesmo assim',
 	'instructions.heading':
 		'Arquivos destas instruções',
 	'instructions.explain':
@@ -756,4 +739,106 @@ export const ptBR: Record<MessageKey, string> = {
 		'Registrar só números',
 	'set.metricsOnlyDesc':
 		'As notas de execução e de teste guardam modelo, tokens, tempo, custo e resultados, sem os prompts, as respostas, as variáveis nem os critérios.',
+
+	// Sync preview, undo, inspection (2.1.5)
+	'cmd.syncAll':
+		'Sincronizar tudo',
+	'cmd.undoSync':
+		'Desfazer sincronização',
+	'sync.doneMany':
+		'{count} arquivos atualizados. Para voltar atrás, use "Desfazer sincronização".',
+	'sync.upToDate':
+		'nada a fazer, tudo já está em dia.',
+	'sync.nothing':
+		'nenhuma nota tem destino ainda. Escolha um com o comando "Escolher destinos".',
+	'sync.emptyDescription':
+		'A Property "{property}" está vazia, então a ferramenta não sabe quando usar este item.',
+	'preview.heading':
+		'Confira antes de sincronizar',
+	'preview.explain':
+		'Só o que estiver ligado será gravado. O conteúdo anterior fica guardado, e você pode voltar com "Desfazer sincronização".',
+	'preview.again':
+		'Estes mudaram enquanto a lista estava aberta e não foram gravados. Confira de novo.',
+	'preview.disk-changed':
+		'Mudaram fora do plugin',
+	'preview.disk-changedDesc':
+		'Gravar substitui o que está no arquivo agora.',
+	'preview.remove':
+		'Arquivos antigos de notas renomeadas',
+	'preview.removeDesc':
+		'Ligado, o arquivo antigo é apagado depois que o novo é gravado. Se ficar, a ferramenta carrega os dois.',
+	'preview.missing':
+		'Arquivos novos',
+	'preview.missingDesc':
+		'Ainda não existem e serão criados.',
+	'preview.vault-changed':
+		'Atualizações',
+	'preview.vault-changedDesc':
+		'Só a nota mudou desde a última sincronização.',
+	'preview.blocked':
+		'Ainda não é possível',
+	'preview.blockedDesc':
+		'Corrija o motivo indicado e sincronize de novo.',
+	'preview.showChange':
+		'Ver mudanças',
+	'preview.apply':
+		'Gravar ({count})',
+	'undo.explain':
+		'Arquivos que o plugin mudou, do mais recente ao mais antigo. As últimas {count} mudanças de cada arquivo ficam guardadas só neste dispositivo.',
+	'undo.empty':
+		'Nenhum arquivo foi mudado neste dispositivo ainda.',
+	'undo.unavailable':
+		'Não foi possível ler as cópias guardadas ({error}).',
+	'undo.created':
+		'criado',
+	'undo.changed':
+		'atualizado',
+	'undo.removed':
+		'apagado',
+	'undo.button':
+		'Desfazer',
+	'undo.clear':
+		'Apagar cópias',
+	'undo.clearDesc':
+		'Apaga as cópias guardadas neste dispositivo. Os arquivos ficam como estão.',
+	'undo.nothing':
+		'{path} já está como era antes.',
+	'undo.edited':
+		'{path} foi criado pelo plugin, mas mudou depois, então não foi apagado. Apague-o você mesmo se não precisar mais dele.',
+	'undo.moved':
+		'{path} mudou enquanto a pergunta estava aberta, então nada foi feito. Tente de novo.',
+	'undo.done':
+		'Desfeito: {path}',
+	'undo.restoreHeading':
+		'Trazer de volta o conteúdo anterior?',
+	'undo.restoreBody':
+		'{path} volta ao conteúdo de antes desta sincronização. A nota não muda.',
+	'undo.restore':
+		'Trazer de volta',
+	'undo.deleteHeading':
+		'Apagar o arquivo criado?',
+	'undo.deleteBody':
+		'{path} não existia antes desta sincronização. A nota não muda.',
+	'undo.delete':
+		'Apagar arquivo',
+	'undo.changedSince':
+		'O arquivo mudou depois desta sincronização. Essas mudanças posteriores também seriam substituídas.',
+	'import.notGuaranteed':
+		'Os avisos ajudam a decidir, mas não garantem que um arquivo seja seguro. Leia o que vier de outras pessoas.',
+	'import.show':
+		'Ler o arquivo',
+	'import.hosts':
+		'Aponta para: {hosts}',
+	'import.riskPrograms':
+		'a pasta tem programas ({files})',
+	'import.riskUnread':
+		'arquivos que não puderam ser verificados ({files})',
+	'import.riskTooMany':
+		'arquivos demais para verificar todos',
+	'import.riskInvisible':
+		'tem caracteres invisíveis, que podem esconder instruções ({characters})',
+	'import.andMore':
+		'e mais {count}',
+	'set.useFolder':
+		'Usar a pasta encontrada',
 };

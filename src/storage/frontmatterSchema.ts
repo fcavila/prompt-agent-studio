@@ -33,6 +33,8 @@ export const AGENT_PLATFORMS: readonly AgentPlatform[] = [
 	'copilot',
 	'gemini-cli',
 	'cursor',
+	'opencode',
+	'goose',
 	'custom-gpt',
 	'gemini-gem',
 ] as const;

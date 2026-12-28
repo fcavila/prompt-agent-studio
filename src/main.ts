@@ -45,8 +45,9 @@ import { VariableFillModal } from './commands/VariableFillModal';
 import { AgentCreationModal } from './commands/AgentCreationModal';
 import { createAgentNote } from './commands/createAgentNote';
 import { adoptAgentNote } from './commands/adoptAgentNote';
-import { SyncConfirmModal } from './sync/SyncConfirmModal';
-import type { SyncConfirmDetails, SyncConfirmKind } from './sync/SyncConfirmModal';
+import { FileHistory, openCopyStore } from './sync/fileHistory';
+import { HistoryModal } from './sync/HistoryModal';
+import { SyncPreviewModal } from './sync/SyncPreviewModal';
 import { DestinationsModal, InstructionFilesModal } from './commands/DestinationsModal';
 import { ImportModal } from './commands/ImportModal';
 import { Lab } from './lab/lab';
@@ -57,15 +58,15 @@ import { movePrivateFolder } from './privacy/privateNotes';
 import { updateNoteReferences } from './versions/snapshots';
 import { ItemFormModal } from './commands/ItemFormModal';
 import { exportPromptAsFile, exportPromptAsSkill } from './commands/exportPrompt';
-import { loadLibrary } from './library/library';
+import { loadLibrary, noteTypeOf } from './library/library';
 import { checkNote } from './quality/checkNote';
 import { importItems, scanForImport } from './targets/importItems';
 import type { ImportCandidate } from './targets/importItems';
 import { strictName } from './targets/names';
 import { noteKind, readNoteSource } from './targets/noteSource';
 import { destinationsOf } from './targets/registry';
-import { instructionFilesOf, syncInstructions } from './targets/syncInstructions';
-import { noDestinationMessage, syncNoteToTarget } from './targets/syncTarget';
+import { runSync } from './targets/applySync';
+import { instructionFilesOf } from './targets/planInstructions';
 import { moveNoteState } from './targets/targetState';
 import { ChangeModal, IssuesModal } from './views/InfoModals';
 import { STUDIO_VIEW_TYPE, StudioView } from './views/StudioView';
@@ -126,6 +127,7 @@ class PromptTitleModal extends Modal {
  */
 export default class PromptAgentStudioPlugin extends Plugin {
 	vaultStorage!: VaultStorage;
+	private fileHistory!: FileHistory;
 	private promptIndex!: PromptIndex;
 	private changelogRecorder!: ChangelogRecorder;
 	modelCatalog!: ModelCatalog;
@@ -136,6 +138,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 
 	async onload() {
 		this.vaultStorage = new VaultStorage(this.app);
+		this.fileHistory = new FileHistory(openCopyStore(this.app));
 		this.changelogRecorder = createChangelogRecorder({
 			app: this.app,
 			vaultStorage: this.vaultStorage,
@@ -203,7 +206,7 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			id: 'sync-claude-code-agent',
 			name: t('cmd.sync'),
 			callback: () => {
-				void this.withActiveFile('guard.openSyncable', (file) => this.syncNote(file));
+				void this.withActiveFile('guard.openSyncable', (file) => this.syncNotes([file]));
 			},
 		});
 
@@ -722,6 +725,8 @@ export default class PromptAgentStudioPlugin extends Plugin {
 			void this.withActiveFile('guard.openSyncable', (file) => this.editDestinations(file));
 		});
 		add('import-from-disk', 'cmd.import', () => this.openImport());
+		add('sync-all', 'cmd.syncAll', () => void this.syncAll());
+		add('undo-sync', 'cmd.undoSync', () => this.openHistory());
 		add('check-note', 'cmd.check', () => {
 			void this.withActiveFile('guard.openCheckable', (file) => this.checkQuality(file));
 		});
@@ -751,7 +756,9 @@ export default class PromptAgentStudioPlugin extends Plugin {
 				new StudioView(leaf, {
 					load: () => loadLibrary(this.app, this.settings),
 					open: (file) => void this.openNote(file),
-					sync: (file) => this.syncNote(file),
+					sync: (file) => this.syncNotes([file]),
+					syncAll: () => this.syncAll(),
+					showHistory: () => this.openHistory(),
 					editDestinations: (file) => void this.editDestinations(file),
 					showChange: (status) => new ChangeModal(this.app, status).open(),
 					showIssues: (item) => new IssuesModal(this.app, item.file.basename, item.issues).open(),
@@ -817,40 +824,47 @@ export default class PromptAgentStudioPlugin extends Plugin {
 		}
 	}
 
-	private confirm(path: string, kind: SyncConfirmKind, details?: SyncConfirmDetails): Promise<boolean> {
-		return new Promise((resolve) => {
-			new SyncConfirmModal(this.app, path, resolve, kind, details).open();
-		});
-	}
-
-	/** Writes the note to every destination it lists, one after the other. */
-	private async syncNote(file: TFile): Promise<void> {
-		const deps = {
-			app: this.app,
-			file,
-			settings: this.settings,
-			saveSettings: () => this.saveSettings(),
-			confirmOverwrite: (path: string, change: { current: string; next: string }) =>
-				this.confirm(path, 'overwrite', { change }),
-			confirmRemoveOld: (path: string) => this.confirm(path, 'remove'),
-			confirmSecret: (path: string, sample: string) => this.confirm(path, 'secret', { sample }),
-		};
+	/** Shows what would be written, and writes what the user leaves on. */
+	private async syncNotes(files: TFile[]): Promise<void> {
 		try {
-			const frontmatter = await this.frontmatterOf(file);
-			const kind = noteKind(frontmatter.type);
-			if (frontmatter.type === 'instructions') {
-				await syncInstructions(deps);
-			} else if (!kind) {
-				new Notice(t('guard.openSyncable'));
-			} else {
-				const destinations = destinationsOf(kind, frontmatter);
-				if (destinations.length === 0) new Notice(`Prompt and Agent Studio: ${noDestinationMessage(frontmatter)}`);
-				for (const targetId of destinations) await syncNoteToTarget({ ...deps, targetId });
-			}
+			await runSync(
+				{
+					app: this.app,
+					settings: this.settings,
+					saveSettings: () => this.saveSettings(),
+					history: this.fileHistory,
+					choose: (items, again) =>
+						new Promise((resolve) => new SyncPreviewModal(this.app, items, again, resolve).open()),
+				},
+				files
+			);
 		} catch (error) {
 			new Notice(t('sync.failed', { error: errorText(error) }));
 		}
 		this.refreshPanel();
+	}
+
+	private async syncAll(): Promise<void> {
+		if (!Platform.isDesktopApp) {
+			new Notice(t('sync.desktopOnly'));
+			return;
+		}
+		const files = this.app.vault.getMarkdownFiles().filter((file) => {
+			const type = noteTypeOf(this.app, file);
+			return type === 'instructions' || noteKind(type) !== undefined;
+		});
+		await this.syncNotes(files.sort((a, b) => a.path.localeCompare(b.path)));
+	}
+
+	private openHistory(): void {
+		if (!Platform.isDesktopApp) {
+			new Notice(t('sync.desktopOnly'));
+			return;
+		}
+		new HistoryModal(this.app, this.fileHistory, this.settings, async () => {
+			await this.saveSettings();
+			this.refreshPanel();
+		}).open();
 	}
 
 	private async editDestinations(file: TFile): Promise<void> {
