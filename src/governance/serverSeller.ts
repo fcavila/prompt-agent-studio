@@ -10,7 +10,10 @@ export interface Store {
 	buyUrl: string;
 }
 
-export const STORE: Store = { server: '', buyUrl: '' };
+export const STORE: Store = {
+	server: 'https://dodwqsyxjbvniylebqxh.supabase.co/functions/v1/license',
+	buyUrl: 'https://go.hotmart.com/L109250921N',
+};
 
 const REASONS = ['invalid', 'expired', 'cancelled', 'too-many-devices'] as const;
 const UNREACHABLE: LicenseAnswer = { ok: false, reason: 'unreachable' };

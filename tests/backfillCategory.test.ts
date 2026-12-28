@@ -8,6 +8,7 @@ import { App, TFile, splitFrontmatter } from './__mocks__/obsidian';
 // stub it here since Jest's node test environment has no `window`.
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => '2026-07-24' }),
 	};
 });

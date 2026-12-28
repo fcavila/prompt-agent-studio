@@ -202,7 +202,7 @@ Com licença própria, separada da do plugin, responde quem é o responsável po
 | Histórico | Uma nota para cada decisão e bloqueio. **Conferir histórico de decisões** encontra as alteradas ou faltando |
 | Relatório | Uma nota e um CSV com inventário, aprovações, exceções, bloqueios e gastos de um período, sem o texto dos prompts nem das respostas |
 
-A licença será vendida pela Hotmart, por um ano ou sem vencimento. Para conferi-la ao ativar, e depois no máximo uma vez por dia, o plugin se conecta a um servidor de licenças mantido pelo autor no Supabase. Ele envia o código da compra, uma impressão digital do e-mail da compra (não o próprio e-mail) e um identificador aleatório do computador. Nenhuma nota é enviada. Sem internet, a última conferência vale por 14 dias. Sem licença, não há conexão.
+A licença é uma assinatura anual, vendida pela Hotmart. Para conferi-la ao ativar, e depois no máximo uma vez por dia, o plugin se conecta a um servidor de licenças mantido pelo autor no Supabase. Ele envia o código da compra, uma impressão digital do e-mail da compra (não o próprio e-mail) e um identificador aleatório do computador. Nenhuma nota é enviada. Sem internet, a última conferência vale por 14 dias. Sem licença, não há conexão.
 
 Se a licença vencer, suas notas continuam legíveis, a trava só avisa e as regras de dados continuam protegendo até você desligá-las.
 

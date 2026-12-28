@@ -677,6 +677,11 @@ export class Plugin {
 		return {};
 	}
 
+	/** Not left running: it would keep the tests from ending. */
+	registerInterval(id: unknown): unknown {
+		clearInterval(id as NodeJS.Timeout);
+		return id;
+	}
 	registerEvent(_ref: unknown): void {
 		/* no-op */
 	}

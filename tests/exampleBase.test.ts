@@ -17,6 +17,7 @@ const yaml = require('js-yaml') as { load: (input: string) => unknown };
 // (same stub shape as tests/frontmatterSchema.test.ts).
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => '2026-07-23' }),
 	};
 });

@@ -27,6 +27,7 @@ beforeAll(() => {
 	// Pitfall 4 stub as tests/runPrompt.test.ts) — buildPromptFrontmatter()
 	// (used by seedPromptNote()) calls it to stamp created/updated dates.
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => '2026-07-25' }),
 	};
 });

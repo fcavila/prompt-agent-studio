@@ -19,6 +19,7 @@ const GOOGLE_RAW_KEY = 'goog-test-secret-key';
 // is time-inclusive to match runPrompt.ts's 'YYYY-MM-DD HH:mm' call.
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => FAKE_TIMESTAMP }),
 	};
 });

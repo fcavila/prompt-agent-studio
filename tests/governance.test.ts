@@ -4,6 +4,7 @@ import { Governance } from '../src/governance';
 import { GovernanceModal } from '../src/governance/GovernanceModal';
 import { License, LICENSE_SECRET } from '../src/governance/licenseKey';
 import type { LicenseAnswer, LicenseSeller } from '../src/governance/seller';
+import { STORE } from '../src/governance/serverSeller';
 import { simulatedSeller } from '../src/governance/simulatedSeller';
 import { readGovernanceSettings } from '../src/governance/settings';
 import { setLanguage } from '../src/i18n';
@@ -200,8 +201,14 @@ describe('settings section and form', () => {
 	}
 	const stub = (el: unknown) => el as ElementStub;
 
-	it('does not appear while there is no store', () => {
-		expect(start().el.children).toEqual([]);
+	it('is on sale at the real store, and connects to nothing by being shown', () => {
+		const { governance, el, button } = start();
+		expect(governance.seller?.id).toBe('server');
+		expect(governance.seller?.buyUrl).toMatch(/^https:\/\/go\.hotmart\.com\//);
+		expect(STORE.server).toMatch(/^https:\/\/[a-z]+\.supabase\.co\/functions\/v1\/license$/);
+		expect(button(el, 'Buy')).toBeDefined();
+		expect(button(el, 'Configure governance')?.disabled).toBe(true);
+		expect(requestUrl).not.toHaveBeenCalled();
 	});
 
 	it('the button is disabled in the free version and opens nothing, whatever data.json says', async () => {

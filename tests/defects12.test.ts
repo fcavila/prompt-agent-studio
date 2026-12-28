@@ -26,6 +26,7 @@ const NOW = '2026-12-27 10:00';
 
 beforeAll(() => {
 	(globalThis as unknown as { window: unknown }).window = {
+		...window,
 		moment: () => ({ format: () => NOW }),
 	};
 });
