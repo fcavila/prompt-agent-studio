@@ -22,7 +22,7 @@ Ficam só no Supabase, em **Edge Functions > Secrets**. Nunca no repositório ne
 | Nome | Valor |
 |---|---|
 | `HOTMART_HOTTOK` | Código secreto da sua conta, mostrado na tela de webhook da Hotmart |
-| `HOTMART_PRODUCT_ID` | Número do produto na Hotmart |
+| `HOTMART_PRODUCT_ID` | Número do produto na Hotmart. Mais de um, separados por vírgula: a assinatura e o pagamento único são produtos diferentes |
 | `LICENSE_SECRET` | Texto longo e aleatório. Não mude depois: compras antigas não ativariam mais |
 | `MAX_DEVICES` | Opcional |
 

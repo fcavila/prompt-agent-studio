@@ -6,7 +6,7 @@
 export interface Env {
 	/** Secret code of the Hotmart account, sent with every notice. */
 	HOTMART_HOTTOK?: string;
-	/** Notices about any other product are ignored. */
+	/** One or more, separated by commas. Notices about any other product are ignored. */
 	HOTMART_PRODUCT_ID?: string;
 	/** Keys the fingerprints of the emails. Changing it makes the old purchases impossible to activate again. */
 	LICENSE_SECRET?: string;
@@ -95,7 +95,9 @@ export async function handleHotmart(request: Request, env: Env, rpc: Rpc): Promi
 	const isReversed = REVERSED.includes(event);
 	if (!PAID.includes(event) && !isReversed) return reply(200, { ignored: 'event' });
 	const data = objectOf(body.data);
-	if (textOf(objectOf(data.product).id) !== productId.trim()) return reply(200, { ignored: 'product' });
+	const products = productId.split(',').map((id) => id.trim());
+	const product = textOf(objectOf(data.product).id);
+	if (!product || !products.includes(product)) return reply(200, { ignored: 'product' });
 	const purchase = objectOf(data.purchase);
 	// Part of the money back is a discount, not a return.
 	if (isReversed && textOf(purchase.status).toUpperCase() === 'PARTIALLY_REFUNDED') return reply(200, { ignored: 'partial' });

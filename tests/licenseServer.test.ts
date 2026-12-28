@@ -47,6 +47,13 @@ describe('notices from Hotmart', () => {
 		expect(args).toMatchObject({ p_subscriber: 'SUB1', p_expires_at: new Date(PAID_AT + days * DAY).toISOString() });
 	});
 
+	it('there may be more than one product, such as the yearly and the single payment', async () => {
+		const env = { ...ENV, HOTMART_PRODUCT_ID: '7, 123,' };
+		expect((await hotmart(notice('PURCHASE_APPROVED'), env)).calls).toBe(1);
+		expect((await hotmart(notice('PURCHASE_APPROVED', {}, { product: { id: 12 } }), env)).calls).toBe(0);
+		expect((await hotmart(notice('PURCHASE_APPROVED', {}, { product: {} }), env)).calls).toBe(0);
+	});
+
 	it('the charges of one purchase are one license', async () => {
 		const { args } = await hotmart(notice('PURCHASE_APPROVED', { transaction: 'HP2', flexPayPlan: { signupTransactionReference: 'HP1' } }));
 		expect(args).toMatchObject({ p_key: 'HP2', p_subscriber: 'HP1', p_expires_at: null });
