@@ -1,6 +1,7 @@
 /** What is asked of a model when it helps to write: test cases for a note, or a better text. No vault and no dialog here. */
 
 import { t } from '../i18n';
+import { isSectionHeading } from '../evals/parseEval';
 import { detectVariables, parseVariables } from '../prompts/variables';
 import type { NoteState } from '../versions/snapshots';
 
@@ -29,7 +30,9 @@ export function casesRequest({ type, text }: Instructions, knownCases: string[])
 		'- json',
 		`- ${t('eval.judge')}: yes-or-no question about the answer, where yes means it is good`,
 	];
+	const heading = `## ${t('eval.case')}`;
 	const rules = [
+		`Start every case with "${heading}" and then a short name for it, as in "${heading} empty message".`,
 		'Write 3 to 5 cases: a typical use, an edge case, and one that a weak text would fail.',
 		'Give each case 1 to 4 criteria, one per line. Use only the kinds in the format.',
 		`Use "${t('eval.contains')}" only for words that any good answer must have. For meaning and tone, use "${t('eval.judge')}".`,
@@ -49,9 +52,23 @@ export function casesRequest({ type, text }: Instructions, knownCases: string[])
 	};
 }
 
+/** Models often write only the name of the case, as in `## Empty message`. What follows tells that it is one. */
+function nameCases(text: string): string {
+	const lines = text.split('\n');
+	return lines
+		.map((line, index) => {
+			const name = /^#{1,3} +(.+)$/.exec(line)?.[1];
+			if (!name || isSectionHeading(line)) return line;
+			const next = lines.slice(index + 1).find((other) => other.trim() !== '');
+			if (!next || !isSectionHeading(next)) return line;
+			return /^(?:caso|case)\b/i.test(name) ? `## ${name}` : `## ${t('eval.case')} ${name}`;
+		})
+		.join('\n');
+}
+
 /** The cases without what models like to add around them. */
 export function readCases(reply: string): string {
-	const text = reply.replace(/\r\n/g, '\n').trim();
+	const text = nameCases(reply.replace(/\r\n/g, '\n').trim());
 	const start = text.search(/^## (?:caso|case)\b/im);
 	if (start === -1) return text;
 	const cases = text.slice(start);

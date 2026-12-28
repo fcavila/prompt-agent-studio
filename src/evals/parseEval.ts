@@ -32,6 +32,8 @@ const SECTION_HEADINGS: Array<[Section, RegExp]> = [
 	['criteria', /^### (?:crit[eé]rios|criteria)\s*$/i],
 ];
 
+export const isSectionHeading = (line: string) => SECTION_HEADINGS.some(([, pattern]) => pattern.test(line));
+
 export interface ParsedEval {
 	cases: EvalCase[];
 	problems: string[];

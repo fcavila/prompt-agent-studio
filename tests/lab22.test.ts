@@ -267,6 +267,19 @@ describe('suggested cases', () => {
 		expect(readCases('nada')).toBe('nada');
 	});
 
+	it('are understood when the model writes only the name of each case', () => {
+		const reply = [
+			'# Test cases', '',
+			'## Typical question', '', '### Variables', '', '- message: How long does shipping take?', '',
+			'### Criteria', '', '- regex: /^question$/', '',
+			'### Case sarcastic complaint', '', '### Variables', '### Criteria', '- contains: complaint',
+		].join('\n');
+		const { cases, problems } = parseEval(readCases(reply));
+		expect(problems).toEqual([]);
+		expect(cases.map(({ name }) => name)).toEqual(['Typical question', 'sarcastic complaint']);
+		expect(cases[0]?.variables.get('message')).toBe('How long does shipping take?');
+	});
+
 	it('are saved only when they are right, and nothing else runs', async () => {
 		const kit = start();
 		const note = await addNote(kit.app, 'p', { type: 'prompt', ...MODEL }, 'Oi {{nome}}');
