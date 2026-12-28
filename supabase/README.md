@@ -53,3 +53,10 @@ update licenses set reversed = true where key = 'PAS-...';
 ## Testes
 
 `npm test` cobre as funções. `tests/licenses.sql` cobre o banco e roda na CI.
+
+## Verificação automática
+
+`.github/workflows/license-server.yml` pergunta ao servidor, quatro vezes por dia, sobre uma licença que não existe. A resposta certa é "inválida": isso prova que a função e o banco estão respondendo, sem alterar nada. Se falhar, a execução fica vermelha em **Actions**.
+
+- No plano gratuito, o Supabase pausa projetos com pouca atividade em 7 dias. Essas consultas ajudam a evitar a pausa, mas só o plano pago garante. Para voltar: painel do Supabase > projeto > **Resume project**.
+- O GitHub desliga agendamentos de repositórios públicos sem atividade por 60 dias. Para religar: **Actions > License server > Enable workflow**.
